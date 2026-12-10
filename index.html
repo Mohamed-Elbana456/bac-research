@@ -162,6 +162,25 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
 #topicNote b,#topicNote span{display:inline!important}
 #topicNote span{unicode-bidi:plaintext;overflow-wrap:anywhere;line-height:1.7}
 #p2 .note{overflow-wrap:anywhere}
+
+/* v20: no page-level horizontal scrollbar; the step strip hides its own track and shows a fade edge */
+html,body{overflow-x:hidden;max-width:100%}
+.steps-in{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;scroll-behavior:smooth}
+.steps-in::-webkit-scrollbar{height:0;display:none}
+.steps{position:relative}
+@media (max-width:400px){
+  .steps-in .stp{flex:0 0 auto}
+  .steps::after{content:"";position:absolute;inset-inline-end:0;top:0;bottom:0;width:18px;pointer-events:none;
+    background:linear-gradient(to var(--fade-dir,left),rgba(255,255,255,.95),rgba(255,255,255,0))}
+  .toast{top:58px;font-size:12.5px;max-width:94vw}
+}
+
+main{max-width:100%;overflow-x:clip}
+.pane,.card{max-width:100%}
+
+/* v20: a visible toast pushes the page down instead of covering it */
+#toastBox{position:relative;z-index:5}
+#toastBox:empty{display:none}
 @media (max-width:560px){
   .queue{max-height:64px}
   .gen-row{gap:8px}
@@ -215,7 +234,7 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
 .modal{position:fixed;inset:0;background:rgba(13,27,42,.62);z-index:60;display:grid;place-items:center;padding:18px}
 .modal-in{background:var(--card);border-radius:16px;max-width:660px;width:100%;max-height:88vh;overflow:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .modal-in h3{margin-bottom:10px;font-size:19px}
-.toast{position:fixed;inset-inline:0;bottom:104px;margin:auto;width:max-content;max-width:92vw;background:var(--navy);color:#fff;padding:11px 18px;border-radius:11px;font-size:13.5px;z-index:70;box-shadow:0 8px 30px rgba(0,0,0,.3);animation:up .25s}
+.toast{position:static;display:block;margin:8px auto;width:auto;max-width:96vw;background:var(--navy);color:#fff;padding:11px 18px;border-radius:11px;font-size:13.5px;z-index:70;box-shadow:0 8px 30px rgba(0,0,0,.3);animation:up .25s}
 @keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -2746,9 +2765,14 @@ function renderPres(){
   $("#btnPpt").onclick=exportPptx;
 }
 function toast(msg,ms){
-  const b=$("#toastBox");
-  b.innerHTML='<div class="toast">'+esc(msg)+'</div>';
-  clearTimeout(b._t); b._t=setTimeout(()=>{b.innerHTML=""}, ms||3000);
+  const b=$("#toastBox"); if(!b) return;
+  /* an inline strip at the top of the page flow: it pushes content down, so it can never cover
+     the text a student is reading or a button they are about to press */
+  const host=document.querySelector("main")||document.body;
+  if(b.parentElement!==host) host.insertBefore(b,host.firstChild);
+  b.innerHTML='<div class="toast" role="status">'+esc(msg)+'</div>';
+  clearTimeout(b._t);
+  b._t=setTimeout(()=>{ b.innerHTML="" }, ms||2500);
 }
 </script>
 <script>
