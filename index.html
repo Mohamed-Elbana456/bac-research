@@ -107,6 +107,17 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
 .note.ok{background:#edf7f1;border-color:#bfe2cd;color:#14512f}
 .note b{font-weight:800}
 .note a{color:inherit;text-decoration:underline}
+
+/* narrow screens: short step labels so all six tabs read fully, no clipping */
+.stp .shrt{display:none}
+@media(max-width:430px){
+  .steps-in{overflow-x:visible !important;justify-content:space-between !important;gap:0 !important}
+  .stp{padding:8px 3px !important;flex:1 1 0 !important;min-width:0 !important}
+  .stp .lbl{display:none !important}
+  .stp .shrt{display:inline !important}
+  .stp span{white-space:nowrap !important;font-size:10.5px;letter-spacing:-.15px}
+  .stp .n{display:none !important}
+}
 /* ============ knowledge base ============ */
 .kbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .kb{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
@@ -551,12 +562,12 @@ html.dark .modal .mbox{background:#161c21;border-color:#242d34}
   <div class="stagebar" id="stageBar"></div>
 <nav class="steps" id="steps">
   <div class="steps-in">
-    <button class="stp" data-step="1" aria-current="true"><span class="n">١</span><span data-i18n="step1">مادتك</span></button>
-    <button class="stp" data-step="2"><span class="n">٢</span><span data-i18n="step2">الموضوع</span></button>
-    <button class="stp" data-step="3"><span class="n">٣</span><span data-i18n="step3">الخطة والفريق</span></button>
-    <button class="stp" data-step="4"><span class="n">٤</span><span data-i18n="step4">التقرير</span></button>
-    <button class="stp" data-step="5"><span class="n">٥</span><span data-i18n="step5">العرض</span></button>
-    <button class="stp" data-step="6"><span class="n">٦</span><span data-i18n="step6">الفحص والتسليم</span></button>
+    <button class="stp" data-step="1" aria-current="true"><span class="n">١</span><span class="lbl" data-i18n="step1">مادتك</span><span class="shrt" data-i18n="step1s">المادة</span></button>
+    <button class="stp" data-step="2"><span class="n">٢</span><span class="lbl" data-i18n="step2">الموضوع</span><span class="shrt" data-i18n="step2s">الموضوع</span></button>
+    <button class="stp" data-step="3"><span class="n">٣</span><span class="lbl" data-i18n="step3">الخطة والفريق</span><span class="shrt" data-i18n="step3s">الخطة</span></button>
+    <button class="stp" data-step="4"><span class="n">٤</span><span class="lbl" data-i18n="step4">التقرير</span><span class="shrt" data-i18n="step4s">التقرير</span></button>
+    <button class="stp" data-step="5"><span class="n">٥</span><span class="lbl" data-i18n="step5">العرض</span><span class="shrt" data-i18n="step5s">العرض</span></button>
+    <button class="stp" data-step="6"><span class="n">٦</span><span class="lbl" data-i18n="step6">الفحص والتسليم</span><span class="shrt" data-i18n="step6s">التسليم</span></button>
   </div>
 </nav>
 
@@ -1265,6 +1276,7 @@ const t = k => (T[k] ? (T[k][LANG] || T[k].ar) : k);
 Object.assign(T,{
   step1:{ar:"مادتك",en:"Subject"}, step2:{ar:"الموضوع",en:"Topic"}, step3:{ar:"الخطة والفريق",en:"Plan & team"},
   step4:{ar:"التقرير",en:"Report"}, step5:{ar:"العرض",en:"Presentation"}, step6:{ar:"الفحص والتسليم",en:"Check & submit"},
+  step1s:{ar:"المادة",en:"Subject"}, step2s:{ar:"الموضوع",en:"Topic"}, step3s:{ar:"الخطة",en:"Plan"}, step4s:{ar:"التقرير",en:"Report"}, step5s:{ar:"العرض",en:"Slides"}, step6s:{ar:"التسليم",en:"Check"},
   next:{ar:"التالي: اختار الموضوع ←",en:"Next: pick a topic →"},
   toReport:{ar:"التالي: نكتب التقرير ←",en:"Next: write the report →"},
   reportT:{ar:"التقرير البحثي",en:"The report"},
@@ -2316,7 +2328,7 @@ function renderData(){
       '<button class="btn ghost sm" id="btnAddCol">+ '+(ar?"عمود":"column")+'</button>'+
       '<button class="btn teal sm" id="btnAnalyse">'+t("analyse")+'</button>'+
       '<span class="sub" style="font-size:12px;color:var(--ink2)">'+(ar?"الأرقام دي بس هي اللي تظهر في البحث — الذكاء الاصطناعي مش بيخترع بيانات.":"Only these numbers appear in the report — the AI never invents data.")+'</span></div>'+
-    (dataReady()?'<div class="chartwrap">'+chartSVG()+'</div>':'');
+    '<div id="chartBox" class="chartwrap">'+(dataReady()?chartSVG():'')+'</div>';
   bindData();
 }
 function chartSVG(){
@@ -2326,7 +2338,10 @@ function chartSVG(){
   const labels=rows.map(r=>String(r[0]||""));
   const series=[];
   for(let j=1;j<d.headers.length;j++){
-    const vals=rows.map(r=>{ const v=parseFloat(String(r[j]).replace(/[^\d.\-]/g,"")); return isNaN(v)?0:v });
+    const vals=rows.map(r=>{ const v=parseFloat(String(r[j])
+        .replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c)))
+        .replace(/[۰-۹]/g,c=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(c)))
+        .replace(/\u066B/g,".").replace(/[,،\u066C\u060C\u00A0]/g,"").replace(/[^\d.\-]/g,"")); return isNaN(v)?0:v });
     series.push({name:d.headers[j]||("S"+j), vals});
   }
   const max=Math.max(1,...series.flatMap(s=>s.vals));
@@ -2367,11 +2382,19 @@ function bindData(){
       else if(inp.dataset.r!=null) S.data.rows[+inp.dataset.r][+inp.dataset.c]=inp.value;
       save();
     };
-    inp.onblur=()=>renderData();
+    /* never rebuild the table on blur: that replaced the cell the student had just clicked,
+       so the first click was swallowed and focus fell to <body>. Only the chart below the
+       table is redrawn, and it is never under the pointer while typing in a cell. */
+    inp.onblur=()=>{ save(); refreshChartOnly() };
   });
   document.querySelectorAll("#dataBox [data-delrow]").forEach(b=>{
     b.onclick=()=>{ const i=+b.dataset.delrow; if(S.data.rows.length>1){ S.data.rows.splice(i,1); save(); renderData() } };
   });
+}
+function refreshChartOnly(){
+  const b=$("#chartBox"); if(!b) return;
+  const html = dataReady()? chartSVG() : "";
+  if(b.innerHTML!==html) b.innerHTML=html;
 }
 function refreshAll(){ renderTopics(); renderPlan(); renderSections(); renderPres(); renderData(); renderAudit(); try{ renderImages() }catch(e){} }
 </script>
@@ -2557,6 +2580,9 @@ function tableStats(){
     if(!x) return null;
     x=x.replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c)))
        .replace(/[۰-۹]/g,c=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(c)))
+       /* Arabic decimal separator U+066B and Arabic list comma U+060C are the normal way
+          an Arabic-first student types numbers, so they are normalised before parsing */
+       .replace(/\u066B/g,".").replace(/\u060C/g,",")
        .replace(/[,،\u066C\u00A0]/g,"").replace(/\s+/g,"");
     if(!/^[+-]?(\d+(\.\d+)?|\.\d+)$/.test(x)) return null;
     const n=Number(x);
