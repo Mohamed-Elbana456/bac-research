@@ -3393,16 +3393,26 @@ function deckPlan(){
         sec:secNames[Math.min(secNames.length-1, Math.floor(k*secNames.length/Math.max(1,guide.length-1)))]});
     });
     out.push({kind:"close", title:ar?"شكرًا — أسئلتكم":"Thank you, questions welcome",
-      speaker:who(out.length,""),
+      /* the closing slide belongs to the team lead and always has a line to say */
+      speaker:(team[0]||(ar?"طالب ١":"Student 1")),
       script:(ar?"شكرًا لحضوركم. إحنا جاهزين لأي سؤال عن المشروع.":"Thank you for listening. We are ready for your questions."),
       points:[], items:[], secs:0, sec:secNames[secNames.length-1]});
   } else {
     (typeof slideBlocks==="function"? slideBlocks() : []).forEach((b,k)=>{
+      if(!(b.lines||[]).length) return;   /* same rule as the parsed branch: no empty slides */
       out.push({kind:k===0?"cover":"content", title:b.title, items:(b.lines||[]), points:(b.lines||[]),
         script:"", speaker:who(k,""), secs:0, sec:secNames[Math.min(secNames.length-1,k)], kicker:""});
     });
   }
   out.forEach((s,i)=>{ s.n=i+1; if(!String(s.speaker||"").trim()) s.speaker=who(i,"") });
+  /* last line of defence: no slide reaches the deck or the sheet without a speaker and, for the
+     closing slide, without something to say */
+  const last=out[out.length-1];
+  if(last){
+    if(!String(last.speaker||"").trim()) last.speaker=(team[0]||(ar?"طالب ١":"Student 1"));
+    if(last.kind==="close" && !String(last.script||"").trim())
+      last.script=ar?"شكرًا لحضوركم. إحنا جاهزين لأي سؤال عن المشروع.":"Thank you for listening. We are ready for your questions.";
+  }
   return out;
 }
 /* what the presenter says on the cover, taken from the project itself */
@@ -3722,6 +3732,15 @@ function exportDocx(){
 }
 
 /* ---------- PPTX ---------- */
+/* whole sentences up to a limit, or nothing: used wherever a line of text has to fit a fixed box */
+function wholeLine(t,n){
+  const str=String(t||"").replace(/\s+/g," ").trim();
+  if(str.length<=n) return str;
+  const parts=str.split(/(?<=[.!؟?…»])\s+/).map(x=>x.trim()).filter(Boolean);
+  let acc="";
+  for(const q of parts){ if((acc? acc.length+1 : 0)+q.length>n) break; acc=acc? acc+" "+q : q }
+  return acc;
+}
 function slideBlocks(){
   const ar=LANG==="ar";
   const out=[{title:S.topic||(ar?"مشروع بحثي":"Research project"),
@@ -3739,14 +3758,22 @@ function slideBlocks(){
       out.push(cur); return;
     }
     if(!cur) return;
-    if(/^[-•*]\s*/.test(line)||line.length>18) cur.lines.push(line.replace(/^[-•*]\s*/,"").slice(0,160));
+    if(/^[-•*]\s*/.test(line)||line.length>18){
+      /* whole sentences only: a line that cannot be one is dropped, never cut mid-word */
+      const body=line.replace(/^[-•*]\s*/,"");
+      const whole=wholeLine(body,160);
+      if(whole) cur.lines.push(whole);
+    }
   });
   out.forEach(s=>{ if(s.lines.length>6) s.lines=s.lines.slice(0,6) });
-  if(out.length<2){
+  /* a thin plan (or a plan that left the cover with nothing but its title) still gets a deck built
+     from the project itself, so the fallback never shows an empty slide */
+  if(out.length<2 || out.reduce((a,b)=>a+(b.lines||[]).length,0)<4){
     [["intro","المقدمة","Introduction"],["question","السؤال الرئيسي","Main question"],["method","المنهجية","Methodology"],["results","النتائج","Results"],["conclusion","الخلاصة","Conclusion"]].forEach(([id,a,e])=>{
       const st=S.sections[id]; if(!st||!st.text) return;
       out.push({title:ar?a:e,
-                lines:stripCodes(st.text).split(/[.\n]/).map(x=>x.trim()).filter(x=>x.length>25).slice(0,4).map(x=>x.slice(0,120))});
+                lines:stripCodes(st.text).split(/(?<=[.!؟])\s+|\n/).map(x=>x.trim()).filter(x=>x.length>25)
+                        .map(x=>wholeLine(x,120)).filter(Boolean).slice(0,4)});
     });
   }
   return out;
@@ -3755,8 +3782,9 @@ function exportPptx(){
   if(typeof exportGuard==="function" && !exportGuard()) return;
   if(!guard()) return;
   const ar=LANG==="ar";
-  const slides=slideBlocks();
-  try{ (typeof imgSlides==="function"?imgSlides():[]).forEach(x=>slides.push(x)) }catch(e){}
+  /* the deck is deckPlan() and nothing else: one slide per guide card, so the deck and the printed
+     sheet always agree. slideBlocks() is only deckPlan's own fallback when the guide is too thin. */
+  const slides=[];
   /* ---------- theme ----------
      Navy and black with a gold accent, the palette he chose for the interface. The reference
      school's red is not copied: one accent colour, kept small. */
