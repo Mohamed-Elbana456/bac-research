@@ -1787,6 +1787,28 @@ function markRebuiltInGuide(){
   if(cur.indexOf("ملاحظة للفريق")<0 && cur.indexOf("Note for the team")<0) S.pres=cur+line;
   save(); if(typeof renderPres==="function") renderPres();
 }
+/* A reply that talks to the model instead of writing the student's section is not content. Some
+   free lanes leak prompt text or answer in English with a references block; that must never reach a
+   student's paper, so it is rejected as a failed call, exactly like an empty reply. */
+function replyIsForeign(text){
+  const t=String(text||"");
+  if(!t.trim()) return false;
+  const pats=[
+    /(ignore|disregard|forget)\s+(all\s+|any\s+)?(of\s+)?(the\s+)?(previous|above|prior|earlier|style|system|formatting)/i,
+    /(you\s+are|act\s+as)\s+(an?\s+)?(ai|assistant|language\s+model|helpful)/i,
+    /as\s+an\s+ai\s+(language\s+)?model/i,
+    /sure[,!]?\s+here('|’)?s\s+(what|the)/i,
+    /here\s+is\s+(what|the)\s+you\s+(requested|asked)/i,
+    /^(references?|bibliography|works\s+cited|sources)\s*$/im,
+    /\b(bibliography|works\s+cited)\b/i,
+    /\bin-?text\s+citations?\b/i
+  ];
+  if(pats.some(r=>r.test(t))) return true;
+  /* an Arabic section that turns into a block of English prose is not our content either */
+  const arabic=(t.match(/[\u0600-\u06FF]/g)||[]).length, latin=(t.match(/[A-Za-z]/g)||[]).length;
+  if(arabic>40 && latin>240) return true;
+  return false;
+}
 /* Per-part minimum-content floor. Runs after the reply has been split and applied, so it sees each
    section and each student section on its own. A part under the floor is re-asked alone (twice),
    then rebuilt from the project material; it is never left as a stub marked ready. */
@@ -1945,6 +1967,13 @@ const Q = {
              so it never reaches the short-reply guard below; before this check it was marked ok with
              nothing applied, which is work that looks finished and is not. */
           const _reply = (out && typeof out.text==="string")? out.text : (typeof out==="string"? out : "");
+          if(replyIsForeign(_reply)){
+            /* never applied, never followed: retried on another lane, then failed and named */
+            job.__foreign=(job.__foreign||[]).concat([String((out&&out.provider)||p.id)]);
+            job.__foreignTries=(job.__foreignTries||0)+1;
+            if(job.__foreignTries<=2){ job.state="wait"; job.partial=""; paintQueue(); await new Promise(r=>setTimeout(r,1200)); break }
+            job.state="bad"; paintQueue(); this.doneAt.push(Date.now()); break;
+          }
           if(!_reply.trim()){
             job.__emptyTries=(job.__emptyTries||0)+1;
             if(job.__emptyTries<=2){ job.state="wait"; job.partial=""; paintQueue(); await new Promise(r=>setTimeout(r,1200)); break }
@@ -2978,19 +3007,18 @@ function guideFromSections(){
   lines.push((ar?"المتحدث: ":"Speaker: ")+(team[0]||""));
   lines.push((ar?"الوقت: ٣٠ ثانية":"Time: 30 seconds"));
   secs.forEach((sec,i)=>{
-    const sents=sec.txt.split(/(?<=[.!؟])\s+/).map(x=>x.trim()).filter(x=>x.length>15);
-    const pts=sents.slice(0,5);
+    /* bullets are whole sentences: a sentence is used as it stands or dropped, never cut */
+    const sents=splitSentences(sec.txt).filter(x=>x.length>15);
+    const pts=sents.filter(x=>wordCount(x)<=26).slice(0,5);
     if(!pts.length) return;
     lines.push((ar?"سلايد ":"Slide ")+(i+2)+": "+sec.t.slice(0,60));
     lines.push((ar?"المتحدث: ":"Speaker: ")+(team[(i+1)%Math.max(team.length,1)]||""));
     lines.push((ar?"الوقت: ٦٠ ثانية":"Time: 60 seconds"));
-    lines.push((ar?"الكلام: ":"Script: ")+(sents[0]||"").slice(0,200));
+    lines.push((ar?"الكلام: ":"Script: ")+(sents[0]||""));
     lines.push(ar?"نقاط الشرح:":"Points:");
     pts.forEach((p,k)=>{
-      const words=p.split(/\s+/);
-      const main=words.slice(0,10).join(" ");
-      const sup=words.slice(10).join(" ")||sents[k+1]||"";
-      lines.push("- "+main+(sup?" — "+sup.slice(0,160):""));
+      const sup=sents.filter(x=>x!==p && wordCount(x)<=26)[k]||"";
+      lines.push("- "+p+(sup?" — "+sup:""));
     });
     lines.push("");
   });
@@ -3287,11 +3315,18 @@ function parseSlides(text){
 /* Every slide carries a speaker line, from the team rotation, written into the guide itself. The
    model often omits it; parseSlides then finds zero speakers and every card prints a blank line.
    Filling it here means the parsed deck and the printed sheet can never disagree about who speaks. */
+/* sentence helpers: a slide bullet is a whole sentence or it is dropped, never cut in half */
+function splitSentences(t){
+  return String(t||"").replace(/\s+/g," ").split(/(?<=[.!؟?…»])\s+/).map(x=>x.trim()).filter(Boolean);
+}
+function wordCount(t){ return String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0 }
 function stampSpeakers(){
   const ar=LANG==="ar";
   const src=String(S.pres||""); if(!src.trim()) return 0;
+  /* a member with no name still gets a label, and a project with no member list still gets one:
+     a blank "المتحدث:" line is what the model returns, and it is what printed blank on every card */
   const team=(S.members||[]).map((m,i)=>(String(m.name||"").trim()||(ar?("طالب "+(i+1)):("Student "+(i+1)))));
-  if(!team.length) return 0;
+  if(!team.length) team.push(ar?"طالب ١":"Student 1");
   const headRe=/^[ \t*#]*(?:سلايد|ساليد|Slide)[ \t]*([0-9٠-٩۰-۹]{1,2})/i;
   const spkRe=/^[ \t]*\**(?:المتحدث|المتحدثة|Speaker)\**[ \t]*[:：][ \t]*(.*)$/i;
   const lines=src.split("\n");
@@ -3321,6 +3356,9 @@ function stampSpeakers(){
    cover slide is still something a student has to say out loud. */
 function deckPlan(){
   const ar=LANG==="ar";
+  /* idempotent: fills only blank speaker lines, so a guide that arrived without them is fixed
+     before the deck or the printed sheet reads it */
+  try{ stampSpeakers() }catch(e){}
   const guide=(typeof parseSlides==="function")? parseSlides(String(S.pres||"")) : [];
   const team=(S.members||[]).map(m=>m.name).filter(Boolean);
   const secNames = ar ? ["التعريف والسؤال","المنهجية والأدلة","النتائج","التحليل والخلاصة","التوصيات"]
@@ -3341,10 +3379,17 @@ function deckPlan(){
         : /أهداف|objectives/i.test(t) ? "numbers"
         : /مسؤوليات|محاور|responsibilit|axes/i.test(t) ? "table"
         : /أسئلة|questions/i.test(t) ? "questions" : "content";
-      const items=(g.points&&g.points.length? g.points : String(g.script||"").split(/[.؟!]\s+/).filter(x=>x.trim().length>12)).slice(0,5);
+      /* one tidy list, used by the deck AND by the printed card: whole sentences only, a bullet too
+         long to fit is dropped rather than cut, and both readers show exactly the same words */
+      const tidy=(arr)=>arr.map(x=>String(x||"").replace(/\s+/g," ").trim())
+        .map(x=>x.split(/\s+[—–]\s+|\s+-\s+/)[0].trim())
+        .filter(x=>x && wordCount(x)<=26 && splitSentences(x).length>=1 && x.length>8)
+        .slice(0,5);
+      const rawItems=(g.points&&g.points.length? g.points : splitSentences(g.script||"").filter(x=>x.trim().length>12));
+      const items=tidy(rawItems);
       if(!items.length && !String(g.script||"").trim()) return;
       out.push({kind, title:t||(ar?"شريحة":"Slide"), speaker:who(k+1,g.speaker), script:String(g.script||""),
-        points:(g.points||[]), items, secs:(g.secs||0),
+        points:items, items:items, secs:(g.secs||0),
         sec:secNames[Math.min(secNames.length-1, Math.floor(k*secNames.length/Math.max(1,guide.length-1)))]});
     });
     out.push({kind:"close", title:ar?"شكرًا — أسئلتكم":"Thank you, questions welcome",
@@ -3791,11 +3836,20 @@ function exportPptx(){
       const cut=raw.split(/\s+[—–]\s+|\s+-\s+/);
       /* the number is drawn in its own right-hand gutter, never glued to the first word: in RTL a
          trailing "1." after the sentence reads as part of the last word */
-      let main=(String(cut[0]||raw)).slice(0,200);
-      let sup=(cut.slice(1).join(" ")).slice(0,240);
+      /* whole sentences up to the limit; if not even one fits, the bullet is dropped by the
+         filter below rather than printed cut in half */
+      const clip=(t,n)=>{
+        const str=String(t||"").trim(); if(str.length<=n) return str;
+        const parts=str.split(/(?<=[.!؟?…»])\s+/).map(x=>x.trim()).filter(Boolean);
+        let acc="";
+        for(const q of parts){ if((acc? acc.length+1 : 0)+q.length>n) break; acc=acc? acc+" "+q : q }
+        return acc;
+      };
+      let main=clip(cut[0]||raw,200);
+      let sup=clip(cut.slice(1).join(" "),240);
       if(!sup && k<sents.length && used.indexOf(sents[k])<0){ sup=sents[k]; used.push(sup); }
       return {main:main, sup:sup};
-    });
+    }).filter(r=>String(r.main||"").trim());   /* a bullet that cannot be a whole sentence is dropped */
     /* the text shape spans the whole content band (minus the tick gutter) and is right-aligned */
     /* the block is 72% of the content band and centred, so short lines sit in the middle of the
        slide instead of hugging the right edge with two thirds of the band empty beside them */
