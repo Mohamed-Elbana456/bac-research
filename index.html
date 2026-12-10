@@ -426,7 +426,7 @@ details.adv[open]>summary{margin-bottom:4px}
       </div>
       <div class="note info" style="margin-top:14px"><span class="ic"></span><div id="subjNote"></div></div>
     </div>
-    <div style="display:none"><select id="fSubject"></select><select id="fTrack"></select></div>
+    <div style="display:none"><select id="fSubject"></select></div>
   </section>
 
   <!-- ============ STEP 2 ============ -->
@@ -1214,7 +1214,7 @@ const DEFAULT_MEMBERS = [
 
 let S = {
   v:1, lang:"ar",
-  track:"med", subject:"", subjectOther:"",
+  track:"", subject:"", subjectOther:"",
   school:"", teacher:"", year:"2026 / 2027",
   admin:"", groupName:"", startDate:"", blankNames:false,
   officialQs:[],     /* the ministry questions the student pasted */
@@ -1745,9 +1745,10 @@ function renderKB(){
 }
 function fillSelects(){
   const tr=$("#fTrack");
-  tr.innerHTML = KB.tracks.map(x=>'<option value="'+x.id+'">'+esc(L(x))+'</option>').join("")+
+  tr.innerHTML = '<option value="">'+esc(LANG==="ar"?"اختر المسار (اختياري)":"Choose a track (optional)")+'</option>'+
+                 KB.tracks.map(x=>'<option value="'+x.id+'">'+esc(L(x))+'</option>').join("")+
                  '<option value="__other">'+esc(LANG==="ar"?"مادة أخرى / مسار آخر":"Other subject / track")+'</option>';
-  tr.value=S.track||"med";
+  tr.value=S.track||"";
   fillSubjects();
 }
 function subjectNames(){
@@ -3272,8 +3273,8 @@ function bind(){
   };
   $("#modalX").onclick=()=>{ $("#modal").hidden=true };
   $("#modal").onclick=e=>{ if(e.target.id==="modal") $("#modal").hidden=true };
-  $("#fTrack").onchange=e=>{ S.track=e.target.value; fillSubjects(); save(); renderTopics() };
-  $("#fSubject").onchange=e=>{ const prev=S.subject; S.subject=e.target.value;
+  const _ft=$("#fTrack"); if(_ft) _ft.onchange=e=>{ S.track=e.target.value; fillSubjects(); save(); renderTopics() };
+  const _fs=$("#fSubject"); if(_fs) _fs.onchange=e=>{ const prev=S.subject; S.subject=e.target.value;
     if(S.subject!==prev){ S.topic=""; S.mainQuestion=""; S.angles=[]; S.variables=""; S.topicSource=""; const ft=$("#fTopic"); if(ft) ft.value=""; }
     save(); renderTopics() };
   $("#fSubjectOther").oninput=e=>{ S.subjectOther=e.target.value; save() };
