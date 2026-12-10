@@ -4230,7 +4230,13 @@ function bind(){
   try{ new MutationObserver(()=>window.syncBottomPad()).observe(document.body,{attributes:true,subtree:true,attributeFilter:["hidden","class"]}) }catch(e){}
   window.addEventListener("resize",()=>window.syncBottomPad());
   /* on a phone the bar starts folded so it never eats the screen */
-  try{ if(window.innerWidth<=560 && !localStorage.getItem("munjez.genfold")){ const g=$("#genbar"); if(g){ g.classList.add("fold"); const f=$("#genFold"); if(f) f.textContent=(LANG==="ar"?"تكبير":"Expand") } } }catch(e){}
+  /* restore the fold the student chose; only default to folded on a phone when nothing was stored */
+  try{
+    const g=$("#genbar"), f=$("#genFold"), stored=localStorage.getItem("munjez.genfold");
+    const fold = stored!=null ? stored==="1" : (window.innerWidth<=560);
+    if(g) g.classList.toggle("fold", fold);
+    if(f) f.textContent = fold ? (LANG==="ar"?"تكبير":"Expand") : (LANG==="ar"?"تصغير":"Shrink");
+  }catch(e){}
   const _gf=$("#genFold"); if(_gf) _gf.onclick=()=>{ const g=$("#genbar"); g.classList.toggle("fold");
     _gf.textContent = g.classList.contains("fold") ? (LANG==="ar"?"تكبير":"Expand") : (LANG==="ar"?"تصغير":"Shrink");
     try{ localStorage.setItem("munjez.genfold", g.classList.contains("fold")?"1":"0") }catch(e){}
@@ -4249,7 +4255,10 @@ function bind(){
   const _ft=$("#fTrack"); if(_ft) _ft.onchange=e=>{ S.track=e.target.value; fillSubjects(); save(); renderTopics() };
   const _fs=$("#fSubject"); if(_fs) _fs.onchange=e=>{ const prev=S.subject; S.subject=e.target.value;
     if(S.subject!==prev){ S.topic=""; S.mainQuestion=""; S.angles=[]; S.variables=""; S.topicSource=""; const ft=$("#fTopic"); if(ft) ft.value=""; }
-    save(); renderTopics() };
+    /* the questions accordion belongs to the subject: re-render it before Topic is shown, and drop
+       any stale picked question so a button from the old subject cannot select the wrong index */
+    S.topicSource=""; S.topic=""; S.mainQuestion=""; S.angles=[]; S.variables="";
+    save(); try{ renderOfficialQs() }catch(e){} renderTopics() };
   $("#fSubjectOther").oninput=e=>{ S.subjectOther=e.target.value; save() };
   $("#fSchool").oninput=e=>{ S.school=e.target.value; save() };
   $("#fTeacher").oninput=e=>{ S.teacher=e.target.value; save() };
