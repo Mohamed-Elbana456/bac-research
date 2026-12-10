@@ -2200,13 +2200,28 @@ function fillSubjects(){
   }
   if(other) other.value=S.subjectOther||"";
 }
+/* ONE provenance field per subject set, and every label in the app reads it. Verified against the
+   document each set came from, not against cover text. Ministry = a ministry publication; community
+   = the Republic Students Community document, which must never carry a ministry label anywhere. */
+const PROVENANCE = {
+  "اللغة العربية": "ministry",
+  "التاريخ": "ministry",
+  "التاريخ الوطني": "ministry",
+  "الرياضيات": "ministry",
+  "البرمجة والذكاء الاصطناعي": "ministry",
+  "الفيزياء": "community",
+  "اللغة الإنجليزية": "community",
+  "اللغة الأجنبية الأولى": "community",
+  "English": "community"
+};
+function provOf(subj){ return PROVENANCE[subj] || "community"; }   /* unknown is never called ministry */
 function subjectCardsHtml(){
   const ar=LANG==="ar";
   return SUBJECTS.map(s=>{
     const items=KB.officialQuestions[s.ar]||[];
     const on=S.subject===s.ar;
     const src=officialSrc(s.ar)||"";
-    const kind=/وزارة/.test(src)?(ar?"أسئلة وزارية":"Ministry questions"):(ar?"أسئلة وثيقة طلاب الجمهورية":"Students-community document");
+    const kind=(provOf(s.ar)==="ministry")?(ar?"أسئلة وزارية":"Ministry questions"):(ar?"أسئلة وثيقة طلاب الجمهورية":"Students-community document");
     return '<button class="subjcard'+(on?' on':'')+'" data-subj="'+esc(s.ar)+'">'+
       '<span class="sn">'+esc(ar?s.ar:s.en)+'</span>'+
       '<span class="sc">'+items.length+(ar?" مشروع":" projects")+'</span>'+
@@ -2224,7 +2239,7 @@ function renderSubjectCards(){
   let minN=0, comN=0;
   SUBJECTS.forEach(s=>{
     const items=KB.officialQuestions[s.ar]||[];
-    (/وزارة/.test(officialSrc(s.ar)||"")? (minN+=items.length) : (comN+=items.length));
+    (provOf(s.ar)==="ministry")? (minN+=items.length) : (comN+=items.length);
   });
   const note=$("#subjNote");
   if(note) note.innerHTML = ar
@@ -2263,10 +2278,22 @@ function renderTopics(){
   if(official) $("#topicList").innerHTML = official.map((o,i)=>'<button class="topic" data-oi="'+i+'" style="align-items:flex-start"><span class="no">'+(i+1)+'</span><span class="tx"><b style="display:block;margin-bottom:3px">'+esc(o.t)+'</b><span style="font-size:12.5px;color:var(--ink2);line-height:1.7">'+esc(o.q)+'</span>'+(o.v?'<span style="display:block;margin-top:5px;font-size:11.5px;color:#6d7a86;line-height:1.6">'+esc(o.v)+'</span>':'')+'</span></button>').join("");
   const ar=LANG==="ar";
   const _srcTag = official ? '<span style="display:block;margin-top:6px;font-size:12px;font-weight:600">'+esc(officialSrc(S.subject))+'</span>' : '';
-  $("#topicNote").innerHTML = (official
-    ? (ar?"<b>دي الأسئلة الرسمية لمادة "+esc(subj)+"، منقولة زي ما هي بالكلمة.</b> اختار واحد، والأداة هتاخد الموضوع والسؤال الرئيسي بنفس النص.":"<b>These are the official questions for "+esc(subj)+", copied word for word.</b> Pick one; the topic and main question are filled in exactly as written.")
-    : (ar?"<b>قايمة الأسئلة الرسمية لمادة "+esc(subj)+" لسه مش في الأداة.</b> الوزارة بتسلّمها للمدارس في حقيبة المشروعات. اطلبها من معلمك، أو الصقها هنا، أو استخدم الاقتراحات تحت."
-       :"<b>The official question list for "+esc(subj)+" is not in the tool yet.</b> Ask your teacher, paste the list, or use the suggestions below.")) + _srcTag;
+  /* the wording follows the verified provenance of THIS subject's set, never a string guess:
+     only a set whose source is a ministry document may be called official */
+  /* a community set may mention the ministry in its wrapper text; the community marker wins */
+  const _isMin = provOf(S.subject)==="ministry";
+  let _note;
+  if(!official){
+    _note = ar ? "<b>قايمة الأسئلة الرسمية لمادة "+esc(subj)+" لسه مش في الأداة.</b> الوزارة بتسلّمها للمدارس في حقيبة المشروعات. اطلبها من معلمك، أو الصقها فوق."
+               : "<b>The official question list for "+esc(subj)+" is not in the tool yet.</b> Ask your teacher, paste the list, or use the suggestions below.";
+  } else if(_isMin){
+    _note = ar ? "<b>دي الأسئلة الرسمية لمادة "+esc(subj)+"، منقولة زي ما هي بالكلمة.</b> اختار واحد، والأداة هتاخد الموضوع والسؤال الرئيسي بنفس النص."
+               : "<b>These are the official ministry questions for "+esc(subj)+", copied word for word.</b> Pick one and the tool takes the topic and main question as written.";
+  } else {
+    _note = ar ? "<b>دي مش أسئلة الوزارة.</b> دي قايمة مشروعات منشورة من «مجتمع طلاب الجمهورية» لمادة "+esc(subj)+"، وبناخد منها الموضوع والسؤال بنفس النص. مفيش ورقة أسئلة وزارية للمادة دي في الأداة."
+               : "<b>These are not ministry questions.</b> This is a project list published by the REPUBLIC STUDENTS COMMUNITY for "+esc(subj)+"; the topic and question are taken from it as written. No ministry question sheet for this subject is in the tool.";
+  }
+  $("#topicNote").innerHTML = _note + _srcTag;
   const st=$("#topicState");
   if(S.topic){ st.textContent=(ar?"موضوع محدد ✓":"Topic set ✓"); st.style.background="#e2f3ea"; st.style.color="#14603c" }
   else { st.textContent=(ar?"لسه":"Not set"); st.style.background="#eee8da"; st.style.color="#7a6d55" }
