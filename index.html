@@ -3134,6 +3134,60 @@ function parseSlides(text){
   }
   return out;
 }
+/* One plan, three readers: the deck, the printed guide and the on-screen guide all read this list, so
+   the number of slides a teacher counts in the room always matches the number of cards on the sheet.
+   Every slide gets a number and a speaker from the team; the cover gets a script of its own, because a
+   cover slide is still something a student has to say out loud. */
+function deckPlan(){
+  const ar=LANG==="ar";
+  const guide=(typeof parseSlides==="function")? parseSlides(String(S.pres||"")) : [];
+  const team=(S.members||[]).map(m=>m.name).filter(Boolean);
+  const secNames = ar ? ["التعريف والسؤال","المنهجية والأدلة","النتائج","التحليل والخلاصة","التوصيات"]
+                      : ["Framing and question","Method and evidence","Findings","Analysis and conclusion","Recommendations"];
+  const out=[];
+  /* the model's own speaker line wins when it is there; otherwise the team takes the slide in turn,
+     starting with the team lead on slide one */
+  const who=(i,given)=>{ const g=String(given||"").trim(); if(g) return g; return team.length? team[i%team.length] : "" };
+  if(guide.length>=3){
+    const g0=guide[0]||{};
+    out.push({kind:"cover", title:S.topic||(ar?"مشروع بحثي":"Research project"),
+      kicker:((typeof subjectLabel==="function")?subjectLabel():(S.subject||""))+((S.school)?" • "+S.school:""),
+      speaker:who(0,g0.speaker), script:(String(g0.script||"").trim()||coverScriptText()),
+      points:[], items:[], secs:(g0.secs||0), sec:""});
+    guide.slice(1).forEach((g,k)=>{
+      const t=String(g.title||"").trim();
+      const kind = /السؤال الرئيسي|Main question/i.test(t) ? "quote"
+        : /أهداف|objectives/i.test(t) ? "numbers"
+        : /مسؤوليات|محاور|responsibilit|axes/i.test(t) ? "table"
+        : /أسئلة|questions/i.test(t) ? "questions" : "content";
+      const items=(g.points&&g.points.length? g.points : String(g.script||"").split(/[.؟!]\s+/).filter(x=>x.trim().length>12)).slice(0,5);
+      if(!items.length && !String(g.script||"").trim()) return;
+      out.push({kind, title:t||(ar?"شريحة":"Slide"), speaker:who(k+1,g.speaker), script:String(g.script||""),
+        points:(g.points||[]), items, secs:(g.secs||0),
+        sec:secNames[Math.min(secNames.length-1, Math.floor(k*secNames.length/Math.max(1,guide.length-1)))]});
+    });
+    out.push({kind:"close", title:ar?"شكرًا — أسئلتكم":"Thank you, questions welcome",
+      speaker:who(out.length,""),
+      script:(ar?"شكرًا لحضوركم. إحنا جاهزين لأي سؤال عن المشروع.":"Thank you for listening. We are ready for your questions."),
+      points:[], items:[], secs:0, sec:secNames[secNames.length-1]});
+  } else {
+    (typeof slideBlocks==="function"? slideBlocks() : []).forEach((b,k)=>{
+      out.push({kind:k===0?"cover":"content", title:b.title, items:(b.lines||[]), points:(b.lines||[]),
+        script:"", speaker:who(k,""), secs:0, sec:secNames[Math.min(secNames.length-1,k)], kicker:""});
+    });
+  }
+  out.forEach((s,i)=>{ s.n=i+1; if(!String(s.speaker||"").trim()) s.speaker=who(i,"") });
+  return out;
+}
+/* what the presenter says on the cover, taken from the project itself */
+function coverScriptText(){
+  const ar=LANG==="ar";
+  const q=String(((S.sections||{}).question||{}).text||"").split(/[.؟!\n]/)[0].trim().slice(0,140);
+  const school=S.school? (ar?" من ":" from ")+S.school : "";
+  return ar
+    ? "السلام عليكم، إحنا فريق مشروع «"+(S.topic||"")+"»"+school+".\nالمشروع بيتكلم عن "+(S.topic||"")+(q?"، والسؤال الرئيسي اللي بدأنا منه: "+q+".":".")
+    : "Hello, we are the team behind \""+(S.topic||"")+"\""+school+".\nOur project is about "+(S.topic||"")+(q?", and the question we started from: "+q+".":".");
+}
 /* a thumbnail of OUR slide: same navy band, gold edge and title as the PPTX theme, drawn in CSS
    from the same slide object. It is a render of our own plan, never the reference school's deck. */
 function slideCard(s){
@@ -3151,7 +3205,8 @@ function slideCard(s){
 function guideDocHtml(){
   /* same rule as the deck: an entry with neither a script nor a point does not appear, so the
      sheet and the slides always line up */
-  const slides=parseSlides(S.pres).filter(x=>(x.script&&x.script.trim())||(x.points&&x.points.length));
+  /* the same list the deck is built from: one card per slide, numbered */
+  const slides=deckPlan();
   const ar=LANG==="ar";
   const team=(S.members||[]).map(m=>m.name).filter(Boolean).join(" · ");
   const total=slides.reduce((a,x)=>a+(x.secs||0),0);
@@ -3183,7 +3238,9 @@ function printGuide(){
   if(!w){ toast(ar?"المتصفح منع نافذة الطباعة — اسمح بالنوافذ المنبثقة":"The browser blocked the print window — allow pop-ups"); return }
   w.document.write('<!doctype html><html lang="'+(ar?"ar":"en")+'" dir="'+(ar?"rtl":"ltr")+'"><head><meta charset="utf-8">'+
     '<title>'+(ar?"دليل المتحدث":"Speaker guide")+'</title><style>'+css+'</style></head><body>'+
-    '<div class="sheet">'+d.head+d.cards+d.foot+'</div>'+
+    /* every page in d.cards already carries the header and the footer: adding them again here
+       printed the school line twice on each page of the sheet */
+    '<div class="sheet">'+d.cards+'</div>'+
     '<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print()},300)}</scr'+'ipt></body></html>');
   w.document.close();
 }
@@ -3210,7 +3267,7 @@ function guideCss(ar){
     (ar?'body{direction:rtl}':'');
 }
 function guideHtml(){
-  const slides=parseSlides(S.pres).filter(x=>(x.script&&x.script.trim())||(x.points&&x.points.length));
+  const slides=deckPlan();
   if(!slides.length) return "";
   const ar=LANG==="ar";
   const total=slides.reduce((a,s)=>a+(s.secs||0),0);
@@ -3522,31 +3579,10 @@ function exportPptx(){
   const secNames = deckAr
     ? ["التعريف والسؤال","المنهجية والأدلة","النتائج","التحليل والخلاصة","التوصيات"]
     : ["Framing and question","Method and evidence","Findings","Analysis and conclusion","Recommendations"];
-  const guide = (typeof parseSlides==="function") ? parseSlides(S.pres) : [];
   const team = (S.members||[]).map(m=>m.name).filter(Boolean);
   const school = S.school||"", subj = (typeof subjectLabel==="function") ? subjectLabel() : (S.subject||"");
-  const deck=[];
-  if(guide.length>=3){
-    deck.push({kind:"cover", title:S.topic||(ar?"مشروع بحثي":"Research project"),
-               kicker:(subj+(school?" • "+school:"")), speaker:guide[0]&&guide[0].speaker||team[0]||""});
-    guide.slice(1).forEach((g,k)=>{
-      const t=(g.title||"").trim();
-      const kind = /السؤال الرئيسي|Main question/i.test(t) ? "quote"
-        : /أهداف|objectives/i.test(t) ? "numbers"
-        : /مسؤوليات|محاور|responsibilit|axes/i.test(t) ? "table"
-        : /أسئلة|questions/i.test(t) ? "questions" : "content";
-      const items=(g.points&&g.points.length?g.points:(g.script||"").split(/[.؟!]\s+/).filter(x=>x.trim().length>12)).slice(0,5);
-      /* a slide with nothing to say must not exist: it reads as unfinished work in class */
-      if(!items.length && !String(g.script||"").trim()) return;
-      deck.push({kind, title:t||(ar?"شريحة":"Slide"), speaker:g.speaker||"",
-                 items, script:g.script||"",
-                 sec:secNames[Math.min(secNames.length-1, Math.floor(k*secNames.length/Math.max(1,guide.length-1)))]});
-    });
-    deck.push({kind:"close", title:ar?"شكرًا — أسئلتكم":"Thank you, questions welcome", speaker:team[0]||"", sec:secNames[secNames.length-1]});
-  } else {
-    slideBlocks().forEach((b,k)=>deck.push({kind:k===0?"cover":"content", title:b.title, items:b.lines,
-      speaker:"", sec:secNames[Math.min(secNames.length-1,k)], script:""}));
-  }
+  /* the deck IS the plan the guide prints: same slides, same numbers, same speakers */
+  const deck=(typeof deckPlan==="function")? deckPlan() : [];
   const emptyBody=deck.filter(s=>s.kind!=="cover" && s.kind!=="close" && !(s.items&&s.items.length) && !String(s.script||"").trim());
   if(emptyBody.length){
     toast((ar?"فيه ":"There are ")+emptyBody.length+(ar?" سلايد من غير محتوى — ولّد العرض تاني قبل التصدير":" slides with no content — regenerate the presentation before exporting"),5000);
