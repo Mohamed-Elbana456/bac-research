@@ -285,7 +285,9 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
 .mqtext{flex:1;line-height:1.6}
 /* ============ v12: guided flow ============ */
 #statusDots{display:none}
-#btnToReport,#btnNext1,#btnPlan{display:none}
+#btnToReport,#btnNext1,#btnPlan,#btnGenPlan{display:none}
+/* v14: the tool decides these itself, so they are not questions for the student */
+#genTopics,#fLevel,label[for="fLevel"],#fGroup,label[for="fGroup"]{display:none}
 @media (max-width:560px){
   .brand span{display:none}
   .brand b{font-size:15px}
@@ -332,9 +334,22 @@ details.adv[open]>summary{margin-bottom:4px}
 .subjcard .sc{font-size:13px;color:var(--teal2);font-weight:700}
 .subjcard .ss{font-size:11.5px;color:var(--ink2)}
 .otherbox{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+/* ============ v13: readable empty states ============ */
+.gencta{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#faf7f0;border:1px solid var(--line);border-radius:14px;padding:12px}
+.gencta .btn.big{flex:0 0 auto;width:auto;min-width:230px}
+.genprog{flex:1;min-width:200px;display:flex;flex-direction:column;gap:6px}
+.genprog-t{font-size:13px;color:var(--ink2);font-weight:700}
+.genprog-bar{height:8px;border-radius:6px;background:#e6e0d2;overflow:hidden}
+.genprog-bar i{display:block;height:100%;background:var(--teal);transition:width .3s}
+.genprog .lnk{align-self:flex-start}
+.sec-empty{background:#faf7f0;border:1.5px dashed #d9d0bb;border-radius:12px;padding:14px 16px;margin-top:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.sec-empty p{margin:0;font-size:13.5px;color:var(--ink2);flex:1;min-width:220px;line-height:1.7}
+.sec-empty p b{color:var(--navy)}
+.sec-empty .btn{flex:0 0 auto}
 </style>
 </head>
 <body>
+
 
 <header class="top">
   <div class="top-in">
@@ -447,8 +462,9 @@ details.adv[open]>summary{margin-bottom:4px}
         <div class="topics" id="suggestList" style="margin-top:12px" hidden></div>
       </div>
       <div style="margin-top:14px">
-        <label class="f" for="fTopic" data-i18n="fTopic">موضوع المشروع / السؤال الرئيسي</label>
-        <textarea class="inp" id="fTopic" rows="2" placeholder="اكتب موضوعك، أو اختار من الأعلى، أو اكتب سؤال الوزارة كما هو في حقيبتك."></textarea>
+        <label class="f" for="fTopic" data-i18n="fTopic">السؤال الرئيسي للتقرير</label>
+        <textarea class="inp" id="fTopic" rows="2" placeholder="بيتعبى لوحده لما تختار مشروع من فوق — أو اكتبه بإيدك."></textarea>
+        <div class="hintline">ده السؤال اللي التقرير كله هيدور حواليه. تقدر تعدّله براحتك قبل ما تبني الخطة.</div>
       </div>
       <div class="row" style="margin-top:14px">
         <button class="btn gold" id="btnPlan">ابنِ الخطة البحثية</button>
@@ -522,9 +538,16 @@ details.adv[open]>summary{margin-bottom:4px}
         <div class="sp"></div>
         <span class="sub" id="wcTotal"></span>
       </div>
-      <div class="row">
-        <button class="btn gold" id="btnGenAll">ولّد المشروع كامل</button>
-        <button class="btn ghost sm" id="btnGenPlan">ولّد الخطة والأقسام المشتركة فقط</button>
+      <div class="gencta">
+        <button class="btn gold big" id="btnGenAll" data-i18n="genAll">ولّد كل الأقسام</button>
+        <div class="genprog">
+          <div class="genprog-t" id="genProg">لسه مفيش حاجة اتكتبت</div>
+          <div class="genprog-bar"><i id="genProgBar" style="width:0%"></i></div>
+          <button class="lnk" id="btnGenStop2" data-i18n="stopGen">إيقاف</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost sm" id="btnGenPlan">ولّد الأقسام المشتركة بس</button>
         <button class="btn ghost sm" id="btnPreview">معاينة الورقة</button>
         <button class="btn ghost sm" id="btnPrint">تصدير PDF</button>
       </div>
@@ -533,6 +556,9 @@ details.adv[open]>summary{margin-bottom:4px}
         <div data-i18n="aiNotice">الوزارة تسمح باستخدام أدوات الذكاء الاصطناعي للوصول لمعلومات موثقة ومساعدة البحث، بشرط عدم النسخ المباشر. النص المولّد مسودة تنطلق منها: أضف بياناتك الميدانية، وراجع كل مرجع بنفسك قبل التسليم.</div>
       </div>
     </div>
+    <div id="secList"></div>
+
+    <details class="adv" id="dataWrap"><summary data-i18n="dataFold">عندك استبيان أو قياسات؟ سجّلها هنا (اختياري — الأداة بترسمها لوحدها)</summary>
     <div class="card" id="dataCard">
       <div class="ch">
         <h2 data-i18n="dataT">بياناتك الميدانية</h2>
@@ -553,7 +579,7 @@ details.adv[open]>summary{margin-bottom:4px}
       </div>
       <div id="imgList"></div>
     </div>
-    <div id="secList"></div>
+    </details>
   </section>
 
   <!-- ============ STEP 4 ============ -->
@@ -562,6 +588,7 @@ details.adv[open]>summary{margin-bottom:4px}
       <div class="ch"><h2 data-i18n="presT">٤ — العرض والمناقشة أمام الفصل</h2><div class="sp"></div>
         <button class="btn gold sm" id="btnGenPres">ولّد العرض</button>
       </div>
+      <p class="hintline" style="margin:0 0 10px" data-i18n="presHint">دي السلايدات ونص كلام كل عضو في المناقشة. الأداة بتكتبها من التقرير اللي عملته.</p>
       <div class="note info" style="margin-bottom:14px"><span class="ic"></span><div data-i18n="presNote">المرحلة الخامسة من التقييم (20%) هي تقديم المنتج النهائي وعرضه أمام الفصل. هنا سلايدات العرض ونص كلام كل عضو والأسئلة المتوقعة وإجاباتها.</div></div>
       <div id="presBody"><div class="note warn"><span class="ic"></span><div>لسه مفيش عرض. اضغط «ولّد العرض» بعد ما يخلص التقرير.</div></div></div>
     </div>
@@ -570,7 +597,8 @@ details.adv[open]>summary{margin-bottom:4px}
   <!-- ============ STEP 5 ============ -->
   <section class="pane" id="p5" hidden>
     <div class="card">
-      <div class="ch"><h2 data-i18n="expT">٥ — التسليم</h2></div>
+      <div class="ch"><h2 data-i18n="expT">الفحص والتسليم</h2></div>
+      <p class="hintline" style="margin:0 0 12px" data-i18n="expHint">نزّل التقرير PDF أو Word، وشوف الأداة لسه شايفة إيه ناقص قبل ما تسلّم.</p>
       <div class="grid g2">
         <div class="kb"><h4><span class="em">▤</span> PDF جاهز للطباعة</h4>
           <p style="font-size:13.5px;color:var(--ink2);margin:0 0 10px">غلاف + فهرس + أقسام + جداول + مراجع، بمقاس A4 وترقيم صفحات.</p>
@@ -579,10 +607,6 @@ details.adv[open]>summary{margin-bottom:4px}
         <div class="kb"><h4><span class="em">▤</span> <span data-i18n="wordT">ملف Word للتعديل</span></h4>
           <p style="font-size:13.5px;color:var(--ink2);margin:0 0 10px" data-i18n="wordS">ينزل .docx حقيقي — تعدّل عليه في Word أو Google Docs قبل التسليم.</p>
           <button class="btn gold sm" id="btnWord" data-i18n="exportWord">تصدير Word</button>
-        </div>
-        <div class="kb"><h4><span class="em">▤</span> نسخة احتياطية</h4>
-          <p style="font-size:13.5px;color:var(--ink2);margin:0 0 10px">نزّل ملف المشروع (JSON) لاستكماله على جهاز آخر، أو استورده.</p>
-          <div class="row"><button class="btn ghost sm" id="btnExportJson">تنزيل</button><button class="btn ghost sm" id="btnImportJson">استيراد</button></div>
         </div>
       </div>
       <div class="ch" style="margin-top:18px"><h3 data-i18n="auditT">فحص ما قبل التسليم</h3>
@@ -1009,6 +1033,33 @@ Object.assign(T,{
   backFlow:{ar:"رجوع للخطوات",en:"Back to the steps"},
   back:{ar:"رجوع",en:"Back"},
   advT:{ar:"حاجات إضافية (اختيارية)",en:"Extra details (optional)"}
+});
+
+/* v14 — every chip and hint in plain Egyptian */
+Object.assign(T,{
+  dataFold:{ar:"عندك استبيان أو قياسات؟ سجّلها هنا (اختياري — الأداة بترسمها لوحدها)",en:"Have survey results or measurements? Log them here (optional — the tool charts them)"},
+  presHint:{ar:"دي السلايدات ونص كلام كل عضو في المناقشة. الأداة بتكتبها من التقرير اللي عملته.",en:"These are the slides and each member's speaking notes, written from your report."},
+  expHint:{ar:"نزّل التقرير PDF أو Word، وشوف الأداة لسه شايفة إيه ناقص قبل ما تسلّم.",en:"Download the report as PDF or Word, and see what the tool still finds missing before you submit."},
+  cites:{ar:"مصدر",en:"sources"},
+  placeholders:{ar:"فراغ بيانات",en:"data gaps"},
+  unsourced:{ar:"أرقام بلا مصدر",en:"unsourced figures"},
+  verified:{ar:"متراجع",en:"checked"},
+  unverified:{ar:"لسه ما اتراجعش",en:"not checked"},
+  fGroup:{ar:"عدد الطلاب",en:"Students"},
+  fLevel:{ar:"حجم التقرير",en:"Report size"}
+});
+
+/* v13 — buttons a student can actually see */
+Object.assign(T,{
+  genAll:{ar:"ولّد كل الأقسام",en:"Generate every section"},
+  stopGen:{ar:"إيقاف",en:"Stop"},
+  genOne:{ar:"ولّد القسم ده",en:"Generate this section"},
+  genOneInd:{ar:"ولّد بحث الطالب ده",en:"Generate this student's section"},
+  emptySec:{ar:"لسه ما اتكتبش.",en:"Not written yet."},
+  regen:{ar:"اكتبه تاني",en:"Write it again"},
+  expand:{ar:"طوّله",en:"Make it longer"},
+  verifyRun:{ar:"افحص الدقة",en:"Check the facts"},
+  waiting:{ar:"لسه فاضي",en:"Still empty"}
 });
 
 /* v12 — the six subjects that carry official question lists, in one flat list */
@@ -1630,28 +1681,42 @@ function auditBox(batchId){
 function renderSections(){
   const ar=LANG==="ar";
   const box=$("#secList");
-  let total=0;
+  let total=0, done=0, all=0;
   box.innerHTML = SECTIONS.filter(s=>!s.auto).map(s=>{
     const st=S.sections[s.id]||{text:"",state:"empty"};
     if(st.text) total+=wc(st.text);
+    all++; if(st.text) done++;
     const batch=BATCHES.find(b=>b.ids.includes(s.id));
     const isFirst=batch&&batch.ids[0]===s.id;
     const label=st.state==="run"?t("generating"):st.state==="ready"?t("ready"):st.state==="err"?t("failed"):t("waiting");
-    return (isFirst?auditBox(batch.id):"")+
-      '<div class="sec" data-sec="'+s.id+'">'+
-      '<div class="sec-h"><span class="t">'+esc(L(s))+'</span>'+
+    const filled=!!(st.text&&st.text.trim());
+    const head='<div class="sec-h"><span class="t">'+esc(L(s))+'</span>'+
       '<span class="state '+st.state+'" data-state="'+s.id+'">'+label+'</span>'+
-      '<span class="wc" data-wc="'+s.id+'">'+(st.text?wc(st.text)+" "+t("words"):"")+'</span>'+
+      '<span class="wc" data-wc="'+s.id+'">'+(filled?wc(st.text)+" "+t("words"):"")+'</span>'+
       '<div class="sp"></div>'+
-      '<button class="btn tiny ghost" data-act="verify" data-id="'+s.id+'">✓ '+t("verifyRun")+'</button>'+
-      '<button class="btn tiny ghost" data-act="regen" data-id="'+s.id+'">↻ '+t("regen")+'</button>'+
-      '<button class="btn tiny ghost" data-act="expand" data-id="'+s.id+'">+ '+t("expand")+'</button>'+
-      '</div>'+
-      '<div class="sec-b" contenteditable="true" data-body="'+s.id+'" data-ph="'+esc(t("emptySec"))+'">'+esc(st.text)+'</div>'+
-      (st.text? '<div class="sec-f">'+chips(s.id,st)+'</div>':'')+
+      (filled
+        ? '<button class="btn tiny ghost" data-act="verify" data-id="'+s.id+'">✓ '+t("verifyRun")+'</button>'+
+          '<button class="btn tiny ghost" data-act="regen" data-id="'+s.id+'">↻ '+t("regen")+'</button>'+
+          '<button class="btn tiny ghost" data-act="expand" data-id="'+s.id+'">+ '+t("expand")+'</button>'
+        : '')+
       '</div>';
+    const body = filled
+      ? '<div class="sec-b" contenteditable="true" data-body="'+s.id+'">'+esc(st.text)+'</div>'+'<div class="sec-f">'+chips(s.id,st)+'</div>'
+      : '<div class="sec-empty"><p>'+(ar
+            ? 'ده قسم <b>«'+esc(L(s))+'»</b> في التقرير، لسه ما اتكتبش. اضغط الزرار اللي جنبه وهيتكتب لوحده، وبعدها تقدر تعدّل فيه بالكتابة.'
+            : 'This is the <b>“'+esc(L(s))+'”</b> section of the report and it is not written yet. Press the button next to it and it gets written for you; you can edit it after that.')
+          +'</p><div class="row" style="gap:8px"><button class="btn gold" data-act="regen" data-id="'+s.id+'">'+t("genOne")+'</button>'+
+            '<button class="lnk" data-write="'+s.id+'">'+(ar?"أو اكتبه بنفسك":"or write it yourself")+'</button></div></div>';
+    return (isFirst?auditBox(batch.id):"")+
+      '<div class="sec" data-sec="'+s.id+'">'+head+body+'</div>';
   }).join("") + refsCard() + individualHtml();
+  (S.individual||[]).forEach(m=>{ all++; if(m.text&&m.text.trim()) done++ });
   $("#wcTotal").textContent = total? total+" "+t("words")+" — "+(ar?"المطلوب ٣٠٠٠–٥٠٠٠ كلمة":"target 3000-5000 words") : (ar?"المطلوب ٣٠٠٠–٥٠٠٠ كلمة":"target 3000-5000 words");
+  const gp=$("#genProg"), gb=$("#genProgBar");
+  if(gp) gp.textContent = ar
+    ? (done? (done+" من "+all+" أقسام اتكتبت") : "لسه مفيش حاجة اتكتبت — اضغط «ولّد كل الأقسام»")
+    : (done? (done+" of "+all+" sections written") : "Nothing written yet — press “Generate every section”");
+  if(gb) gb.style.width = (all? Math.round(done/all*100):0)+"%";
 }
 function usedSources(){
   const ids=[];
@@ -1678,12 +1743,19 @@ function individualHtml(){
   return '<div class="card tight" style="background:#faf7f0"><div class="ch"><h3>'+(ar?"الأبحاث الفردية":"Individual student sections")+'</h3><div class="sp"></div><span class="sub">'+(ar?"صفحتان لكل طالب":"two pages each")+'</span></div>'+
     S.individual.map((m,i)=>{
       const label = m.state==="run"?t("generating"):m.state==="ready"?t("ready"):m.state==="err"?t("failed"):t("waiting");
-      return '<div class="sec" data-ind="'+i+'"><div class="sec-h"><span class="t">'+esc(m.name||((ar?"طالب ":"Student ")+(i+1)))+'</span>'+
+      const nm=esc(m.name||((ar?"طالب ":"Student ")+(i+1)));
+      const has=!!(m.text&&m.text.trim());
+      return '<div class="sec" data-ind="'+i+'"><div class="sec-h"><span class="t">'+nm+'</span>'+
         '<span class="sub" style="font-size:11.5px;color:#6d6555">'+esc(m.role||"")+'</span>'+
         '<span class="state '+m.state+'">'+label+'</span><div class="sp"></div>'+
-        '<span class="wc">'+(m.text?wc(m.text)+" "+t("words"):"")+'</span>'+
-        '<button class="btn tiny ghost" data-indregen="'+i+'">↻</button></div>'+
-        '<div class="sec-b" contenteditable="true" data-indbody="'+i+'" data-ph="'+esc(t("emptySec"))+'">'+esc(m.text||"")+'</div></div>';
+        '<span class="wc">'+(has?wc(m.text)+" "+t("words"):"")+'</span>'+
+        (has?'<button class="btn tiny ghost" data-indregen="'+i+'">↻ '+t("regen")+'</button>':'')+'</div>'+
+        (has
+          ? '<div class="sec-b" contenteditable="true" data-indbody="'+i+'">'+esc(m.text||"")+'</div>'
+          : '<div class="sec-empty"><p>'+(ar
+              ? 'ده بحث الطالب <b>'+nm+'</b> لوحده في التقرير، ولسه ما اتكتبش. اضغط الزرار وهيتكتب، وبعدها تقدر تعدّل فيه.'
+              : 'This is <b>'+nm+'</b>’s individual section, not written yet. Press the button and it gets written; you can edit it after that.')
+            +'</p><button class="btn gold" data-indregen="'+i+'">'+t("genOneInd")+'</button></div>');
     }).join("")+'</div>';
 }
 /* ---------- data table + chart ---------- */
@@ -3024,11 +3096,11 @@ function bind(){
     addImageFiles(f,()=>{ toast(LANG==="ar"?"تمت إضافة الصور":"Photos added") });
     e.target.value="";
   };
-  $("#btnExportJson").onclick=exportJson;
+  const bex=$("#btnExportJson"); if(bex) bex.onclick=exportJson;
   $("#btnSaveFile").onclick=exportJson;
   $("#btnOpenFile").onclick=()=>$("#fileImport").click();
   projStatus();
-  $("#btnImportJson").onclick=()=>$("#fileImport").click();
+  const bim=$("#btnImportJson"); if(bim) bim.onclick=()=>$("#fileImport").click();
   $("#fileImport").onchange=e=>{
     const f=e.target.files[0]; if(!f) return;
     const r=new FileReader();
@@ -3039,7 +3111,14 @@ function bind(){
   };
   $("#btnGenPres").onclick=genPres;
   $("#btnGenStop").onclick=()=>{ AI.stop=true; toast(LANG==="ar"?"هيتوقف بعد الطلب الحالي":"Stopping after the current request") };
+  const gs2=$("#btnGenStop2"); if(gs2) gs2.onclick=()=>{ AI.stop=true; toast(LANG==="ar"?"هيتوقف بعد الطلب الحالي":"Stopping after the current request") };
   document.addEventListener("click",e=>{
+    const wm=e.target.closest("[data-write]");
+    if(wm){ const id=wm.dataset.write; const sec=e.target.closest(".sec"); if(sec){
+      const holder=sec.querySelector(".sec-empty"); if(holder) holder.remove();
+      const d=document.createElement("div"); d.className="sec-b"; d.contentEditable="true"; d.dataset.body=id;
+      sec.appendChild(d); d.focus();
+      toast(LANG==="ar"?"اكتب براحتك — النص بيتحفظ لوحده":"Type away — it saves itself"); return } }
     const oi=e.target.closest("[data-oi]");
     if(oi){ pickBuilt(+oi.dataset.oi); return }
     const q=e.target.closest("[data-q]");
