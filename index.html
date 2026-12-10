@@ -515,6 +515,21 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,#8b8064 50%),l
 .paper sup.cite{color:var(--pg2)}
 .paper .tocline{border-bottom:1px dotted var(--pline);padding-bottom:2px;display:flex;justify-content:space-between;gap:10px}
 .paper .tocnum{color:var(--pg2);font-weight:700;min-width:22px;text-align:end}
+/* the cover is never split, so it is compacted until it fits one page: a cover that spills onto a
+   second page shifts every number in the contents by one */
+.paper .pg.coverfit1{font-size:10.4pt;line-height:1.62}
+.paper .pg.coverfit1 .cover{padding:10px 0!important}
+.paper .pg.coverfit1 h1{font-size:22px!important;margin-bottom:12px!important}
+.paper .pg.coverfit1 .logo2{width:54px!important;height:54px!important;font-size:26px!important;margin-bottom:10px!important}
+.paper .pg.coverfit1 .t1{margin-bottom:12px!important}
+.paper .pg.coverfit1 .coverform td{padding:2px 6px!important}
+.paper .pg.coverfit2{font-size:9.6pt;line-height:1.5}
+.paper .pg.coverfit2 .cover{padding:4px 0!important}
+.paper .pg.coverfit2 h1{font-size:19px!important;margin-bottom:8px!important}
+.paper .pg.coverfit2 .coverform td{padding:1px 5px!important}
+.paper .pg.coverfit3{font-size:8.8pt;line-height:1.4}
+.paper .pg.coverfit3 h1{font-size:17px!important}
+.paper .pg.coverfit3 .coverform td{padding:0 4px!important}
 /* measurement mode: the paper is laid out off-screen with the same typography the print stylesheet
    uses, so a page measured here is a page in the PDF. Only on while the contents is being built. */
 #printdoc.pmeas{display:block!important;position:absolute;left:-20000px;top:0;width:174mm;max-width:174mm;
@@ -2840,6 +2855,12 @@ function batchJob(b){
           S.sections[first]={text:raw,state:"ready"};
         }
       }
+      /* model text replaced whatever was rebuilt before: the stale entry must go with it */
+      b.ids.forEach(id=>{ const st=S.sections[id];
+        if(st && st.text && String(st.text).trim()){
+          if(st.rebuilt) delete st.rebuilt;
+          if(S.rebuilt && S.rebuilt.indexOf(id)>=0) S.rebuilt=S.rebuilt.filter(x=>x!==id);
+        } });
       if(finish==="length"){ const last=b.ids[b.ids.length-1]; if(S.sections[last]) S.sections[last].truncated=true }
       save(); renderSections();
       /* a batch of two that came back with one heading: ask for the missing one alone, right now, same run */
@@ -2930,7 +2951,10 @@ function individualJob(idxs){
         let body=got[idx];
         if(!body && loose && indices.length===1){ const ks=Object.keys(loose).filter(x=>x!=="__raw"); body=ks.length?loose[ks[0]]:loose.__raw }
         if(!body && loose && indices.length>1){ const ks=Object.keys(loose).filter(x=>x!=="__raw"); body=ks[k] }
-        if(body){ S.individual[idx].text=clean(body); S.individual[idx].state="ready" }
+        if(body){ S.individual[idx].text=clean(body); S.individual[idx].state="ready";
+          if(S.individual[idx].rebuilt) delete S.individual[idx].rebuilt;
+          const tag="student:"+((S.individual[idx].name||"").trim()||idx);
+          if(S.rebuilt && S.rebuilt.indexOf(tag)>=0) S.rebuilt=S.rebuilt.filter(x=>x!==tag) }
         else if(!S.individual[idx].text){ S.individual[idx].state="err" }
       });
       save(); renderSections();
@@ -3001,7 +3025,7 @@ function presJob(){
     apply:(text)=>{
       const out=clean(text);
       const okSlides=(out.match(/(^|\n)\s*(?:\*\*)?\s*سلايد\s*[٠-٩0-9\u0660-\u0669]|(^|\n)\s*Slide\s*\d/gi)||[]).length>=3;
-      if(okSlides){ S.pres=out; S.presBuilt=false; save(); renderPres(); return }
+      if(okSlides){ S.pres=out; stampSpeakers(); S.presBuilt=false; save(); renderPres(); return }
       /* an empty or off-format guide is a broken deliverable, so: retry once with a stricter
          instruction, and if that also comes back without slide blocks, build the guide from the
          project's own sections instead of shipping nothing */
@@ -3014,7 +3038,7 @@ function presJob(){
               :"Follow this shape exactly and nothing else. No Markdown, no # headings. Only:\nSlide 1: ...\nSpeaker: ...\nTime: ... seconds\nScript: ...\nPoints:\n- 6-12 word point — one supporting sentence\n(repeat per slide, 4-5 points per content slide, 8-12 slides)\n\nTopic: "+(S.topic||"")+"\n\nFrom the project sections:\n"+guideSourceText())}]};
         Q.jobs.push(strict); Q.run(); return;
       }
-      S.pres=guideFromSections(); S.presBuilt=true; save(); renderPres();
+      S.pres=guideFromSections(); stampSpeakers(); S.presBuilt=true; save(); renderPres();
       toast(LANG==="ar"?"اتعمل دليل المتحدث من أقسام المشروع":"The speaker guide was built from the project sections",5000);
     }};
   return job;
@@ -3259,6 +3283,37 @@ function parseSlides(text){
     out.push({n:marks[k].n||out.length+1, title:marks[k].title||"", speaker, time:time, secs, script, points});
   }
   return out;
+}
+/* Every slide carries a speaker line, from the team rotation, written into the guide itself. The
+   model often omits it; parseSlides then finds zero speakers and every card prints a blank line.
+   Filling it here means the parsed deck and the printed sheet can never disagree about who speaks. */
+function stampSpeakers(){
+  const ar=LANG==="ar";
+  const src=String(S.pres||""); if(!src.trim()) return 0;
+  const team=(S.members||[]).map((m,i)=>(String(m.name||"").trim()||(ar?("طالب "+(i+1)):("Student "+(i+1)))));
+  if(!team.length) return 0;
+  const headRe=/^[ \t*#]*(?:سلايد|ساليد|Slide)[ \t]*([0-9٠-٩۰-۹]{1,2})/i;
+  const spkRe=/^[ \t]*\**(?:المتحدث|المتحدثة|Speaker)\**[ \t]*[:：][ \t]*(.*)$/i;
+  const lines=src.split("\n");
+  const out=[]; let idx=-1, filled=0;
+  lines.forEach((l,k)=>{
+    if(headRe.test(l)){
+      idx++; out.push(l);
+      /* insert a speaker line when the block has none */
+      const next=lines[k+1]||"";
+      if(!spkRe.test(next)){
+        out.push((ar?"المتحدث: ":"Speaker: ")+team[idx%team.length]); filled++;
+      }
+      return;
+    }
+    const m=l.match(spkRe);
+    if(m && idx>=0 && !String(m[1]||"").trim()){
+      out.push((ar?"المتحدث: ":"Speaker: ")+team[idx%team.length]); filled++; return;
+    }
+    out.push(l);
+  });
+  if(filled){ S.pres=out.join("\n"); try{ save() }catch(_){} }
+  return filled;
 }
 /* One plan, three readers: the deck, the printed guide and the on-screen guide all read this list, so
    the number of slides a teacher counts in the room always matches the number of cards on the sheet.
@@ -4192,7 +4247,16 @@ function layoutPaper(tocRows){
   root.__src.forEach(src=>{
     const block=src.cloneNode(true);
     if(tocRows){ const tb=block.querySelector("#tocbody"); if(tb) tb.innerHTML=tocHtml(tocRows) }
-    if(block.classList.contains("cover")){ block.classList.add("pg"); root.appendChild(block); n++; return }
+    if(block.classList.contains("cover")){
+      block.classList.add("pg"); root.appendChild(block); n++;
+      /* one page, always: compact the cover until its measured height fits the text area */
+      ["coverfit1","coverfit2","coverfit3"].some(k=>{
+        if(block.scrollHeight<=usable) return true;
+        block.classList.add(k);
+        return block.scrollHeight<=usable;
+      });
+      return;
+    }
     /* a box must be in the document before it can be measured: a detached div reports height 0 and
        would swallow a whole section without ever splitting it */
     let cur=document.createElement("div"); cur.className="pg"; root.appendChild(cur); n++;
@@ -4217,16 +4281,22 @@ function layoutPaper(tocRows){
 /* the page each heading really lands on, read from the finished layout: no estimate, no fudge */
 function measurePages(){
   const root=$("#printdoc"); if(!root) return {rows:[],pages:0};
+  const usable=pageBoxPx();
   const boxes=[...root.children].filter(b=>b.classList.contains("pg"));
-  const rows=[];
-  /* each box prints as exactly one page, so a heading's page is its box's position in the document */
-  boxes.forEach((b,i)=>{
+  const rows=[]; let page=1;
+  /* the page a heading lands on is read from the laid-out document, not from the box count: a box
+     that prints across two pages counts as two, so a block that grows can never shift the index */
+  boxes.forEach(b=>{
+    const start=page;
+    const bTop=b.getBoundingClientRect().top;
     [...b.querySelectorAll("h2")].forEach(h=>{
       const label=(h.textContent||"").replace(/\s+/g," ").trim(); if(!label) return;
-      rows.push({label:label, page:i+1});
+      const rel=Math.max(0, h.getBoundingClientRect().top - bTop);
+      rows.push({label:label, page:start+Math.floor(rel/usable)});
     });
+    page += Math.max(1, Math.ceil((b.scrollHeight||0)/usable));
   });
-  return {rows:rows, pages:boxes.length};
+  return {rows:rows, pages:page-1};
 }
 function buildPrintDoc(){
   const pages=buildPages();
