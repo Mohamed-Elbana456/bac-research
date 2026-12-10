@@ -207,7 +207,7 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
   .paper .tocline{margin:1px 0!important}
   .paper .pbreak{page-break-before:always;break-before:page}
   .paper .avoid{page-break-inside:avoid;break-inside:avoid}
-  .paper .cover{page-break-after:always;break-after:page;padding-top:38mm}
+  .paper .cover{page-break-after:always;break-after:page;padding-top:6mm}
   .sec,.sec-h{display:none!important}
   #printdoc{display:block!important}
 }
@@ -286,8 +286,7 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
 /* ============ v12: guided flow ============ */
 #statusDots{display:none}
 #btnToReport,#btnNext1,#btnPlan,#btnGenPlan{display:none}
-/* v14: the tool decides these itself, so they are not questions for the student */
-#genTopics,#fLevel,label[for="fLevel"],#fGroup,label[for="fGroup"]{display:none}
+/* v15: optional controls live inside one collapsed "خيارات إضافية" per step */
 @media (max-width:560px){
   .brand span{display:none}
   .brand b{font-size:15px}
@@ -334,6 +333,12 @@ details.adv[open]>summary{margin-bottom:4px}
 .subjcard .sc{font-size:13px;color:var(--teal2);font-weight:700}
 .subjcard .ss{font-size:11.5px;color:var(--ink2)}
 .otherbox{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.coverform{width:100%;border-collapse:collapse;margin:12px 0 6px;font-size:13px;page-break-inside:avoid;break-inside:avoid}
+.coverform tr{page-break-inside:avoid;break-inside:avoid}
+@media print{.coverform{font-size:11.5px}.coverform td{padding:4px 8px}.paper .cover .logo2{width:52px;height:52px;font-size:24px;margin-bottom:10px}.paper .cover .t1{margin-bottom:14px}.paper .cover h1{font-size:22px;margin-bottom:12px}}
+.coverform td{border:1px solid #b9b0a0;padding:7px 10px;vertical-align:middle}
+.coverform td.lbl{background:#f3efe4;font-weight:700;width:42%;white-space:nowrap}
+.coverform td.val{min-height:22px}
 /* ============ v13: readable empty states ============ */
 .gencta{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#faf7f0;border:1px solid var(--line);border-radius:14px;padding:12px}
 .gencta .btn.big{flex:0 0 auto;width:auto;min-width:230px}
@@ -454,13 +459,15 @@ details.adv[open]>summary{margin-bottom:4px}
         <label class="f" data-i18n="officialT">الأسئلة الرسمية المنشورة لهذه المادة</label>
         <div class="topics" id="topicList"></div>
       </div>
-      <div id="genTopics" style="margin-top:6px">
-        <div class="row">
+      <details class="adv" id="genTopics">
+        <summary data-i18n="optT">خيارات إضافية</summary>
+        <div class="hintline" data-i18n="suggestExpl">اقتراحات أسئلة من الذكاء الاصطناعي، لو مادتك مش من الستة اللي فيها أسئلة الوزارة. مش أسئلة رسمية — دي أفكار تبدأ بيها.</div>
+        <div class="row" style="margin-top:10px">
           <button class="btn ghost sm" id="btnSuggestTopics">اقترح لي ١٠ أسئلة بحثية لهذه المادة</button>
-          <span class="sub" id="suggestHint" style="font-size:12.5px;color:var(--ink2)">اقتراحات ذكاء اصطناعي مبنية على منهج المادة — ليست أسئلة الوزارة الرسمية</span>
+          <span class="sub" id="suggestHint" style="font-size:12.5px;color:var(--ink2)"></span>
         </div>
         <div class="topics" id="suggestList" style="margin-top:12px" hidden></div>
-      </div>
+      </details>
       <div style="margin-top:14px">
         <label class="f" for="fTopic" data-i18n="fTopic">السؤال الرئيسي للتقرير</label>
         <textarea class="inp" id="fTopic" rows="2" placeholder="بيتعبى لوحده لما تختار مشروع من فوق — أو اكتبه بإيدك."></textarea>
@@ -501,15 +508,17 @@ details.adv[open]>summary{margin-bottom:4px}
         <div><label class="f" for="fTeacher" data-i18n="fTeacher">اسم المعلم المشرف</label>
           <input class="inp" id="fTeacher" placeholder="أ. …"></div>
       </div>
-      <div class="grid g2" style="margin-top:14px">
-        <div><label class="f" for="fGroup" data-i18n="fGroup">عدد الطلاب في الفريق</label>
-          <select class="inp" id="fGroup"></select>
-          <div class="hintline" id="groupHint"></div></div>
-        <div><label class="f" for="fLevel" data-i18n="fLevel">حجم التقرير</label>
-          <select class="inp" id="fLevel"></select></div>
-      </div>
       <details class="adv">
         <summary data-i18n="advT">حاجات إضافية (اختيارية)</summary>
+        <div class="grid g2" style="margin-top:12px">
+          <div><label class="f" for="fGroup" data-i18n="fGroup">عدد الطلاب في الفريق</label>
+            <select class="inp" id="fGroup"></select>
+            <div class="hintline" id="groupHint"></div>
+            <div class="hintline" data-i18n="groupExpl">بيغيّر عدد أقسام الطلاب في التقرير. الأداة بتظبطه لوحدها من صفوف الفريق — غيّره لو فريقك مختلف.</div></div>
+          <div><label class="f" for="fLevel" data-i18n="fLevel">التقرير كامل ولا مختصر؟</label>
+            <select class="inp" id="fLevel"></select>
+            <div class="hintline" data-i18n="levelExpl">«كامل» = ٣٠٠٠–٥٠٠٠ كلمة المطلوبة. «مختصر» = نسخة أقصر للمراجعة السريعة.</div></div>
+        </div>
         <div class="grid g2" style="margin-top:12px">
           <div><label class="f" for="fTrack" data-i18n="fTrack">المسار الدراسي</label><select class="inp" id="fTrack"></select></div>
           <div><label class="f" for="fYear" data-i18n="fYear">العام الدراسي</label><input class="inp" id="fYear" value="2026 / 2027"></div>
@@ -609,6 +618,14 @@ details.adv[open]>summary{margin-bottom:4px}
           <button class="btn gold sm" id="btnWord" data-i18n="exportWord">تصدير Word</button>
         </div>
       </div>
+      <details class="adv" id="backupWrap">
+        <summary data-i18n="optT2">خيارات إضافية</summary>
+        <div class="hintline" data-i18n="backupExpl">نسخة احتياطية من المشروع كملف (JSON): نزّلها تحتفظ بشغلك، أو استوردها على جهاز تاني وتكمّل من نفس النقطة.</div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost sm" id="btnExportJson">تنزيل ملف المشروع</button>
+          <button class="btn ghost sm" id="btnImportJson">استيراد ملف مشروع</button>
+        </div>
+      </details>
       <div class="ch" style="margin-top:18px"><h3 data-i18n="auditT">فحص ما قبل التسليم</h3>
         <span class="sub" data-i18n="auditS">المسودة مقابل مراحل التقييم الخمس والطول المطلوب</span></div>
       <div id="auditBox"></div>
@@ -1033,6 +1050,16 @@ Object.assign(T,{
   backFlow:{ar:"رجوع للخطوات",en:"Back to the steps"},
   back:{ar:"رجوع",en:"Back"},
   advT:{ar:"حاجات إضافية (اختيارية)",en:"Extra details (optional)"}
+});
+
+/* v15 — the four restored options, each explained in one line */
+Object.assign(T,{
+  optT:{ar:"خيارات إضافية",en:"More options"},
+  optT2:{ar:"خيارات إضافية",en:"More options"},
+  suggestExpl:{ar:"اقتراحات أسئلة من الذكاء الاصطناعي، لو مادتك مش من الستة اللي فيها أسئلة الوزارة. مش أسئلة رسمية — دي أفكار تبدأ بيها.",en:"AI question ideas for a subject outside the six with official lists. Not official questions — starting ideas."},
+  groupExpl:{ar:"بيغيّر عدد أقسام الطلاب في التقرير. الأداة بتظبطه لوحدها من صفوف الفريق — غيّره لو فريقك مختلف.",en:"Sets how many student sections the report has; the tool fills it from the team rows."},
+  levelExpl:{ar:"«كامل» = ٣٠٠٠–٥٠٠٠ كلمة المطلوبة. «مختصر» = نسخة أقصر للمراجعة السريعة.",en:"“Full” is the required 3,000-5,000 words; “short” is a quicker version."},
+  backupExpl:{ar:"نسخة احتياطية من المشروع كملف (JSON): نزّلها تحتفظ بشغلك، أو استوردها على جهاز تاني وتكمّل من نفس النقطة.",en:"A backup file (JSON): download it, or import it on another device and carry on."}
 });
 
 /* v14 — every chip and hint in plain Egyptian */
@@ -1592,7 +1619,7 @@ function renderMembers(){
     const opt = DEFAULT_MEMBERS.map((d,j)=>'<option value="'+j+'"'+(m.role===d.role?" selected":"")+'>'+esc(LANG==="ar"?d.role:d.roleEn)+'</option>').join("");
     return '<div class="row" style="margin-bottom:8px;align-items:center">'+
       '<span style="width:22px;height:22px;border-radius:6px;background:#f3efe4;display:grid;place-items:center;font-size:11.5px;font-weight:800">'+(i+1)+'</span>'+
-      '<input class="inp" style="flex:1;min-width:130px" data-mname="'+i+'" placeholder="'+(LANG==="ar"?"اسم الطالب":"Student name")+'" value="'+esc(m.name)+'">'+
+      '<input class="inp" style="flex:1;min-width:130px" data-mname="'+i+'" placeholder="'+(LANG==="ar"?"اسم الطالب (اختياري)":"Student name (optional)")+'" value="'+esc(m.name)+'">'+
       '<select class="inp" style="flex:1.4;min-width:180px" data-mrole="'+i+'">'+opt+'</select>'+
       (S.members.length>1?'<button class="btn tiny danger" data-mdel="'+i+'">✕</button>':'')+'</div>';
   }).join("");
@@ -2184,14 +2211,16 @@ function docBlocks(){
   const blocks=[];
   blocks.push({t:"title",text:S.topic||(ar?"مشروع بحثي":"Research project")});
   blocks.push({t:"meta",text:(ar?"المادة: ":"Subject: ")+subjectLabel()});
-  if(S.school) blocks.push({t:"meta",text:(ar?"المدرسة: ":"School: ")+S.school});
-  if(S.admin) blocks.push({t:"meta",text:(ar?"الإدارة التعليمية: ":"Education administration: ")+S.admin});
-  if(S.groupName) blocks.push({t:"meta",text:(ar?"اسم المجموعة: ":"Group name: ")+S.groupName});
-  if(S.startDate) blocks.push({t:"meta",text:(ar?"تاريخ بدء المشروع: ":"Project start date: ")+fmtDate(S.startDate)});
-  if(S.teacher) blocks.push({t:"meta",text:(ar?"المعلم المشرف: ":"Teacher: ")+S.teacher});
-  blocks.push({t:"meta",text:(ar?"العام الدراسي: ":"Academic year: ")+(S.year||"")});
-  blocks.push({t:"meta",text:(ar?"أعضاء المجموعة: ":"Group members: ")+
-    (S.blankNames?"………………………………………………":S.members.map(m=>m.name||"—").join(" • "))});
+  const startISO=S.startDate||new Date().toISOString().slice(0,10);
+  const coverRows=[
+    [ar?"اسم المدرسة":"School", S.school||""],
+    [ar?"الإدارة التعليمية":"Education administration", S.admin||""],
+    [ar?"اسم المعلم / المشرف":"Teacher / supervisor", S.teacher||""],
+    [ar?"اسم المجموعة (اختياري)":"Group name (optional)", S.groupName||""],
+    [ar?"تاريخ بدء المشروع":"Project start date", fmtDate(startISO)],
+    [ar?"العام الدراسي":"Academic year", S.year||""]
+  ].concat(S.members.map((m,i)=>[ar?("اسم الطالب "+(i+1)+" (اختياري)"):("Student "+(i+1)+" (optional)"), S.blankNames?"":(m.name||"")]));
+  blocks.push({t:"tbl",rows:[[ar?"البيان":"Field",ar?"القيمة":"Value"]].concat(coverRows)});
   blocks.push({t:"h1",text:ar?"توزيع الأدوار":"Roles"});
   blocks.push({t:"tbl",rows:[["#",ar?"الطالب":"Student",ar?"الدور":"Role"]].concat(
     S.members.map((m,i)=>[String(i+1),S.blankNames?"":(m.name||"—"),ar?m.role:m.roleEn]))});
@@ -2646,18 +2675,25 @@ function buildPages(){
   const sec=(id)=> S.sections[id]&&S.sections[id].text
     ? '<h2>'+esc(L(SECTIONS.find(s=>s.id===id)))+'</h2>'+renderBody(S.sections[id].text,citeMap,order) : "";
 
+  const coverRows=[
+    [ar?"اسم المدرسة":"School", S.school||""],
+    [ar?"الإدارة التعليمية":"Education administration", S.admin||""],
+    [ar?"اسم المعلم / المشرف":"Teacher / supervisor", S.teacher||""],
+    [ar?"اسم المجموعة (اختياري)":"Group name (optional)", S.groupName||""],
+    [ar?"تاريخ بدء المشروع":"Project start date", S.startDate?fmtDate(S.startDate):fmtDate(new Date().toISOString().slice(0,10))],
+    [ar?"العام الدراسي":"Academic year", S.year||""]
+  ];
+  const nameRows=S.members.map((m,i)=>[ar?("اسم الطالب "+(i+1)+" (اختياري)"):("Student "+(i+1)+" (optional)"), S.blankNames?"":(m.name||"")]);
   const cover='<div class="cover"><div class="logo2">م</div>'+
     '<div class="t1">'+(ar?"وزارة التربية والتعليم والتعليم الفني — البكالوريا المصرية":"Ministry of Education — Egyptian Baccalaureate")+'</div>'+
+    '<div class="t2">'+(ar?"بيانات فريق المشروع البحثي":"Research project team sheet")+'</div>'+
     '<h1>'+esc(S.topic||(ar?"مشروع بحثي":"Research project"))+'</h1>'+
-    '<div class="kv"><b>'+(ar?"المادة: ":"Subject: ")+'</b>'+esc(subj)+'</div>'+
-    '<div class="kv"><b>'+(ar?"المدرسة: ":"School: ")+'</b>'+esc(S.school||"—")+'</div>'+
-    '<div class="kv"><b>'+(ar?"المعلم المشرف: ":"Teacher: ")+'</b>'+esc(S.teacher||"—")+'</div>'+
-    '<div class="kv"><b>'+(ar?"العام الدراسي: ":"Academic year: ")+'</b>'+esc(S.year||"")+'</div>'+
-    (S.admin?'<div class="kv"><b>'+(ar?"الإدارة التعليمية: ":"Education administration: ")+'</b>'+esc(S.admin)+'</div>':'')+
-    (S.groupName?'<div class="kv"><b>'+(ar?"اسم المجموعة: ":"Group name: ")+'</b>'+esc(S.groupName)+'</div>':'')+
-    (S.startDate?'<div class="kv"><b>'+(ar?"تاريخ بدء المشروع: ":"Project start date: ")+'</b>'+esc(fmtDate(S.startDate))+'</div>':'')+
-    '<div class="kv" style="margin-top:14px"><b>'+(ar?"أعضاء المجموعة: ":"Group members: ")+'</b>'+
-      (S.blankNames? esc("………………………………………………") : esc(members.join(" • ")))+'</div></div>';
+    '<table class="coverform"><tr><td colspan="2"><b>'+(ar?"المادة: ":"Subject: ")+'</b>'+esc(subj)+'</td></tr>'+
+      coverRows.map(([k,v])=>'<tr><td class="lbl">'+esc(k)+'</td><td class="val">'+(v?esc(v):'&nbsp;')+'</td></tr>').join("")+
+      '<tr><td colspan="2" style="padding-top:10px"><b>'+(ar?"أعضاء المجموعة":"Group members")+'</b></td></tr>'+
+      nameRows.map(([k,v])=>'<tr><td class="lbl">'+esc(k)+'</td><td class="val">'+(v?esc(v):'&nbsp;')+'</td></tr>').join("")+
+    '</table>'+
+    '<div class="kv" style="margin-top:10px">'+(ar?"ملاحظة: الأسماء الفاضية تتكتب بالإيد على النسخة المطبوعة.":"Note: blank names are filled in by hand on the printed copy.")+'</div></div>';
 
   const tocItems=[["intro",ar?"المقدمة":"Introduction"],["question",ar?"مشكلة البحث والسؤال الرئيسي":"Problem statement"],
     ["objectives",ar?"الأهداف والأهمية":"Objectives"],["theory1",ar?"الإطار النظري — المفاهيم":"Literature: concepts"],
@@ -3153,6 +3189,7 @@ function bind(){
   $("#fReq").value=S.req||""; $("#fTopic").value=S.topic||"";
   $("#fGroup").value=String(S.group||5);
   $("#fAdmin").value=S.admin||""; $("#fGroupName").value=S.groupName||"";
+  if(!S.startDate){ S.startDate=new Date().toISOString().slice(0,10); save() }
   $("#fStart").value=S.startDate||""; $("#fBlankNames").checked=!!S.blankNames;
   if(!S.individual||!S.individual.length) syncIndividuals();
   renderMembers(); bind(); applyLang(); go(S.step||1); buildPrintDoc();
