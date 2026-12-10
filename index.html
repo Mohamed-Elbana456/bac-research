@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>مُنجِز — مساعد المشروعات البحثية | البكالوريا المصرية</title>
+<script>try{if(localStorage.getItem("munjez.theme")==="dark"){document.documentElement.className+=" dark"}}catch(e){}</script>
 <meta name="description" content="أداة عربية لتجهيز المشروع البحثي لنظام البكالوريا المصرية: من اختيار الموضوع إلى تقرير كامل قابل للطباعة PDF.">
 <style>
 /* ============ tokens ============ */
@@ -134,8 +135,18 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
 .topic .mt{font-size:11.5px;color:var(--ink2);margin-top:3px;font-weight:400}
 
 /* ============ generator ============ */
-.gen{position:sticky;bottom:0;z-index:30;background:var(--navy);color:#f3efe4;border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(13,27,42,.25);padding:12px 16px;margin-top:18px}
+.gen{position:fixed;left:0;right:0;bottom:var(--navh,65px);z-index:44;max-width:1080px;margin:0 auto;background:var(--navy);color:#f3efe4;border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(13,27,42,.25);padding:12px 16px}
 .gen-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gen.fold .bar,.gen.fold .queue,.gen.fold .cd{display:none}
+.gen.fold{padding:8px 14px}
+#genFold{min-height:32px;padding:4px 10px;font-size:12px}
+.queue{max-height:96px;overflow:auto;-webkit-overflow-scrolling:touch}
+.queue .chip,.queue span{font-size:11.5px}
+@media (max-width:560px){
+  .queue{max-height:64px}
+  .gen-row{gap:8px}
+  .gen-st{font-size:12.5px}
+}
 .gen-st{font-size:13.5px;display:flex;align-items:center;gap:8px;min-width:0}
 .gen-st b{color:var(--gold2)}
 .bar{height:6px;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden;flex:1;min-width:110px}
@@ -202,7 +213,13 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
   .paper h2{page-break-after:avoid;break-after:avoid}
   .paper table.tbl{font-size:9.4pt}
   .paper table.tbl th,.paper table.tbl td{padding:3.5px 7px}
-  .paper table.tbl{break-inside:avoid}
+  .paper table.tbl{break-inside:auto;page-break-inside:auto}
+  .paper table.tbl tr{break-inside:avoid;page-break-inside:avoid}
+  .paper table.tbl thead{display:table-header-group}
+  .paper table.tbl.keep{break-inside:avoid;page-break-inside:avoid}
+  .paper .keepblock{break-inside:avoid;page-break-inside:avoid}
+  .paper .keepblock h3{break-after:avoid;page-break-after:avoid}
+  .paper h3{break-after:avoid;page-break-after:avoid}
   .paper p{margin-bottom:7px}
   .paper .tocline{margin:1px 0!important}
   .paper .pbreak{page-break-before:always;break-before:page}
@@ -335,6 +352,16 @@ details.adv[open]>summary{margin-bottom:4px}
 .otherbox{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
 .coverform{width:100%;border-collapse:collapse;margin:12px 0 6px;font-size:13px;page-break-inside:avoid;break-inside:avoid}
 .coverform tr{page-break-inside:avoid;break-inside:avoid}
+@media print{
+  .paper .cover{font-size:10.8pt;padding-top:2mm}
+  .paper .cover table.coverform td,.paper .cover table.coverform th{padding:2.5px 7px;font-size:10.2pt}
+  .paper .cover h1{font-size:20pt;margin-bottom:8px}
+  .paper .cover .kv{font-size:9.4pt;margin-top:6px}
+  .paper h2{break-after:avoid-page;page-break-after:avoid}
+  .paper h3{break-after:avoid-page;page-break-after:avoid}
+  .paper table.tbl{max-width:100%;table-layout:fixed;word-break:break-word}
+  .paper table.tbl td,.paper table.tbl th{overflow-wrap:anywhere}
+}
 @media print{.coverform{font-size:11.5px}.coverform td{padding:4px 8px}.paper .cover .logo2{width:52px;height:52px;font-size:24px;margin-bottom:10px}.paper .cover .t1{margin-bottom:14px}.paper .cover h1{font-size:22px;margin-bottom:12px}}
 .coverform td{border:1px solid #b9b0a0;padding:7px 10px;vertical-align:middle}
 .coverform td.lbl{background:#f3efe4;font-weight:700;width:42%;white-space:nowrap}
@@ -354,6 +381,109 @@ details.adv[open]>summary{margin-bottom:4px}
 .sec-empty p{margin:0;font-size:13.5px;color:var(--ink2);flex:1;min-width:220px;line-height:1.7}
 .sec-empty p b{color:var(--navy)}
 .sec-empty .btn{flex:0 0 auto}
+
+/* ============ v19: visual polish (typography, rhythm, hierarchy) ============ */
+body{line-height:1.72;letter-spacing:0}
+h1,h2,h3,h4{letter-spacing:-.2px}
+.card{border-radius:16px;border-color:#e6dfcf;box-shadow:0 1px 2px rgba(13,27,42,.04),0 12px 32px rgba(13,27,42,.06);padding:22px}
+.card>h2,.card>h3,.card .ch h3{letter-spacing:-.3px}
+.card>h2{font-size:20px;margin:0 0 6px}
+.ch h3{font-weight:800}
+.hintline,.hint{line-height:1.75}
+.btn{min-height:44px;border-radius:12px;padding:11px 18px;font-size:15px;box-shadow:0 1px 2px rgba(13,27,42,.06)}
+.btn.gold{box-shadow:0 2px 10px rgba(201,162,39,.28),inset 0 1px 0 rgba(255,255,255,.45)}
+.btn.big{min-height:52px;border-radius:14px;font-size:16px}
+.inp,select.inp,textarea.inp{min-height:46px;border-radius:12px;border-color:#d8cfba}
+.inp:hover,select.inp:hover,textarea.inp:hover{border-color:#bfb49a}
+select.inp{background-image:linear-gradient(45deg,transparent 50%,#8b8064 50%),linear-gradient(135deg,#8b8064 50%,transparent 50%);background-position:calc(0% + 16px) 21px,calc(0% + 21px) 21px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-inline-start:34px}
+.subjcard{border-radius:14px;transition:transform .16s,border-color .16s,box-shadow .16s}
+.subjcard.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,.16),0 8px 22px rgba(13,27,42,.07)}
+@media (hover:hover){.subjcard:hover{transform:translateY(-1px);border-color:#c9bfa6}.card:hover{box-shadow:0 2px 4px rgba(13,27,42,.05),0 16px 38px rgba(13,27,42,.08)}}
+.kb{border-radius:14px;border-color:#e8e0cd;background:linear-gradient(180deg,#fffdf8,#fbf7ec)}
+.kb h4{letter-spacing:-.4px}
+.stp{border-radius:10px 10px 0 0;transition:background .15s}
+.stp:hover{background:#f0ebdd}
+.pill{border-radius:999px}
+.top{box-shadow:0 2px 16px rgba(0,0,0,.26)}
+.logo{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 2px 8px rgba(0,0,0,.18)}
+.stagebar{border-radius:12px;background:linear-gradient(180deg,#f9f5ea,#f4efe1)}
+.sec-empty{border-radius:14px}
+#btnPrimary,.bottom .btn{letter-spacing:0}
+@media (max-width:560px){
+  body{font-size:15.5px}
+  .card{padding:16px;border-radius:14px}
+  .card>h2{font-size:18px}
+  .btn{min-height:46px}
+  .inp,select.inp,textarea.inp{min-height:48px;font-size:16px}
+  .kb{padding:12px}
+}
+
+/* ============ v20: paper palette (PDF + Word) — white with pale green ============ */
+.paper{--pg:#2f4a3a;--pg2:#4a6b57;--pline:#cfe0d2;--ptint:#f2f8f3;--ptint2:#eaf3ec}
+.paper h2{color:var(--pg);border-bottom:1.5px solid var(--pline);padding-bottom:6px;margin-bottom:12px}
+.paper h3{color:var(--pg2)}
+.paper h4{color:var(--pg2)}
+.paper .cover{border:1px solid var(--pline);border-radius:6px;background:#fff}
+.paper .cover .logo2{background:var(--ptint);color:var(--pg);border:1px solid var(--pline)}
+.paper .cover .t1{color:var(--pg2)}
+.paper .cover h1{color:var(--pg)}
+.paper table.tbl th{background:var(--ptint);color:var(--pg);border:1px solid var(--pline);font-weight:700}
+.paper table.tbl td{border:1px solid var(--pline)}
+.paper table.coverform th,.paper table.coverform td{border:1px solid var(--pline)}
+.paper table.coverform th{background:var(--ptint);color:var(--pg)}
+.paper .kv{color:var(--pg2)}
+.paper sup.cite{color:var(--pg2)}
+.paper .tocline{border-bottom:1px dotted var(--pline);padding-bottom:2px;display:flex;justify-content:space-between;gap:10px}
+.paper .tocnum{color:var(--pg2);font-weight:700;min-width:22px;text-align:end}
+.paper .pbreak h2{page-break-before:avoid}
+.paper .seclabel{color:var(--pg2)}
+.paperfoot{position:fixed;bottom:0;left:0;right:0;text-align:center;font-size:9pt;color:#6b7a6f;font-family:'Segoe UI',Tahoma,sans-serif;padding-top:4px;border-top:1px solid var(--pline)}
+@media print{ .paperfoot{display:block} }
+@media screen{ .paperfoot{position:static;border-top:1px solid var(--pline);margin-top:10px} }
+
+/* ============ v20: premium dark interface (opt-in: html.dark) ============ */
+html.dark body{background:#0e1317;color:#e9e6df}
+html.dark main{background:#0e1317}
+html.dark .card{background:#161c21;border-color:#242d34;box-shadow:0 1px 2px rgba(0,0,0,.4),0 14px 34px rgba(0,0,0,.35)}
+html.dark .card h2, html.dark .card h3, html.dark .card h4, html.dark .ch h3{color:#f4f1ea}
+html.dark .hintline, html.dark .hint, html.dark .card p, html.dark .card li{color:#c3bdb0}
+html.dark .kb{background:linear-gradient(180deg,#1a2228,#151b20);border-color:#28323a}
+html.dark .kb h4{color:#f4f1ea}
+html.dark .kb p{color:#b9b3a6}
+html.dark .note{background:#1a2228;border-color:#28323a;color:#cfc9bb}
+html.dark .note.info{background:#16242a;border-color:#2a4450}
+html.dark .note.ok{background:#15251f;border-color:#2c4a3a}
+html.dark .note.warn{background:#241f14;border-color:#4a3d1e}
+html.dark .sec-empty{background:#141a1f;border-color:#2a343c}
+html.dark .sec-empty p{color:#b9b3a6}
+html.dark .gencta{background:#141a1f;border-color:#242d34}
+html.dark .inp, html.dark select.inp, html.dark textarea.inp{background:#10161a;border-color:#2a343c;color:#f0ede6}
+html.dark .inp::placeholder{color:#7e857f}
+html.dark .inp:hover, html.dark select.inp:hover, html.dark textarea.inp:hover{border-color:#3a464f}
+html.dark .inp:focus, html.dark select.inp:focus, html.dark textarea.inp:focus{border-color:#7fae90;box-shadow:0 0 0 3px rgba(127,174,144,.16)}
+html.dark label.f{color:#cfc9bb}
+html.dark .btn{background:#111820;border-color:#2b353d;color:#f0ede6}
+html.dark .btn:hover{background:#18222b}
+html.dark .btn.ghost{background:#151c22;color:#e6e2d8;border-color:#2b353d}
+html.dark .btn.ghost:hover{background:#1c252d;border-color:#3a464f}
+html.dark .btn.gold{background:linear-gradient(145deg,#e8c65a,#c9a227);color:#231a00;border-color:#c9a227}
+html.dark .tbtn{background:#151c22;color:#e6e2d8;border-color:#2b353d}
+html.dark .tbtn.on{background:var(--gold);color:#231a00}
+html.dark .stp{color:#a9a396}
+html.dark .stp[aria-current="true"]{color:#f4f1ea;border-bottom-color:var(--gold)}
+html.dark .stp[aria-current="true"] .n{background:var(--gold);color:#231a00}
+html.dark .stagebar{background:#141a1f;border-color:#242d34;color:#b9b3a6}
+html.dark .stagebar b{color:#f0ede6}
+html.dark .subjcard{background:#161c21;border-color:#242d34;color:#e9e6df}
+html.dark .subjcard .sn{color:#f4f1ea}
+html.dark .subjcard .sc, html.dark .subjcard .ss{color:#a9a396}
+html.dark .subjcard.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,.18)}
+html.dark table.tbl th{background:#1a2228;color:#f0ede6;border-color:#2a343c}
+html.dark table.tbl td{border-color:#242d34;color:#dcd7cb}
+html.dark .coverform th{background:#1a2228;color:#f0ede6;border-color:#2a343c}
+html.dark .coverform td{border-color:#242d34;color:#dcd7cb}
+html.dark .chip{background:#1a2228;border-color:#2b353d;color:#dcd7cb}
+html.dark .modal .mbox{background:#161c21;border-color:#242d34}
 </style>
 </head>
 <body>
@@ -374,6 +504,7 @@ details.adv[open]>summary{margin-bottom:4px}
     </div>
     <button class="tbtn" id="btnRefs" data-i18n="refsBtn">قواعد الوزارة</button>
     <button class="tbtn" id="btnHelp" data-i18n="help">؟ كيف تستخدمها</button>
+    <button class="tbtn" id="themeBtn" title="الوضع الليلي / النهاري">ليلي</button>
     <button class="tbtn" id="btnLang" title="Switch language">EN</button>
   </div>
 </header>
@@ -767,6 +898,7 @@ details.adv[open]>summary{margin-bottom:4px}
     <div class="gen-st"><span class="spin" id="genSpin"></span><span id="genText">…</span></div>
     <div class="bar"><i id="genBar" style="width:0%"></i></div>
     <span class="cd" id="genCd"></span>
+    <button class="btn tiny ghost" id="genFold" aria-label="تصغير شريط التوليد">تصغير</button>
     <button class="btn tiny ghost" id="btnGenStop">إيقاف</button>
   </div>
   <div class="queue" id="genQueue"></div>
@@ -1257,10 +1389,76 @@ const PROVIDERS=[
   {id:"p1",label:"Pollinations",url:"https://text.pollinations.ai/openai",model:"openai",
    cadence:46000,cap:1500,readyAt:0,ok:0,bad:0,avg:15000,key:"munjez.p1.next",maxPark:600},
   {id:"p2",label:"llm7",url:"https://api.llm7.io/v1/chat/completions",model:"gemma4:31b",
-   cadence:4000,cap:1500,readyAt:0,ok:0,bad:0,avg:9000,key:"munjez.p2.next",maxPark:120}
+   cadence:4000,cap:1500,readyAt:0,ok:0,bad:0,avg:9000,key:"munjez.p2.next",maxPark:120,timeout:75000}
 ];
 function pRead(p){ try{ return +(localStorage.getItem(p.key)||0)||0 }catch(_){ return 0 } }
 function pWrite(p,v){ try{ localStorage.setItem(p.key,String(v)) }catch(_){} }
+
+/* ---------- privacy: nothing that identifies a student leaves the device ---------- */
+function deidText(txt){
+  let out=String(txt||"");
+  const ar=(typeof LANG!=="undefined" && LANG==="ar");
+  try{
+    (S.members||[]).forEach((m,i)=>{
+      const n=(m.name||"").trim();
+      if(n.length>=2){
+        const rep = ar ? ("الطالب "+(i+1)) : ("Student "+(i+1));
+        out = out.split(n).join(rep);
+      }
+    });
+    ["school","teacher","groupName","admin"].forEach(k=>{
+      const v=((S&&S[k])||"").toString().trim();
+      if(v.length>=3) out = out.split(v).join(ar?"[المدرسة]":"[school]");
+    });
+  }catch(e){}
+  return out;
+}
+function deidMessages(msgs){ return (msgs||[]).map(m=>({role:m.role,content:deidText(m.content)})) }
+
+/* ---------- proofread pass: known bad Arabic tokens never reach the page ---------- */
+const PROOF=[
+  ["اللفة الوطنية","اللغة الوطنية"],["اللفة العربية","اللغة العربية"],["اللفة الأجنبية","اللغة الأجنبية"],
+  ["اللفة الثانية","اللغة الثانية"],["الذكاء الإصطناعي","الذكاء الاصطناعي"],["الذكاءالاصطناعي","الذكاء الاصطناعي"],
+  ["لاكن","لكن"],["هاذا","هذا"],["هاذه","هذه"],["الذى","الذي"],["التى","التي"],["فى ","في "],
+  ["إنشاالله","إن شاء الله"],["انا ","أنا "],["احيانا","أحيانًا"],["اكثر","أكثر"],["اهم ","أهم "],
+  ["الاول","الأول"],["الاخير","الأخير"],["مسئول","مسؤول"],["شئ","شيء"],["إستبيان","استبيان"],
+  ["إستمارة","استمارة"],["إستنتاج","استنتاج"],["إعتماد","اعتماد"],["إنترنت","إنترنت"]
+];
+/* ---------- sanitise model text: no raw HTML ever reaches the page ---------- */
+const SUPD={"0":"\u2070","1":"\u00b9","2":"\u00b2","3":"\u00b3","4":"\u2074","5":"\u2075","6":"\u2076","7":"\u2077","8":"\u2078","9":"\u2079"};
+function supDigits(n){ return String(n).split("").map(function(d){return SUPD[d]||d}).join("") }
+function sanitizeModel(t){
+  let o=String(t||"");
+  /* entities first so both escaped and raw markup are caught */
+  o=o.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&amp;/g,"&");
+  /* standing rule: no sources in the exported project - citation markup is dropped, number included */
+  o=o.replace(/<\s*sup[^>]*>\s*\d{1,3}\s*<\s*\/\s*sup\s*>/g,"");
+  /* mangled by bidi reordering: keep the number, drop the fragment */
+  o=o.replace(/class\s*=\s*["']?cite["']?/gi,"");
+  o=o.replace(/(?:[<>]\s*)?\/?\s*sup\s*(?:[<>]\s*)?\d{1,3}\s*(?:[<>]\s*)?\/?\s*sup\s*(?:[<>]\s*)?/gi,"");
+  o=o.replace(/(?:[<>]\s*)?\d{1,3}\s*(?:[<>]\s*)?\/?\s*sup\s*(?:[<>]\s*)?/gi,"");
+  /* bare [S3] style codes never print either */
+  o=o.replace(/\[\s*S\s*\d+\s*\]/g,"");
+  /* any other tag: strip it, keep its text */
+  o=o.replace(/<\/?[a-zA-Z][^>]{0,200}>/g,"");
+  /* leftover angle brackets and dangling fragments */
+  o=o.replace(/&?l?t;?\/?sup&?g?t;?/g,"").replace(/[<>]/g,"");
+  o=o.replace(/\/?sup\b/gi,"");
+  /* a superscript glued to an Arabic letter gets its space back */
+  o=o.replace(/([\u2070\u00b9\u00b2\u00b3\u2074-\u2079])(?=[\u0600-\u06FF])/g,"$1 ");
+  o=o.replace(/[ \t]{2,}/g," ").replace(/\s+([،.:؛!؟])/g,"$1");
+  return o;
+}
+function proofread(t){
+  let o=String(t||"");
+  /* drop Arabic diacritics: the model sprinkles them and they split words */
+  o=o.replace(/[\u064B-\u0652\u0670\u06D6-\u06ED]/g,"");
+  /* known torn words seen in real output */
+  o=o.replace(/\bي فترض\b/g,"يفترض").replace(/\bو ت عد\b/g,"وتعد").replace(/\bيق د م\b/g,"يقدم");
+  for(let i=0;i<PROOF.length;i++){ o=o.split(PROOF[i][0]).join(PROOF[i][1]) }
+  o=o.replace(/\s+([،.:؛!؟])/g,"$1").replace(/([،.:؛!؟])(?=[^\s\d])/g,"$1 ").replace(/[ \t]{2,}/g," ");
+  return o;
+}
 
 const AI = {
   MIN_GAP:44000,
@@ -1300,9 +1498,10 @@ const AI = {
     this.emit({type:"start", provider:p.id});
     const t0=Date.now();
     try{
+      const safe = deidMessages(messages);
       const out = await Promise.race([
-        this._fetch(p, messages, {onDelta, maxTokens}),
-        new Promise((_,rej)=>setTimeout(()=>rej({code:"net",message:"watchdog: no reply in 185s"}),185000))
+        this._fetch(p, safe, {onDelta, maxTokens}),
+        new Promise((_,rej)=>setTimeout(()=>rej({code:"net",message:"watchdog: no reply"}),p.timeout||185000))
       ]);
       p.ok++;
       p.avg = Math.round(p.avg*0.6 + (Date.now()-t0)*0.4);
@@ -1424,7 +1623,8 @@ const Q = {
     if(AI.running) return;
     AI.running=true; AI.stop=false; this.t0=Date.now(); this.doneAt=[];
     showGenBar(true); paintQueue();
-    await Promise.all(PROVIDERS.map(p=>this.worker(p)));
+    /* one section at a time: no parallel burst into a rate-limited free provider */
+    await this.worker(null);
     AI.running=false;
     try{
       Object.keys(S.sections||{}).forEach(k=>{ const st=S.sections[k];
@@ -1433,6 +1633,14 @@ const Q = {
       save(); renderSections();
     }catch(e){}
     paintQueue();
+    /* one extra pass: anything still empty goes again, on whichever lane is free */
+    try{
+      if(!AI.stop && typeof genOne==="function"){
+        const empty=Object.keys(S.sections||{}).filter(k=>{const st=S.sections[k]; return st && !String(st.text||"").trim() && st.state!=="run"});
+        if(empty.length && !S.__autoPass){ S.__autoPass=true; save(); genOne(empty[0]); }
+        else if(!empty.length){ S.__autoPass=false; save() }
+      }
+    }catch(e){}
     const bad = this.jobs.filter(j=>j.state==="bad").length;
     showGenBar(false);
     if(AI.stop){ toast(LANG==="ar"?"تم الإيقاف":"Stopped"); }
@@ -1443,6 +1651,7 @@ const Q = {
   async worker(p){
     for(;;){
       if(AI.stop) break;
+      if(!p){ p = AI.pick() || PROVIDERS[0] }
       const job=this.take(p.id);
       if(!job) break;
       job.state="run"; job.lane=p.id; this.active[p.id]=job; paintQueue();
@@ -1458,6 +1667,15 @@ const Q = {
           });
           job.state="ok"; job.lane=out.provider||p.id;
           try{ job.apply(out.text, out.finish) }catch(e){ console.warn(e) }
+          /* a batch that comes back well under its word target gets one more try */
+          if(job.ids && job.minWords){
+            const wc=(job.ids||[]).reduce((a,id)=>{const t=(S.sections[id]&&S.sections[id].text)||"";return a+t.trim().split(/\s+/).filter(Boolean).length},0);
+            if(wc < job.minWords && !job.__short){
+              job.__short=true; job.state="wait"; paintQueue();
+              await new Promise(r=>setTimeout(r,1500));
+              break;
+            }
+          }
           this.doneAt.push(Date.now());
           break;
         }catch(e){
@@ -1471,9 +1689,14 @@ const Q = {
             break;   /* back to the lane loop: take any other waiting job instead of dying here */
           }
           if((e.code==="net"||e.code==="empty") && attempt<=2){
-            p.readyAt=Date.now()+8000; pWrite(p,p.readyAt); paintQueue();
-            await new Promise(r=>setTimeout(r,8000));
-            continue;
+            /* this lane stalled: park it and switch this section to the other provider */
+            p.readyAt=Date.now()+8000; pWrite(p,p.readyAt);
+            job.state="wait"; job.triedOn=Object.assign({},job.triedOn); job.triedOn[p.id]=Date.now();
+            paintQueue();
+            const other=PROVIDERS.find(x=>x!==p);
+            if(other) p=other;
+            await new Promise(r=>setTimeout(r,2000));
+            break;
           }
           if(e.code==="http5" && attempt<=3){
             const wait=9000*attempt;
@@ -1516,7 +1739,8 @@ function sysPrompt(){
     "٤) ممنوع كتابة أي رابط إنترنت (URL). المرجع يُكتب برمزه فقط مثل [S7].",
     "٥) ممنوع كتابة قسم مراجع؛ الأداة تبني قائمة المراجع من الرموز التي استخدمتها.",
     "٦) لا تكتب عن نفسك ولا تذكر أنك ذكاء اصطناعي، ولا تكرر عنوان القسم داخل النص.",
-    "٧) لو المعلومة غير مؤكدة، احذفها بدل أن تقدمها كحقيقة."
+    "٧) لو المعلومة غير مؤكدة، احذفها بدل أن تقدمها كحقيقة.",
+    "٨) اكتب بلا تشكيل (بدون حركات)، وبلا أي مسافة داخل الكلمة، وبلا أرقام مراجع أو أقواس مصادر."
   ].join("\n");
   return [
     "You are an Egyptian curriculum and research-methods expert writing school research projects for the Egyptian Baccalaureate (grade 11).",
@@ -1528,7 +1752,8 @@ function sysPrompt(){
     "4) Never write a URL. Cite by code only, like [S7].",
     "5) Do not write a references section; the tool builds it from the codes you used.",
     "6) Never refer to yourself as an AI, and never repeat the section title inside the body.",
-    "7) If a claim is uncertain, drop it rather than state it."
+    "7) If a claim is uncertain, drop it rather than state it.",
+    "8) Do not use Arabic diacritics, never put a space inside a word, and never write citation numbers or source brackets."
   ].join("\n");
 }
 function sourceBlock(){
@@ -1563,7 +1788,7 @@ function ctxBlock(){
     S.variables ? "• المتغيرات المستقلة والتابعة كما هي في ورقة المادة: "+S.variables+" — التزم بيها ولا تغيّرها." : "",
     "• عدد أعضاء المجموعة: "+S.group,
     "• حجم التقرير: "+level,
-    hasData ? "• الطالب أدخل جدول بيانات ميدانية بعنوان «"+(S.data.caption||"بيانات ميدانية")+"» بمتغيرات: "+S.data.headers.join(" / ")+". لا تذكر أي أرقام منه؛ أشِر إليه كـ«الجدول ١» فقط." : "",
+    hasData ? "• عند الطالب جدول بيانات ميدانية، أشِر إليه كـ«الجدول ١» فقط. ممنوع ذكر عنوانه أو أسماء أعمدته أو أي رقم منه." : "",
     S.req? "• طلبات المعلم/الطالب التي يجب مراعاتها: "+S.req : ""
   ] : [
     "Project details:",
@@ -1575,7 +1800,7 @@ function ctxBlock(){
     S.variables ? "• Independent and dependent variables exactly as printed on the subject sheet: "+S.variables+" — keep them unchanged." : "",
     "• Group size: "+S.group,
     "• Report size: "+level,
-    hasData ? "• The student entered a field-data table titled “"+(S.data.caption||"field data")+"” with variables: "+S.data.headers.join(" / ")+". Do not quote any of its numbers; refer to it as “Table 1”." : "",
+    hasData ? "• The student has a field-data table. Refer to it only as “Table 1”. Never name its title, its column headers, or any of its numbers." : "",
     S.req? "• Teacher/student requirements to honour: "+S.req : ""
   ];
   return parts.filter(Boolean).join("\n");
@@ -1630,7 +1855,7 @@ function scrub(txt){
     .replace(/https?:\/\/[^\s)）]+/g,"");
 }
 function clean(txt){
-  return scrub(String(txt||""))
+  return proofread(sanitizeModel(scrub(String(txt||""))))
     .replace(/^\s*#{2,4}\s*/gm,"")
     .replace(/\*\*(.+?)\*\*/g,"$1")
     .replace(/^\s*[-*•]\s+/gm,"• ")
@@ -1638,19 +1863,37 @@ function clean(txt){
     .replace(/\n{3,}/g,"\n\n")
     .trim();
 }
+/* find the section a returned heading belongs to: exact, then longest label contained in the heading,
+   then the section sharing the most words — so "المناقشة" finds "مناقشة النتائج" */
+function matchSection(head){
+  const n=x=>String(x||"").replace(/[ًٌٍَُِّْـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه")
+    .replace(/[^\u0621-\u064Aa-zA-Z0-9\s]/g," ").replace(/\s+/g," ").trim().toLowerCase().replace(/^ال/,"");
+  const h=n(head); if(!h) return null;
+  let t=SECTIONS.find(s=>n(L(s))===h); if(t) return t;
+  let best=null,bl=0;
+  SECTIONS.forEach(s=>{const a=n(L(s)); if(!a) return;
+    if(h.includes(a)||a.includes(h)){ if(a.length>bl){bl=a.length;best=s} }});
+  if(best) return best;
+  const ht=h.split(" ").filter(w=>w.length>2);
+  let bs=0;
+  SECTIONS.forEach(s=>{const at=n(L(s)).split(" ");
+    const sc=ht.filter(w=>at.some(x=>x.includes(w)||w.includes(x))).length;
+    if(sc>bs){bs=sc;best=s}});
+  return bs>0?best:null;
+}
 function splitSections(text){
   const out={};
-  const parts = String(text||"").split(/^\s*#{2,4}\s*/m);
+  /* tolerate "### X", "## X", "**X**" and "X:" as headings */
+  const t0=String(text||"").replace(/^\s*\*\*([^*\n]{2,80})\*\*\s*$/gm,"### $1");
+  const parts = t0.split(/^\s*#{1,6}\s*/m);
   if(parts.length<=1){ return {__raw:clean(text)} }
   parts.forEach(p=>{
     const nl = p.indexOf("\n");
     const head = (nl<0?p:p.slice(0,nl)).trim();
     const body = (nl<0?"":p.slice(nl+1)).trim();
     if(!head) return;
-    const target = SECTIONS.find(s=>{
-      const a=norm(L(s)), h=norm(head);
-      return h===a || h.includes(a) || a.includes(h);
-    });
+    const headClean=head.replace(/[:：]\s*$/,"").replace(/\*\*/g,"").trim();
+    const target = matchSection(headClean||head);
     if(target) out[target.id] = clean(body);
     else out["__"+head]=clean(body);
   });
@@ -2106,7 +2349,10 @@ function stripLeadTitle(t,id){
   return t;
 }
 function batchJob(b){
-  return {
+  const minWords=Math.round(b.ids.reduce((a,id)=>{const sec=SECTIONS.find(s=>s.id===id);return a+(sec?(sec.target||250):250)*1.3},0)*0.65);
+  const job={
+    ids:b.ids.slice(),
+    minWords:minWords,
     label:b.ids.map(id=>L(SECTIONS.find(s=>s.id===id))).join(" + "),
     maxTokens:1500,
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:sectionPrompt(b.ids, LANG==="ar"?b.ar:b.en)}],
@@ -2121,8 +2367,22 @@ function batchJob(b){
         S.sections[first]={text:clean(stripLeadTitle(text,first)),state:"ready"} }
       if(finish==="length"){ const last=b.ids[b.ids.length-1]; if(S.sections[last]) S.sections[last].truncated=true }
       save(); renderSections();
+      /* a batch of two that came back with one heading: ask for the missing one alone, right now, same run */
+      if(!job.solo && !job.__missPush){
+        const miss=b.ids.filter(id=>!(S.sections[id]&&String(S.sections[id].text||"").trim()));
+        const already=miss.filter(id=>Q.jobs.some(j=>j.state==="wait"&&j.ids&&j.ids.length===1&&j.ids[0]===id));
+        const id=miss.filter(x=>already.indexOf(x)<0)[0];
+        if(id){
+          job.__missPush=true;
+          S.sections[id]={text:"",state:"run"};
+          Q.push(batchJob({ids:[id],ar:b.ar,en:b.en,solo:true}));
+          save(); renderSections();
+        }
+      }
     }
   };
+  job.solo=!!b.solo;
+  return job;
 }
 /* the accuracy pass: re-read what was generated, fix unsupported claims, report what changed */
 function verifyJob(b){
@@ -2194,7 +2454,19 @@ function presJob(){
 function dataJob(){
   const ar=LANG==="ar";
   const t=S.data;
-  const table=[t.headers.join(" | ")].concat(t.rows.map(r=>r.join(" | "))).join("\n");
+  /* only numbers and neutral row labels leave the device: no names, no identifying cells */
+  const labelRow=r=>r.map((c,i)=>{
+    if(i===0 && isNaN(Number(String(c).replace(/[^0-9.\-]/g,"")))) return "صف";
+    return c;
+  });
+  const rows=t.rows.map((r,i)=>["صف "+(i+1)].concat(labelRow(r).slice(1)));
+  const nums=t.headers.map((h,ci)=>{
+    const v=t.rows.map(r=>Number(String(r[ci]).replace(/[^0-9.\-]/g,""))).filter(x=>!isNaN(x)&&String(x)!=="");
+    if(v.length<2) return null;
+    const sum=v.reduce((a,b)=>a+b,0);
+    return h+": n="+v.length+" mean="+(sum/v.length).toFixed(2)+" min="+Math.min.apply(null,v)+" max="+Math.max.apply(null,v);
+  }).filter(Boolean).join("\n");
+  const table=[t.headers.join(" | ")].concat(rows.map(r=>r.join(" | "))).join("\n")+(nums?"\n\n[ملخص محسوب محليًا]\n"+nums:"");
   const ask=(ar
     ? ctxBlock()+"\n\nالطالب أدخل جدول بيانات ميدانية حقيقية من عمله:\n"+table+"\n\n### تحليل النتائج\n### مناقشة النتائج\n\nاكتب تحليلين مبنيين حصراً على الأرقام الموجودة في الجدول: ماذا يظهر فيها، المقارنة بين القيم، الاتجاه، وحدود ما يمكن استنتاجه منها. اذكر الأرقام كما هي من الجدول. ممنوع إضافة أي رقم غير موجود في الجدول، وممنوع تعميمات لا يدعمها الجدول."
     : ctxBlock()+"\n\nThe student entered real field data:\n"+table+"\n\n### Results analysis\n### Discussion of results\n\nWrite two sections based strictly on the numbers in this table: what they show, the comparison between values, the trend, and the limits of what can be concluded. Quote the numbers exactly as they are. Never add a number that is not in the table, and no generalisations the table does not support.");
@@ -2439,7 +2711,7 @@ function docBlocks(){
   };
   SECTIONS.filter(s=>!s.auto).forEach(s=>{
     const st=S.sections[s.id]; if(!st||!st.text) return;
-    blocks.push({t:"h1",text:L(s)}); push(st.text);
+    blocks.push({t:"h1",text:L(s)}); push(proofread(sanitizeModel(st.text)));
     if(s.id==="results"&&dataReady()){
       blocks.push({t:"h2",text:(ar?"الجدول ١: ":"Table 1: ")+(S.data.caption||"")});
       blocks.push({t:"tbl",rows:[S.data.headers].concat(S.data.rows.filter(r=>r.some(c=>String(c).trim()!=="")))});
@@ -2447,17 +2719,15 @@ function docBlocks(){
   });
   S.individual.forEach(m=>{ if(!m.text) return;
     blocks.push({t:"h1",text:(ar?"البحث الفردي — ":"Individual section — ")+(m.name||"")});
-    blocks.push({t:"meta",text:m.role||""}); push(m.text) });
-  const ids=usedSources();
-  if(ids.length){ blocks.push({t:"h1",text:ar?"المراجع والمصادر":"References"});
-    ids.forEach((id,i)=>{ const s=libById(id); blocks.push({t:"p",text:(i+1)+". "+(ar?s.ar:s.en)}) }) }
-  if(S.pres){ blocks.push({t:"h1",text:ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation plan"}); push(S.pres) }
+    blocks.push({t:"meta",text:m.role||""}); push(proofread(sanitizeModel(m.text))) });
+  if(S.pres){ blocks.push({t:"h1",text:ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation plan"}); push(proofread(sanitizeModel(S.pres))) }
   try{ (typeof imgBlocks==="function"?imgBlocks():[]).forEach(b=>blocks.push(b)) }catch(e){}
   return blocks;
 }
 
 /* ---------- DOCX ---------- */
 function exportDocx(){
+  if(typeof exportGuard==="function" && !exportGuard()) return;
   if(!guard()) return;
   const ar=LANG==="ar";
   const blocks=docBlocks();
@@ -2473,7 +2743,8 @@ function exportDocx(){
   };
   const TBL=(rows)=>'<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="5000" w:type="pct"/>'+
       (ar?'<w:bidiVisual/>':'')+'</w:tblPr>'+
-      rows.map((r,ri)=>'<w:tr>'+r.map(c=>'<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>'+
+      rows.map((r,ri)=>'<w:tr>'+(ri===0?'<w:trPr><w:tblHeader/></w:trPr>':'')+r.map(c=>'<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/>'+
+        (ri===0?'<w:shd w:val="clear" w:color="auto" w:fill="F2F8F3"/>':'')+'</w:tcPr>'+
         P(String(c),null,{bold:ri===0,size:20,left:true})+'</w:tc>').join("")+'</w:tr>').join("")+'</w:tbl>';
   const media=[], imgRels=[];
   const b64ToBytes=b64Bytes;
@@ -2516,10 +2787,10 @@ function exportDocx(){
     '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'+
     '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults>'+
     '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style>'+
-    '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style>'+
-    '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/></w:rPr></w:style>'+
+    '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="CFE0D2"/></w:pBdr></w:pPr><w:rPr><w:b/><w:sz w:val="28"/><w:color w:val="2F4A3A"/></w:rPr></w:style>'+
+    '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/><w:color w:val="4A6B57"/></w:rPr></w:style>'+
     '<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders>'+
-      ['top','left','bottom','right','insideH','insideV'].map(s=>'<w:'+s+' w:val="single" w:sz="4" w:space="0" w:color="999999"/>').join("")+
+      ['top','left','bottom','right','insideH','insideV'].map(s=>'<w:'+s+' w:val="single" w:sz="4" w:space="0" w:color="CFE0D2"/>').join("")+
     '</w:tblBorders></w:tblPr></w:style></w:styles>';
   const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
@@ -2579,6 +2850,7 @@ function slideBlocks(){
   return out;
 }
 function exportPptx(){
+  if(typeof exportGuard==="function" && !exportGuard()) return;
   if(!guard()) return;
   const ar=LANG==="ar";
   const slides=slideBlocks();
@@ -2877,7 +3149,7 @@ function buildPages(){
   const citeMap={}, order=[];
 
   const sec=(id)=> S.sections[id]&&S.sections[id].text
-    ? '<h2>'+esc(L(SECTIONS.find(s=>s.id===id)))+'</h2>'+renderBody(S.sections[id].text,citeMap,order) : "";
+    ? '<a class="secmark" data-sec="'+id+'"></a><h2>'+esc(L(SECTIONS.find(s=>s.id===id)))+'</h2>'+renderBody(proofread(sanitizeModel(S.sections[id].text)),citeMap,order) : "";
 
   const coverRows=[
     [ar?"اسم المدرسة":"School", S.school||""],
@@ -2902,19 +3174,14 @@ function buildPages(){
     '</table>'+
     '<div class="kv" style="margin-top:10px">'+(ar?"ملاحظة: الأسماء الفاضية تتكتب بالإيد على النسخة المطبوعة.":"Note: blank names are filled in by hand on the printed copy.")+'</div></div>';
 
-  const tocItems=[["intro",ar?"المقدمة":"Introduction"],["question",ar?"مشكلة البحث والسؤال الرئيسي":"Problem statement"],
-    ["objectives",ar?"الأهداف والأهمية":"Objectives"],["theory1",ar?"الإطار النظري — المفاهيم":"Literature: concepts"],
-    ["theory2",ar?"الإطار النظري — الاتجاهات":"Literature: trends"],["method",ar?"المنهجية والأدوات":"Methodology"],
-    ["results",ar?"النتائج":"Results"],["discussion",ar?"المناقشة":"Discussion"],["conclusion",ar?"الخلاصة والتوصيات":"Conclusion"],
-    ["appendix",ar?"الملاحق":"Appendices"]].filter(([id])=>S.sections[id]&&S.sections[id].text)
-    .map(([,label])=>'<p class="tocline" style="margin:2px 0">'+esc(label)+'</p>').join("");
+  const tocItems='<div id="tocbody"><p class="tocline">…</p></div>';
 
   const pages=[{html:cover,cls:"cover"}];
   pages.push({cls:"pbreak",html:'<h2>'+(ar?"الفهرس":"Contents")+'</h2>'+tocItems+
-    '<h3 style="margin-top:16px">'+(ar?"توزيع الأدوار":"Roles")+'</h3>'+
+    '<div class="keepblock"><h3 style="margin-top:16px">'+(ar?"توزيع الأدوار":"Roles")+'</h3>'+
     '<table class="tbl"><tr><th>#</th><th>'+(ar?"الطالب":"Student")+'</th><th>'+(ar?"الدور":"Role")+'</th></tr>'+roles+'</table>'+
     '<h3 style="margin-top:14px">'+(ar?"خطة العمل على الجلسات الست":"Work plan over the six sessions")+'</h3>'+
-    '<table class="tbl"><tr><th>'+(ar?"التاريخ":"Date")+'</th><th>'+(ar?"المهمة":"Task")+'</th></tr>'+sessions+'</table>'});
+    '<table class="tbl"><tr><th>'+(ar?"التاريخ":"Date")+'</th><th>'+(ar?"المهمة":"Task")+'</th></tr>'+sessions+'</table></div>'});
   const c1=sec("intro")+sec("question")+sec("objectives"); if(c1) pages.push({cls:"pbreak",html:c1});
   const c2=sec("theory1")+sec("theory2"); if(c2) pages.push({cls:"pbreak",html:c2});
   const c3=sec("method"); if(c3) pages.push({cls:"pbreak",html:c3});
@@ -2922,25 +3189,155 @@ function buildPages(){
   const c5=sec("conclusion")+sec("appendix"); if(c5) pages.push({cls:"pbreak",html:c5});
   S.individual.forEach(m=>{ if(m.text) pages.push({cls:"pbreak",html:
     '<h2>'+esc((ar?"البحث الفردي — ":"Individual section — ")+m.name)+'</h2>'+
-    '<p class="meta" style="text-align:start;font-size:13px">'+esc(m.role)+'</p>'+renderBody(m.text,citeMap,order)}) });
+    '<p class="meta" style="text-align:start;font-size:13px">'+esc(m.role)+'</p>'+renderBody(proofread(sanitizeModel(m.text)),citeMap,order)}) });
   const imgp=imgPagesHtml(); if(imgp) pages.push(imgp);
-  if(order.length){
-    pages.push({cls:"pbreak",html:'<h2>'+(ar?"المراجع والمصادر":"References")+'</h2>'+
-      order.map((id,i)=>{ const s=libById(id);
-        return '<p style="margin:0 0 7px">'+(i+1)+'. '+esc(ar?s.ar:s.en)+'</p>' }).join("")});
-  }
   if(S.pres) pages.push({cls:"pbreak",html:'<h2>'+(ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation and discussion plan")+'</h2>'+mdToHtml(S.pres)});
   return pages;
 }
 function buildPrintDoc(){
   const pages=buildPages();
-  $("#printdoc").innerHTML = pages.map(p=>'<div class="'+p.cls+'">'+p.html+'</div>').join("") || '<p>—</p>';
+  const box=$("#printdoc");
+  /* set the printed text width first, so the first measurement already matches the printed layout */
+  try{ box.style.width="174mm"; box.style.maxWidth="174mm"; box.style.margin="0 auto" }catch(e){}
+  box.innerHTML = pages.map(p=>'<div class="'+p.cls+'">'+p.html+'</div>').join("") || '<p>—</p>';
+  try{ setRunHead(); }catch(e){}
+  /* settle the layout, fill the contents from it, then drop the measuring strips:
+     the running header lives in the page margin now, so nothing can sit on top of the text */
+  try{ paginateFooters(); }catch(e){}
+  try{ buildToc(); paginateFooters(); buildToc(); paginateFooters(); }catch(e){}
+  setTimeout(()=>{ try{ box.querySelectorAll(".pgfoot").forEach(x=>x.remove()) }catch(e){} }, 0);
+}
+/* the contents list is built from the headings that actually made it into the document,
+   with the page each one lands on in the finished layout */
+function buildToc(){
+  const root=$("#printdoc"); if(!root) return 0;
+  const body=root.querySelector("#tocbody"); if(!body) return 0;
+  const mm=96/25.4, usable=Math.round((297-20-18)*mm);
+  const rows=[]; let startPage=1;
+  const blocks=[...root.children];
+  /* force the printed layout of every block before reading any of its measurements */
+  blocks.forEach(b=>{ void b.offsetHeight; void b.offsetWidth; [...b.querySelectorAll("h2")].forEach(h=>{void h.offsetTop}) });
+  blocks.forEach(b=>{
+    const isToc=!!b.querySelector("#tocbody");
+    if(!isToc){
+      [...b.querySelectorAll("h2")].forEach(h=>{
+        const label=(h.textContent||"").replace(/\s+/g," ").trim();
+        if(!label) return;
+        rows.push({label:label, page:startPage+Math.floor(((h.offsetTop||0)+300)/usable)});
+      });
+    }
+    startPage += Math.max(1, Math.ceil((b.offsetHeight||0)/usable));
+  });
+  body.innerHTML = rows.map(r=>'<p class="tocline" style="margin:2px 0"><span>'+esc(r.label)+'</span><span class="tocnum">'+r.page+'</span></p>').join("");
+  return rows.length;
+}
+/* the running header lives in the page's top margin, so no table or block can print under it */
+function setRunHead(){
+  const ar=(typeof LANG!=="undefined"&&LANG==="ar");
+  const t=((S.topic||S.mainQuestion||"").trim())||(ar?"مشروع بحثي — البكالوريا المصرية":"Research project — Egyptian Baccalaureate");
+  const short=(t.length>70?t.slice(0,70)+"…":t).replace(/["\\\n\r]/g," ");
+  let st=document.getElementById("runheadstyle");
+  if(!st){ st=document.createElement("style"); st.id="runheadstyle"; document.head.appendChild(st) }
+  st.textContent="@page{@top-center{content:\""+short+"\";font-family:'Segoe UI',Tahoma,sans-serif;font-size:8.5pt;color:#6a7d6f;padding-bottom:3px}}";
+}
+/* kept for compatibility: the per-page strips are no longer used (they could land on top of content) */
+function paginateFooters(){
+  const root=$("#printdoc"); if(!root) return 0;
+  const ar=(typeof LANG!=="undefined"&&LANG==="ar");
+  const mm=96/25.4, usable=Math.round((297-20-18)*mm);
+  const title=((S.topic||S.mainQuestion||"").trim())||(ar?"مشروع بحثي":"Research project");
+  const short=title.length>70?title.slice(0,70)+"…":title;
+  const blocks=[...root.children].filter(el=>el.classList.contains("cover")||el.classList.contains("pbreak")||el.classList.contains("paper"));
+  let page=0;
+  blocks.forEach(b=>{
+    b.querySelectorAll(".pgfoot").forEach(x=>x.remove());
+    const n=Math.max(1,Math.ceil((b.offsetHeight||0)/usable));
+    if(getComputedStyle(b).position==="static") b.style.position="relative";
+    for(let k=1;k<=n;k++){
+      page++;
+      const d=document.createElement("div");
+      d.className="pgfoot";
+      d.style.cssText="position:absolute;left:0;right:0;top:"+(k*usable+4)+"px;font-family:var(--font-ui);font-size:8.5pt;color:#6a7d6f;text-align:center";
+      d.textContent=short;
+      b.appendChild(d);
+    }
+  });
+  return page;
+}
+/* a running header line (project title) and a page number on every printed page:
+   one absolutely-positioned strip per page, placed in that page's bottom margin */
+function paginateFooters(){
+  const root=$("#printdoc"); if(!root) return 0;
+  const ar=(typeof LANG!=="undefined"&&LANG==="ar");
+  const mm=96/25.4, usable=Math.round((297-20-18)*mm);
+  const title=(S.topic||S.mainQuestion||"").trim()||(ar?"مشروع بحثي — البكالوريا المصرية":"Research project — Egyptian Baccalaureate");
+  const short=title.length>70?title.slice(0,70)+"…":title;
+  const blocks=[...root.children].filter(el=>el.classList.contains("cover")||el.classList.contains("pbreak")||el.classList.contains("paper"));
+  let page=0;
+  blocks.forEach(b=>{
+    b.querySelectorAll(".pgfoot").forEach(x=>x.remove());
+    const n=Math.max(1,Math.ceil((b.offsetHeight||0)/usable));
+    if(getComputedStyle(b).position==="static") b.style.position="relative";
+    for(let k=1;k<=n;k++){
+      page++;
+      const d=document.createElement("div");
+      d.className="pgfoot";
+      d.style.cssText="position:absolute;left:0;right:0;top:"+(k*usable+4)+"px;display:flex;justify-content:center;align-items:baseline;gap:12px;font-family:var(--font-ui);font-size:8.5pt;color:#6a7d6f;border-top:.6px solid #CFE0D2;padding-top:3px;line-height:1.2";
+      d.innerHTML='<span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%">'+esc(short)+'</span>';
+      b.appendChild(d);
+    }
+  });
+  return page;
+}
+/* hard guard: no document at all while a required section is still empty */
+function emptyRequiredSections(){
+  return SECTIONS.filter(s=>!s.auto).filter(s=>{const st=S.sections[s.id]; return !(st&&String(st.text||"").trim())});
+}
+function emptyIndividualSections(){
+  return (S.individual||[]).map((m,i)=>({i:i,m:m})).filter(x=>!(String((x.m||{}).text||"").trim()));
+}
+function exportGuard(){
+  const ar=(typeof LANG!=="undefined"&&LANG==="ar");
+  const miss=emptyRequiredSections();
+  const missInd=emptyIndividualSections();
+  if(!miss.length && !missInd.length) return true;
+  const names=miss.map(s=>L(s)).concat(missInd.map(x=>(ar?"بحث الطالب ":"Student ")+((x.m.name||"").trim()||(x.i+1)))).join(ar?"، ":", ");
+  toast((ar?"مش هينفع نصدّر المستند وفيه قسم فاضي: ":"Cannot export while a section is empty: ")+names+(ar?" — اضغط «اكتب القسم» جنبه":" — press Generate next to it"),9000);
+  try{
+    renderSections();
+    const box = miss.length
+      ? document.querySelector('[data-sec="'+miss[0].id+'"]')
+      : document.querySelector('[data-ind="'+missInd[0].i+'"]');
+    if(box){
+      box.scrollIntoView({behavior:"smooth",block:"center"});
+      const btn=box.querySelector('[data-act="regen"],[data-indregen]');
+      if(btn){ btn.focus(); btn.classList.add("pulse"); setTimeout(()=>btn.classList.remove("pulse"),2600) }
+    }
+  }catch(e){}
+  return false;
+}
+/* real page numbers in the contents: measure each printed block against the A4 text area */
+function fillTocNumbers(){
+  const root=$("#printdoc"); if(!root) return;
+  const mm=96/25.4, usable=Math.round((297-20-18)*mm);      /* A4 minus the @page margins */
+  const blocks=[...root.children].filter(el=>el.classList.contains("cover")||el.classList.contains("pbreak")||el.classList.contains("paper"));
+  if(!blocks.length) return;
+  let page=1; const starts={};
+  blocks.forEach(b=>{
+    const marks=[...b.querySelectorAll(".secmark")];
+    marks.forEach(m=>{ starts[m.dataset.sec]=page+Math.floor((m.offsetTop||0)/usable) });
+    page += Math.max(1,Math.ceil((b.offsetHeight||0)/usable));
+  });
+  [...root.querySelectorAll(".tocnum")].forEach(el=>{
+    const p=starts[el.dataset.sec]; el.textContent = p? String(p) : "";
+  });
 }
 function doPrint(){
   if(!guard()) return;
+  if(!exportGuard()) return;
   buildPrintDoc();
   toast(t("printHint"),5000);
-  setTimeout(()=>window.print(),150);
+  setTimeout(()=>window.print(),400);
 }
 function previewPaper(){
   const pages=buildPages(), ar=LANG==="ar";
@@ -3273,6 +3670,33 @@ function bind(){
   };
   $("#modalX").onclick=()=>{ $("#modal").hidden=true };
   $("#modal").onclick=e=>{ if(e.target.id==="modal") $("#modal").hidden=true };
+  /* keep the true bottom of the page reachable: fixed nav + sticky generation bar */
+  window.syncBottomPad=function(){
+    const nav=$("#navBar"), gen=$("#genbar");
+    const nh=(nav && !nav.hidden)?nav.offsetHeight:0;
+    const gh=(gen && !gen.hidden)?gen.offsetHeight:0;
+    document.documentElement.style.setProperty("--navh",nh+"px");
+    document.body.style.paddingBottom=(nh+gh+18)+"px";
+  };
+  try{ new MutationObserver(()=>window.syncBottomPad()).observe(document.body,{attributes:true,subtree:true,attributeFilter:["hidden","class"]}) }catch(e){}
+  window.addEventListener("resize",()=>window.syncBottomPad());
+  /* on a phone the bar starts folded so it never eats the screen */
+  try{ if(window.innerWidth<=560 && !localStorage.getItem("munjez.genfold")){ const g=$("#genbar"); if(g){ g.classList.add("fold"); const f=$("#genFold"); if(f) f.textContent=(LANG==="ar"?"تكبير":"Expand") } } }catch(e){}
+  const _gf=$("#genFold"); if(_gf) _gf.onclick=()=>{ const g=$("#genbar"); g.classList.toggle("fold");
+    _gf.textContent = g.classList.contains("fold") ? (LANG==="ar"?"تكبير":"Expand") : (LANG==="ar"?"تصغير":"Shrink");
+    try{ localStorage.setItem("munjez.genfold", g.classList.contains("fold")?"1":"0") }catch(e){}
+    window.syncBottomPad() };
+  window.syncBottomPad();
+  /* dark / light theme: light by default, remembered, applied before paint in <head> */
+  window.applyTheme=function(mode){
+    const dark=(mode==="dark");
+    document.documentElement.classList.toggle("dark",dark);
+    try{ localStorage.setItem("munjez.theme",dark?"dark":"light") }catch(e){}
+    const b=$("#themeBtn"); if(b) b.textContent = dark ? (LANG==="ar"?"نهاري":"Light") : (LANG==="ar"?"ليلي":"Dark");
+  };
+  const _tb=$("#themeBtn");
+  if(_tb) _tb.onclick=()=>window.applyTheme(document.documentElement.classList.contains("dark")?"light":"dark");
+  window.applyTheme((()=>{try{return localStorage.getItem("munjez.theme")||"light"}catch(e){return "light"}})());
   const _ft=$("#fTrack"); if(_ft) _ft.onchange=e=>{ S.track=e.target.value; fillSubjects(); save(); renderTopics() };
   const _fs=$("#fSubject"); if(_fs) _fs.onchange=e=>{ const prev=S.subject; S.subject=e.target.value;
     if(S.subject!==prev){ S.topic=""; S.mainQuestion=""; S.angles=[]; S.variables=""; S.topicSource=""; const ft=$("#fTopic"); if(ft) ft.value=""; }
