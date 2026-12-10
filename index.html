@@ -2450,26 +2450,45 @@ function presJob(){
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:(text)=>{ S.pres=clean(text); save(); renderPres(); }};
 }
-/* analysis of the student's OWN numbers — the only place real figures are allowed */
+/* analysis of the student's OWN numbers.
+   Privacy rule: raw headers, raw cells, row labels and the table caption never leave the device.
+   Only locally computed summary statistics with neutral column ids are sent. */
+function tableStats(){
+  const d=S.data, ar=LANG==="ar";
+  const rows=(d.rows||[]).filter(r=>(r||[]).some(c=>String(c).trim()!==""));
+  const cols=(d.headers||[]).map((h,ci)=>{
+    const raw=rows.map(r=>String((r||[])[ci]==null?"":r[ci]).trim()).filter(x=>x!=="");
+    const nums=raw.map(v=>Number(v.replace(/[^0-9.\-]/g,""))).filter(v=>v!==""&&!isNaN(v));
+    const isNum = nums.length>=Math.max(2,Math.ceil(raw.length*0.8));
+    if(!isNum) return {ci, kind:"نصي", n:raw.length, uniq:new Set(raw.map(x=>x.toLowerCase())).size};
+    const sorted=nums.slice().sort((a,b)=>a-b);
+    const n=nums.length, sum=nums.reduce((a,b)=>a+b,0), mean=sum/n;
+    const med = n%2 ? sorted[(n-1)/2] : (sorted[n/2-1]+sorted[n/2])/2;
+    const sd = Math.sqrt(nums.reduce((a,b)=>a+(b-mean)*(b-mean),0)/n);
+    const lo=sorted[0], hi=sorted[n-1];
+    const buckets=[0,0,0,0,0];
+    const span=(hi-lo)||1;
+    nums.forEach(v=>{ let k=Math.floor(((v-lo)/span)*5); if(k>4)k=4; if(k<0)k=0; buckets[k]++ });
+    return {ci, kind:"رقمي", n, mean:+mean.toFixed(2), median:+med.toFixed(2), min:lo, max:hi, sd:+sd.toFixed(2), buckets};
+  });
+  const lines = cols.map((c,i)=>{
+    const num = ar ? String(i+1).replace(/[0-9]/g,d=>"٠١٢٣٤٥٦٧٨٩"[+d]) : String(i+1);
+    const id = (ar?"العمود ":"Column ")+num;
+    if(c.kind==="نصي") return id+": "+(ar?"قيمي/نصي":"categorical")+" — n="+c.n+" distinct="+c.uniq;
+    const b=c.buckets.join("/");
+    return id+": n="+c.n+" mean="+c.mean+" median="+c.median+" min="+c.min+" max="+c.max+" sd="+c.sd+
+      " distribution(5 equal ranges low→high)="+b;
+  }).join("\n");
+  return {rows:rows.length, cols:cols.length, lines:lines};
+}
 function dataJob(){
   const ar=LANG==="ar";
-  const t=S.data;
-  /* only numbers and neutral row labels leave the device: no names, no identifying cells */
-  const labelRow=r=>r.map((c,i)=>{
-    if(i===0 && isNaN(Number(String(c).replace(/[^0-9.\-]/g,"")))) return "صف";
-    return c;
-  });
-  const rows=t.rows.map((r,i)=>["صف "+(i+1)].concat(labelRow(r).slice(1)));
-  const nums=t.headers.map((h,ci)=>{
-    const v=t.rows.map(r=>Number(String(r[ci]).replace(/[^0-9.\-]/g,""))).filter(x=>!isNaN(x)&&String(x)!=="");
-    if(v.length<2) return null;
-    const sum=v.reduce((a,b)=>a+b,0);
-    return h+": n="+v.length+" mean="+(sum/v.length).toFixed(2)+" min="+Math.min.apply(null,v)+" max="+Math.max.apply(null,v);
-  }).filter(Boolean).join("\n");
-  const table=[t.headers.join(" | ")].concat(rows.map(r=>r.join(" | "))).join("\n")+(nums?"\n\n[ملخص محسوب محليًا]\n"+nums:"");
+  const st=tableStats();
   const ask=(ar
-    ? ctxBlock()+"\n\nالطالب أدخل جدول بيانات ميدانية حقيقية من عمله:\n"+table+"\n\n### تحليل النتائج\n### مناقشة النتائج\n\nاكتب تحليلين مبنيين حصراً على الأرقام الموجودة في الجدول: ماذا يظهر فيها، المقارنة بين القيم، الاتجاه، وحدود ما يمكن استنتاجه منها. اذكر الأرقام كما هي من الجدول. ممنوع إضافة أي رقم غير موجود في الجدول، وممنوع تعميمات لا يدعمها الجدول."
-    : ctxBlock()+"\n\nThe student entered real field data:\n"+table+"\n\n### Results analysis\n### Discussion of results\n\nWrite two sections based strictly on the numbers in this table: what they show, the comparison between values, the trend, and the limits of what can be concluded. Quote the numbers exactly as they are. Never add a number that is not in the table, and no generalisations the table does not support.");
+    ? ctxBlock()+"\n\nالطالب جمع بيانات ميدانية بنفسه (عدد الصفوف "+st.rows+"، عدد الأعمدة "+st.cols+"). الأرقام الخام مش موجودة هنا، دي إحصاءات محسوبة على الجهاز:\n"+st.lines+
+      "\n\n### تحليل النتائج\n### مناقشة النتائج\n\nاكتب تحليلين مبنيين على الإحصاءات دي فقط: ماذا يظهر في المتوسطات والمدى والتوزيع، المقارنة بين الأعمدة الرقمية، الاتجاه، وحدود ما يمكن استنتاجه. أشر للأعمدة بأرقامها (العمود ١، العمود ٢ …). ممنوع تأليف أي رقم غير موجود في الإحصاءات، وممنوع وصف أسماء الأعمدة أو وحداتها لأنها غير متاحة لك."
+    : ctxBlock()+"\n\nThe student collected field data themselves ("+st.rows+" rows, "+st.cols+" columns). The raw values are not included here; these are statistics computed on the device:\n"+st.lines+
+      "\n\n### Results analysis\n### Discussion of results\n\nWrite two sections based only on these statistics: what the means, range and distribution show, the comparison between the numeric columns, the trend, and the limits of what can be concluded. Refer to columns by number (Column 1, Column 2 …). Never invent a value that is not in the statistics, and do not describe column names or units because they are not available to you.");
   return {label:ar?"تحليل بياناتك":"Analysis of your data",maxTokens:1500,
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:(text)=>{
