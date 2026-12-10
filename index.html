@@ -1560,7 +1560,14 @@ const AI = {
        fallback lane, never a reason to skip the Worker. Only a refusal or a cap falls through. */
     if(window.PROXY_URL){
       const viaProxy=await this._proxy(deidMessages(messages), maxTokens);
-      if(viaProxy){ this.stats.calls++; return viaProxy }
+      if(viaProxy!==null && viaProxy!==undefined){
+        /* one shape for every lane: {text, finish}. The Worker answers with the reply as a plain
+           string; a bare string reaching the queue reads as out.text === undefined, so the reply
+           was applied as nothing and the job still counted as ok. */
+        this.stats.calls++;
+        const txt=(typeof viaProxy==="string")? viaProxy : String((viaProxy&&viaProxy.text)||"");
+        return {text:txt, finish:"stop", provider:"proxy"};
+      }
     }
     const p = provider || this.pick() || PROVIDERS[0];
     for(;;){
@@ -1881,10 +1888,19 @@ const Q = {
             maxTokens:job.maxTokens||1500, provider:p,
             onDelta:(q)=>{ job.partial=(job.partial||"")+q; job.onDelta && job.onDelta(job.partial) }
           });
+          /* an empty or non-text reply is a FAILED call on every job type. A plan job carries no ids,
+             so it never reaches the short-reply guard below; before this check it was marked ok with
+             nothing applied, which is work that looks finished and is not. */
+          const _reply = (out && typeof out.text==="string")? out.text : (typeof out==="string"? out : "");
+          if(!_reply.trim()){
+            job.__emptyTries=(job.__emptyTries||0)+1;
+            if(job.__emptyTries<=2){ job.state="wait"; job.partial=""; paintQueue(); await new Promise(r=>setTimeout(r,1200)); break }
+            job.state="bad"; paintQueue(); this.doneAt.push(Date.now()); break;
+          }
           /* minimum-content guard, per call: a section that comes back as a stub is a failed call,
              not a success, even when the request returned 200. Under the floor it is retried on the
              next free lane twice, then written from the project's own material and marked. */
-          const _txt=String(out.text||""), _words=_txt.trim()? _txt.trim().split(/\s+/).filter(Boolean).length : 0;
+          const _txt=_reply, _words=_txt.trim()? _txt.trim().split(/\s+/).filter(Boolean).length : 0;
           const _units=((job.ids&&job.ids.length)||(job.indivIdx&&job.indivIdx.length)||1);
           const _need=_units*(job.indivIdx?150:120);
           if((job.ids||job.indivIdx) && _words < _need){
@@ -2461,6 +2477,9 @@ function chips(id,st){
   if(a.gaps) parts.push('<span class="chip warn">'+a.gaps+" "+t("placeholders")+'</span>');
   if(a.unsourced) parts.push('<span class="chip bad">'+a.unsourced+" "+t("unsourced")+'</span>');
   parts.push('<span class="chip '+(st.verified?"ok":"mute")+'">'+(st.verified?t("verified"):t("unverified"))+'</span>');
+  /* a rebuilt part is local project material, not model output: the chip has to say so, because the
+     words look generated and a student would otherwise hand it in as written work */
+  if(st.rebuilt) parts.push('<span class="chip warn" data-rebuilt="'+id+'">'+(LANG==="ar"?"مُعاد بناؤه من مادة المشروع":"rebuilt from the project material")+'</span>');
   return '<span class="chips" data-chips="'+id+'">'+parts.join("")+'</span>';
 }
 function auditBox(batchId){
@@ -2552,7 +2571,9 @@ function individualHtml(){
       const has=!!(m.text&&m.text.trim());
       return '<div class="sec" data-ind="'+i+'"><div class="sec-h"><span class="t">'+nm+'</span>'+
         '<span class="sub" style="font-size:11.5px;color:#6d6555">'+esc(m.role||"")+'</span>'+
-        '<span class="state '+m.state+'">'+label+'</span><div class="sp"></div>'+
+        '<span class="state '+m.state+'">'+label+'</span>'+
+        (m.rebuilt?'<span class="chip warn" data-rebuilt-ind="'+i+'">'+(ar?"مُعاد بناؤه من مادة المشروع":"rebuilt from the project material")+'</span>':'')+
+        '<div class="sp"></div>'+
         '<span class="wc">'+(has?wc(m.text)+" "+t("words"):"")+'</span>'+
         (has?'<button class="btn tiny ghost" data-indregen="'+i+'">↻ '+t("regen")+'</button>':'')+'</div>'+
         (has
