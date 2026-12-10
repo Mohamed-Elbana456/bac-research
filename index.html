@@ -1880,9 +1880,13 @@ function sysPrompt(){
   ].join("\n");
 }
 function sourceBlock(){
+  /* The student's rule, applied in code: nothing comes from outside the ministry question and what
+     the student typed. No source list, no textbook names, no citations, no URLs are sent to the
+     model at all, so nothing outside can reach the output. */
   const ar=LANG==="ar";
-  const list=libFor().map(x=>"- ["+x.id+"] "+(ar?x.ar:x.en)).join("\n");
-  return (ar?"المصادر المسموح بها (استخدم رموزها فقط، وممنوع غيرها):\n":"Allowed sources (use their codes only; nothing else):\n")+list;
+  return ar
+    ? "قاعدة إلزامية: ممنوع تمامًا استخدام أي مصدر خارجي أو كتاب أو مرجع أو رابط أو اقتباس، وممنوع ذكر أي مصدر أو ترقيم أو هامش. كل ما تكتبه لازم يكون مستخرجًا من سؤال الوزارة الموجود فوق ومن كلام الطالب نفسه فقط. لو المعلومة مش موجودة عندك من الاتنين دول، اكتب إنها محتاجة قياس أو بحث بدل ما تخترعها."
+    : "Hard rule: no external source, textbook, reference, link or quotation may be used, and no source may be named or numbered. Everything you write must come from the ministry question above and from the student's own words. If a fact is not available from those two, say it needs to be measured or investigated instead of inventing it.";
 }
 function ctxBlock(){
   /* handled inside via topicSource */
@@ -1936,26 +1940,26 @@ function sectionPrompt(ids, extra){
   }).join("\n");
   return ctxBlock()+"\n\n"+sourceBlock()+"\n\n"+
     (ar
-      ? "اكتب الأقسام التالية لهذا المشروع البحثي. ابدأ كل قسم بسطر عنوانه بالضبط كما هو مكتوب هنا (بنفس الصيغة بعد ###). ضع رمز المرجع [S#] بعد كل معلومة عامة، واكتب [بيانات ميدانية: …] مكان أي بيانات خاصة بالطالب:\n"
-      : "Write the following sections of this research project. Start each section with its exact heading line as given (after ###). Put the source code [S#] after every general claim, and write [field data: …] wherever student data belongs:\n")
+      ? "اكتب الأقسام التالية لهذا المشروع البحثي. ابدأ كل قسم بسطر عنوانه بالضبط كما هو مكتوب هنا (بنفس الصيغة بعد ###). ممنوع أي رمز مرجع أو مصدر أو اقتباس، واكتب [بيانات ميدانية: …] مكان أي بيانات خاصة بالطالب:\n"
+      : "Write the following sections of this research project. Start each section with its exact heading line as given (after ###). No source code, source or quotation is allowed anywhere, and write [field data: …] wherever student data belongs:\n")
     +list+"\n\n"+(extra||"");
 }
 function verifyPrompt(sectionsText){
   const ar=LANG==="ar";
   return (ar
     ? "أنت مراجع علمي صارم لمشروع بحثي مدرسي. راجع النص التالي وأصلحه:\n"
-      +"• احذف أو صحّح أي رقم أو نسبة أو سنة أو اسم دراسة أو نتيجة غير مدعومة بمرجع [S#] أو بفراغ [بيانات ميدانية].\n"
+      +"• احذف أو صحّح أي رقم أو نسبة أو سنة أو اسم دراسة أو نتيجة غير مدعومة ببيانات الطالب نفسه أو بفراغ [بيانات ميدانية].\n"
       +"• احذف أي رابط إنترنت مكتوب.\n"
       +"• استبدل العبارات العامة الغامضة (مثل «كثير من الدراسات») بعبارة محددة أو احذفها.\n"
-      +"• أضف [S#] من المصادر المسموح بها لكل معلومة عامة تحتاجها، ولا تخترع مصادر خارج القائمة.\n"
+      +"• ممنوع إضافة أي مصدر أو رمز مصدر أو اقتباس: أي معلومة عامة إما تتشال أو تتحول لصياغة مبنية على سؤال الوزارة وكلام الطالب.\n"
       +"• لا تُطل النص ولا تقصره كثيراً؛ حافظ على الطول والتغطية.\n\n"
       +"أرجع النص المصحح كامل بنفس سطور العناوين (###) كما هي، ثم سطر مستقل فيه كلمة «التعديلات:» وبعده ٣ إلى ٦ نقاط قصيرة تشرح ما حذفته أو صححته (اكتب «لا شيء» لو النص سليم فعلاً). ولا تكتب أي كلام عن نفسك أو عن عملية المراجعة داخل النص نفسه.\n\n"
       +sourceBlock()+"\n\nالنص:\n"+sectionsText
     : "You are a strict scientific reviewer of a school research project. Review and fix the text below:\n"
-      +"• Delete or correct any number, percentage, year, study name or result not backed by an [S#] code or a [field data] gap.\n"
+      +"• Delete or correct any number, percentage, year, study name or result not backed by the student's own data or a [field data] gap.\n"
       +"• Delete any URL.\n"
       +"• Replace vague generalities (such as “many studies”) with something specific, or delete them.\n"
-      +"• Add [S#] codes from the allowed sources wherever a general claim needs one; never invent sources outside the list.\n"
+      +"• Never add a source, a source code or a quotation: either drop a general claim or rewrite it from the ministry question and the student's own words.\n"
       +"• Do not pad or gut the text; keep its length and coverage.\n\n"
       +"Return the full corrected text with the same ### heading lines, then a separate line with the word “Changes:” followed by 3 to 6 short bullets describing what you removed or fixed (write “nothing” if the text is genuinely sound). Do not put any note about yourself or the review process inside the text itself.\n\n"
       +sourceBlock()+"\n\nText:\n"+sectionsText);
@@ -2124,6 +2128,14 @@ function fitSteps(){
 }
 window.addEventListener("resize",()=>{ try{ fitSteps() }catch(e){} });
 window.addEventListener("load",()=>{ try{ fitSteps() }catch(e){} });
+/* the strip is hidden on the welcome screen, so a fit measured then sees zero width. A
+   ResizeObserver refits on every visibility or size change, so it cannot drift again. */
+(function(){
+  const bar=document.querySelector(".steps-in");
+  if(bar && window.ResizeObserver){
+    try{ new ResizeObserver(()=>{ try{ fitSteps() }catch(e){} }).observe(bar) }catch(e){}
+  }
+})();
 function srcChip(key){
   const s=SRC[key]; if(!s) return "";
   if(!s.u) return '<span class="src" style="text-decoration:none">ملف الوزارة</span>';
@@ -2487,7 +2499,7 @@ function refreshChartOnly(){
   const html = dataReady()? chartSVG() : "";
   if(b.innerHTML!==html) b.innerHTML=html;
 }
-function refreshAll(){ renderTopics(); renderPlan(); renderSections(); renderPres(); renderData(); renderAudit(); try{ renderImages() }catch(e){} }
+function refreshAll(){ try{ fitSteps() }catch(e){} renderTopics(); renderPlan(); renderSections(); renderPres(); renderData(); renderAudit(); try{ renderImages() }catch(e){} }
 </script>
 <script>
 /* =========================================================
@@ -2522,8 +2534,8 @@ function planJob(){
     ? "### السؤال الرئيسي\n### الأسئلة الفرعية\n### أهداف البحث\n### المنهجية المقترحة\n### خطة العمل والجلسات الست"
     : "### Main question\n### Sub-questions\n### Objectives\n### Proposed methodology\n### Work plan and the six sessions";
   const ask = (ar
-    ? ctxBlock()+"\n\n"+heads+"\n\nاكتب خطة بحثية موجزة (٤٠٠–٦٠٠ كلمة): سؤال رئيسي واحد واضح، ٣ أسئلة فرعية، ٣–٤ أهداف إجرائية، منهجية مقترحة في نقاط، وخطة عمل توزع العمل على الجلسات الست (ديسمبر–مارس). بلا أرقام مخترعة، وضع [S#] بعد أي معلومة عامة.\nأعضاء المجموعة وأدوارهم:\n"+membersCtx()
-    : ctxBlock()+"\n\n"+heads+"\n\nWrite a short research plan (400–600 words): one clear main question, 3 sub-questions, 3–4 operational objectives, a proposed methodology in bullets, and a work plan across the six sessions (December–March). No invented numbers; put [S#] after any general claim.\nGroup members and roles:\n"+membersCtx());
+    ? ctxBlock()+"\n\n"+heads+"\n\nاكتب خطة بحثية موجزة (٤٠٠–٦٠٠ كلمة): سؤال رئيسي واحد واضح، ٣ أسئلة فرعية، ٣–٤ أهداف إجرائية، منهجية مقترحة في نقاط، وخطة عمل توزع العمل على الجلسات الست (ديسمبر–مارس). بلا أرقام مخترعة، وضع.\nأعضاء المجموعة وأدوارهم:\n"+membersCtx()
+    : ctxBlock()+"\n\n"+heads+"\n\nWrite a short research plan (400–600 words): one clear main question, 3 sub-questions, 3–4 operational objectives, a proposed methodology in bullets, and a work plan across the six sessions (December–March). No invented numbers; put.\nGroup members and roles:\n"+membersCtx());
   return {label:ar?"الخطة البحثية":"Research plan",maxTokens:1400,
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:(text)=>{ S.plan=clean(text); save(); renderPlan();
@@ -2815,8 +2827,8 @@ function expandOne(id){
   const ar=LANG==="ar";
   const cur=(S.sections[id]||{}).text||"";
   const ask=ctxBlock()+"\n\n"+sourceBlock()+"\n\n"+(ar
-    ? "القسم الحالي «"+L(sec)+"» مكتوب كده:\n---\n"+cur.slice(-1400)+"\n---\nاكتب تكملة لهذا القسم فقط (٢٥٠–٣٥٠ كلمة) تضيف تفصيلاً وأمثلة مرتبطة بالموضوع، بلا تكرار وبلا عنوان جديد، وبـ[S#] بعد كل معلومة عامة."
-    : "The current section “"+L(sec)+"” reads:\n---\n"+cur.slice(-1400)+"\n---\nWrite only a continuation (250–350 words) adding detail and subject-specific examples, without repeating and without a new heading, with [S#] after each general claim.");
+    ? "القسم الحالي «"+L(sec)+"» مكتوب كده:\n---\n"+cur.slice(-1400)+"\n---\nاكتب تكملة لهذا القسم فقط (٢٥٠–٣٥٠ كلمة) تضيف تفصيلاً وأمثلة مرتبطة بالموضوع، بلا تكرار وبلا عنوان جديد، وبـ."
+    : "The current section “"+L(sec)+"” reads:\n---\n"+cur.slice(-1400)+"\n---\nWrite only a continuation (250–350 words) adding detail and subject-specific examples, without repeating and without a new heading, with no source code or citation anywhere.");
   S.sections[id].state="run"; renderSections();
   Q.reset();
   Q.push({label:t("expand")+" — "+L(sec),maxTokens:900,
@@ -3294,7 +3306,10 @@ function exportPptx(){
      The deck is built from the same slide plan the speaker guide reads, so every slide a student
      shows has an entry on the sheet in their hand. Structural slides (cover, closing) get an
      entry too, marked as structural, because that is exactly where students freeze. */
-  const secNames = ar
+  /* the deck's language is the language of its own content: an Arabic project never shows an
+     English section label just because the interface was in English when it was exported */
+  const deckAr = /[\u0600-\u06FF]/.test(String(S.topic||"")+" "+String(S.pres||"").slice(0,600)+" "+(S.school||""));
+  const secNames = deckAr
     ? ["التعريف والسؤال","المنهجية والأدلة","النتائج","التحليل والخلاصة","التوصيات"]
     : ["Framing and question","Method and evidence","Findings","Analysis and conclusion","Recommendations"];
   const guide = (typeof parseSlides==="function") ? parseSlides(S.pres) : [];
@@ -3372,21 +3387,26 @@ function exportPptx(){
       } else if(s.kind==="numbers"){
         /* few big points: one row that fills the content area, not three numbers crammed at the top */
         const items=(s.items||[]).slice(0,3);
+        /* a supporting sentence under each point, taken from the same slide's script, so a two-point
+           slide reads as a full idea instead of two fragments floating in white space */
+        const sents=String(s.script||"").split(/[.؟!]\s+/).map(x=>x.trim()).filter(x=>x.length>12);
         const cw=Math.floor((EMU_W-1400000)/Math.max(items.length,1));
-        /* centre the row in the content area instead of parking it under the title */
-        const blockH=3050000;
-        const top=Math.max(2000000, Math.round(2050000+((EMU_H-3200000)-blockH)/2));
-        const txtH=Math.max(1200000, EMU_H-3300000-top-1080000);
+        const areaTop=2050000, areaBot=EMU_H-3000000;
+        const top=areaTop;
         items.forEach((it,k)=>{
           const x=700000+k*cw;
-          body += tx(id0+10+k*2,"n"+k,x,top,cw-100000,760000,para(String(k+1).padStart(2,"0"),4600,true,NAVY,"ctr"),"ctr")
-            + rect(id0+11+k*2,x+Math.floor((cw-100000)/2)-300000,top+900000,600000,50000,GOLD)
-            + tx(id0+12+k*2,"nt"+k,x,top+1080000,cw-140000,txtH,para(String(it).slice(0,220),2000,false,INK,"ctr"),"t");
+          const sup = sents.length>k+1 ? sents[k+1] : (sents.length? sents[k%sents.length] : "");
+          body += tx(id0+10+k*2,"n"+k,x,top,cw-100000,820000,para(String(k+1).padStart(2,"0"),5000,true,NAVY,"ctr"),"ctr")
+            + rect(id0+11+k*2,x+Math.floor((cw-100000)/2)-320000,top+940000,640000,55000,GOLD)
+            + tx(id0+12+k*2,"nt"+k,x,top+1140000,cw-160000,1000000,para(String(it).slice(0,200),2200,true,INK,"ctr"),"ctr")
+            + (sup? tx(id0+13+k*2,"ns"+k,x,top+2220000,cw-200000,Math.max(900000,areaBot-(top+2220000)),para(String(sup).slice(0,260),1500,false,GREY,"ctr"),"t") : "");
         });
       } else if(s.kind==="table"){
         /* the team table comes from the real member list, not from a bullet the model wrote */
         const rows=((S.members&&S.members.length)? S.members.map(m=>m.name+(m.role?" — "+m.role:"")) : (s.items||[])).slice(0,6);
-        const tw=EMU_W-1600000, rh=560000, y0=2300000;
+        const tw=EMU_W-1600000, y0=2150000;
+        /* rows grow to fill the slide: a three-row table on a full page always looks unfinished */
+        const rh=Math.min(1150000, Math.floor((EMU_H-3150000-y0)/Math.max(rows.length+1,1)));
         body += rect(id0+10,800000,y0,tw,rh,NAVY);
         body += tx(id0+11,"th1",800000,y0+80000,Math.floor(tw/2),rh-120000,para(ar?"العضو":"Member",1400,true,"FFFFFF","ctr"))
               + tx(id0+12,"th2",800000+Math.floor(tw/2),y0+80000,Math.floor(tw/2),rh-120000,para(ar?"المسؤولية":"Responsibility",1400,true,"FFFFFF","ctr"));
