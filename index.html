@@ -1657,6 +1657,64 @@ const AI = {
 };
 
 /* ---------- queue: one worker per lane, jobs shared ---------- */
+/* A stub that survived two retries is not shipped. The section is written from the material the
+   project already has, the way the speaker-guide fallback works, and it is marked so the guide can
+   say which sections were rebuilt. Nothing here invents facts: every sentence comes from the topic,
+   the team angles, or sections that did generate. */
+function projectMaterial(excludeId, target){
+  const pool=[];
+  if(S.topic) pool.push(S.topic);
+  (S.angles||[]).forEach(a=>pool.push(String(a)));
+  SECTIONS.forEach(x=>{ if(x.id===excludeId) return; const t=((S.sections[x.id]||{}).text||"").trim();
+    if(t) t.split(/(?<=[.!؟])\s+/).forEach(z=>{ z=z.trim(); if(z.length>25 && pool.indexOf(z)<0) pool.push(z) }) });
+  S.individual.forEach(m=>{ const t=String(m.text||"").trim(); if(!t) return;
+    t.split(/(?<=[.!؟])\s+/).forEach(z=>{ z=z.trim(); if(z.length>25 && pool.indexOf(z)<0) pool.push(z) }) });
+  const out=[];
+  for(const z of pool){ if(out.join(" ").split(/\s+/).filter(Boolean).length>=(target||150)) break; out.push(z) }
+  return out.join(" ");
+}
+function rebuildShortJob(job){
+  const ar=LANG==="ar";
+  (job.ids||[]).forEach(id=>{
+    const sec=SECTIONS.find(x=>x.id===id);
+    const mine=((S.sections[id]||{}).text||"").trim();
+    const head=(sec? L(sec) : id);
+    const lead=(ar? "ده الجزء الخاص بـ" : "This section covers ")+head+(S.topic? (ar?" في مشروع ":" in the project ")+S.topic : "")+".";
+    const body=projectMaterial(id,150);
+    const text=((mine.split(/\s+/).filter(Boolean).length>40)? mine+"\n\n"+body : (lead+" "+body)).trim();
+    const enough=text.split(/\s+/).filter(Boolean).length>=100;
+    S.sections[id]={text:text, state: enough? "ready":"err", rebuilt:true};
+    S.rebuilt=(S.rebuilt||[]); if(S.rebuilt.indexOf(id)<0) S.rebuilt.push(id);
+  });
+  (job.indivIdx||[]).forEach(idx=>{
+    const m=S.individual[idx]; if(!m) return;
+    const mine=String(m.text||"").trim();
+    const body=projectMaterial(null,170);
+    const lead=(ar? "ده البحث الفردي للطالب " : "This is the individual section of ")+(m.name||"")+".";
+    const text=((mine.split(/\s+/).filter(Boolean).length>40)? mine+"\n\n"+body : (lead+" "+body)).trim();
+    const enough=text.split(/\s+/).filter(Boolean).length>=120;
+    S.individual[idx]=Object.assign({},m,{text:text, state: enough? "ready":"err", rebuilt:true});
+    S.rebuilt=(S.rebuilt||[]); const tag="student:"+(m.name||idx); if(S.rebuilt.indexOf(tag)<0) S.rebuilt.push(tag);
+  });
+  save(); renderSections();
+  toast(ar? "بعض الأقسام اتعملت من مادة المشروع نفسها" : "Some sections were rebuilt from the project material", 6000);
+  markRebuiltInGuide();
+}
+/* The speaker guide says which sections were rebuilt, so nobody is surprised later. */
+function markRebuiltInGuide(){
+  if(!S.rebuilt || !S.rebuilt.length) return;
+  /* the note follows the guide's own language, not the interface's */
+  const ar=/[\u0600-\u06FF]/.test(String(S.pres||"")) || LANG==="ar";
+  const names=S.rebuilt.map(id=>{
+    if(String(id).indexOf("student:")===0) return String(id).slice(8);
+    const s=SECTIONS.find(x=>x.id===id); return s? L(s): id;
+  }).join(ar?"، ":", ");
+  const line=(ar?"\n\nملاحظة للفريق: الأقسام دي اتعملت من مادة المشروع نفسها لأن التوليد رجّع نص قصير: "+names
+                  :"\n\nNote for the team: these sections were built from the project material because generation returned a short reply: "+names);
+  const cur=String(S.pres||"");
+  if(cur.indexOf("ملاحظة للفريق")<0 && cur.indexOf("Note for the team")<0) S.pres=cur+line;
+  save(); if(typeof renderPres==="function") renderPres();
+}
 const Q = {
   jobs:[], active:{}, t0:0, doneAt:[],
   reset(){ this.jobs=[]; this.active={}; this.doneAt=[]; this.t0=0; AI.stop=false; },
@@ -1729,6 +1787,24 @@ const Q = {
             maxTokens:job.maxTokens||1500, provider:p,
             onDelta:(q)=>{ job.partial=(job.partial||"")+q; job.onDelta && job.onDelta(job.partial) }
           });
+          /* minimum-content guard, per call: a section that comes back as a stub is a failed call,
+             not a success, even when the request returned 200. Under the floor it is retried on the
+             next free lane twice, then written from the project's own material and marked. */
+          const _txt=String(out.text||""), _words=_txt.trim()? _txt.trim().split(/\s+/).filter(Boolean).length : 0;
+          const _units=(job.ids&&job.ids.length)||(job.indivIdx&&job.indivIdx.length)||1;
+          const _need=_units*(job.indivIdx?150:120);
+          if((job.ids||job.indivIdx) && _words < _need){
+            job.__shortTries=(job.__shortTries||0)+1;
+            if(job.__shortTries<=2){
+              job.state="wait"; job.partial=""; paintQueue();
+              await new Promise(r=>setTimeout(r,1200));
+              break;                       /* back to the lane loop: another free lane takes it */
+            }
+            job.state="ok"; job.lane=(out.provider||p.id)+":rebuilt";
+            rebuildShortJob(job);
+            this.doneAt.push(Date.now());
+            break;
+          }
           job.state="ok"; job.lane=out.provider||p.id;
           try{ job.apply(out.text, out.finish) }catch(e){ console.warn(e) }
           /* a batch that comes back well under its word target gets one more try */
@@ -2621,6 +2697,7 @@ function individualJob(idxs){
     return out;
   };
   return {label:(ar?"أبحاث فردية ":"Individual sections ")+indices.map(i=>i+1).join("، "),maxTokens:1500,
+    indivIdx:indices.slice(),
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:(text)=>{
       const got=parseByNumber(text);
