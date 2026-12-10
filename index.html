@@ -1943,7 +1943,7 @@ const Q = {
     showGenBar(false);
     if(AI.stop){ toast(LANG==="ar"?"تم الإيقاف":"Stopped"); }
     else if(bad){ toast((LANG==="ar"?"خلص مع "+bad+" أقسام فشلت — اضغط إعادة توليد":"Finished with "+bad+" failed sections — press Regenerate"), 5000); }
-    else { toast(t("genDone")); }
+    else if(!S.__repairing){ toast(t("genDone")); }
     refreshAll();
   },
   async worker(p){
@@ -2296,9 +2296,28 @@ function normalizeState(o){
   out.officialQs=arr(d.officialQs).map(x=>str(x));
   return out;
 }
+/* ---------- what belongs to which project ----------
+   Nothing here is cached by topic and nothing leaves this browser: the only store is one draft
+   slot in localStorage under the key below, holding this student's own project. But a draft can
+   outlive its topic or its team, and then the old text would sit in the new project looking
+   generated. So every generation stamps the project it was generated for, and text stamped for a
+   different project is never treated as this one's: it is listed on the export card and
+   regenerated, and "generate all" does not skip it. */
+function projectSig(){
+  const names=(S.members||[]).map(m=>String(m.name||"").trim()).join("|");
+  return [String(S.subject||""),String(S.topic||"").trim(),String(S.school||"").trim(),names].join("\u00a7").toLowerCase();
+}
+function stampProject(){ S.genSig=projectSig() }
+function projectStale(){ return !!(S.genSig && S.genSig!==projectSig()) }
 function load(){
   try{ const raw=localStorage.getItem(KEY); if(!raw) return false;
     const d=JSON.parse(raw); if(!d||d.v!==1) return false; S=normalizeState(d);
+    /* a draft written before this build carries no stamp: adopt its own project instead of
+       flagging the student's finished work as someone else's */
+    if(!S.genSig){
+      const has=Object.keys(S.sections||{}).some(k=>String((S.sections[k]||{}).text||"").trim());
+      if(has) S.genSig=projectSig();
+    }
     /* a section left in "run" by a closed tab must come back as an obvious empty slot */
     Object.keys(S.sections||{}).forEach(k=>{ const st=S.sections[k]; if(st&&st.state==="run"&&!st.text) st.state="empty" });
     (S.individual||[]).forEach(m=>{ if(m&&m.state==="run"&&!m.text) m.state="empty" });
@@ -2567,15 +2586,32 @@ function rebuiltParts(){
 function renderRebuiltNotice(){
   const box=document.getElementById("rebuiltNotice"); if(!box) return;
   const ar=LANG==="ar", list=rebuiltParts();
-  if(!list.length){ box.hidden=true; box.innerHTML=""; return }
+  const stale=(typeof projectStale==="function") && projectStale();
+  if(!list.length && !stale){ box.hidden=true; box.innerHTML=""; return }
   box.hidden=false;
-  box.innerHTML='<div class="note warn" style="margin:0 0 12px"><span class="ic"></span><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
-    '<span>'+(ar? ("الأجزاء دي اتعملت من مادة المشروع مش من التوليد ("+list.length+"): ")
-                 : ("These parts were rebuilt from the project material, not generated ("+list.length+"): "))+
-      esc(list.map(x=>x.label).join(ar?"، ":", "))+'</span>'+
-    '<button class="btn ghost sm" id="btnRegenRebuilt">'+(ar?"أعد توليد الأجزاء دي":"Regenerate these parts")+'</button></div></div>';
+  const staleLine=!stale?"":('<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap'+(list.length?";margin-bottom:8px":"")+'">'+
+      '<span>'+(ar? "النصوص اللي في المشروع ده اتولدت لموضوع أو فريق مختلف — متسلّمهاش كده."
+                   : "The text in this project was generated for a different topic or team — do not hand it in as is.")+'</span>'+
+      '<button class="btn ghost sm" id="btnRegenAll">'+(ar?"أعد توليد المشروع":"Regenerate the project")+'</button></div>');
+  const rebuiltLine=!list.length?"":('<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
+      '<span>'+(ar? ("الأجزاء دي اتعملت من مادة المشروع مش من التوليد ("+list.length+"): ")
+                   : ("These parts were rebuilt from the project material, not generated ("+list.length+"): "))+
+        esc(list.map(x=>x.label).join(ar?"، ":", "))+'</span>'+
+      '<button class="btn ghost sm" id="btnRegenRebuilt">'+(ar?"أعد توليد الأجزاء دي":"Regenerate these parts")+'</button></div>');
+  box.innerHTML='<div class="note warn" style="margin:0 0 12px"><span class="ic"></span><div>'+staleLine+rebuiltLine+'</div></div>';
   const b=document.getElementById("btnRegenRebuilt");
   if(b) b.onclick=regenRebuiltParts;
+  const a=document.getElementById("btnRegenAll");
+  if(a) a.onclick=regenAllParts;
+}
+/* regenerate the whole project against the topic and team it now has */
+function regenAllParts(){
+  const ar=LANG==="ar";
+  SECTIONS.filter(s=>!s.auto).forEach(s=>{ S.sections[s.id]={text:"",state:""} });
+  (S.individual||[]).forEach((m,i)=>{ S.individual[i]=Object.assign({},S.individual[i],{text:"",state:"",rebuilt:false}) });
+  S.rebuilt=[]; S.plan=""; S.pres=""; save(); try{ renderRebuiltNotice() }catch(e){}
+  if(typeof genAll==="function") genAll();
+  toast(ar?"بنعيد توليد المشروع كله للموضوع الحالي":"Regenerating the whole project for the current topic",6000);
 }
 function regenRebuiltParts(){
   const list=rebuiltParts(); if(!list.length) return;
@@ -3153,11 +3189,18 @@ function guard(){
 }
 function buildPlan(regen){
   if(!guard()) return;
+  if(typeof stampProject==="function") stampProject();
   Q.reset(); Q.push(planJob()); Q.run();
 }
-function batchNeeded(b){ return b.ids.some(id=>!(S.sections[id]&&S.sections[id].text)) }
+function batchNeeded(b){
+  /* text generated for another topic or team is not this project's text: it is regenerated */
+  if(typeof projectStale==="function" && projectStale()) return true;
+  return b.ids.some(id=>!(S.sections[id]&&S.sections[id].text))
+}
 function genAll(){
   if(!guard()) return;
+  if(typeof stampProject==="function") stampProject();
+  S.__repairing=false;
   Q.reset();
   if(!S.plan) Q.push(planJob());
   const todo=BATCHES.filter(batchNeeded);
@@ -3171,26 +3214,69 @@ function genAll(){
   const mins=Math.max(1,Math.round(Q.etaMs()/60000));
   toast((LANG==="ar"?"بدأنا: "+Q.jobs.length+" طلب على مسارين مع بعض، حوالي "+mins+" دقيقة. كل قسم يظهر أول ما يخلص."
                 :"Started: "+Q.jobs.length+" requests on two lanes at once, about "+mins+" minute(s). Each section appears as soon as it is ready."),7000);
-  Q.run().then(()=>autoRepair());
+  return Q.run().then(()=>autoRepair());
 }
 /* the model sometimes merges two headings into one reply, leaving a section empty.
    One automatic second pass per missing section, then it is left to the student. */
 function autoRepair(){
-  if(AI.stop) return;
+  /* the run is not finished until the automatic repair is finished: the "done" message waits for
+     the retry instead of appearing before it */
+  S.__repairing=true;
+  return autoRepairEmpty().then(()=>autoRepairRebuilt()).then(()=>{
+    S.__repairing=false; save();
+    toast(LANG==="ar"?"خلص — كل حاجة جاهزة":"Done — everything is ready",5000);
+    try{ renderRebuiltNotice() }catch(e){}
+  });
+}
+/* a section the model merged into its neighbour came back with no text at all */
+function autoRepairEmpty(){
+  if(AI.stop) return Promise.resolve();
   const miss=SECTIONS.filter(s=>!s.auto&&!(S.sections[s.id]&&S.sections[s.id].text)).map(s=>s.id);
-  if(!miss.length) return;
   const jobs=[];
   miss.forEach(id=>{
     const b=BATCHES.find(x=>x.ids.includes(id)); if(!b) return;
     const one={id:"r_"+id, ids:[id], ar:b.ar, en:b.en};
     jobs.push(batchJob(one)); if(S.autoVerify) jobs.push(verifyJob(one));
   });
-  if(!jobs.length) return;
+  if(!jobs.length) return Promise.resolve();
   toast((LANG==="ar"?"قسم لسه فاضي — بيعيد توليده مرة واحدة":"One section came back empty — retrying it once"),5000);
-  Q.reset(); jobs.forEach(j=>Q.push(j)); Q.run();
+  Q.reset(); jobs.forEach(j=>Q.push(j));
+  return Q.run();
+}
+/* a part that came back too short was rebuilt from the project material and flagged. That is a
+   fallback, not a result: the tool retries those parts once by itself, before the run is called
+   finished. Only what still fails after that retry stays flagged on the export card. */
+function autoRepairRebuilt(){
+  if(AI.stop) return Promise.resolve();
+  const list=(typeof rebuiltParts==="function")? rebuiltParts() : [];
+  if(!list.length) return Promise.resolve();
+  const ar=LANG==="ar";
+  list.forEach(x=>{
+    if(x.kind==="sec") S.sections[x.id]={text:"",state:""};
+    else S.individual[x.idx]=Object.assign({},S.individual[x.idx],{text:"",state:"",rebuilt:false});
+  });
+  S.rebuilt=[]; save(); try{ renderRebuiltNotice() }catch(e){}
+  const jobs=[];
+  list.forEach(x=>{
+    if(x.kind==="sec") jobs.push(batchJob({ids:[x.id],solo:true}));
+    else if(typeof individualJob==="function") jobs.push(individualJob([x.idx]));
+  });
+  if(!jobs.length) return Promise.resolve();
+  toast((ar? ("فيه "+list.length+" أجزاء اتعملت من مادة المشروع — بنعيد توليدها مرة واحدة قبل ما نخلص")
+            : (list.length+" part(s) came from the project material — retrying them once before we finish")),7000);
+  Q.reset(); jobs.forEach(j=>Q.push(j));
+  return Q.run().then(()=>{
+    /* the retry clears a part before asking again: if it still comes back short, put the flagged
+       material version back. A part is never left empty and unflagged. */
+    const emptySecs=list.filter(x=>x.kind==="sec"&&!String(((S.sections[x.id]||{}).text)||"").trim()).map(x=>x.id);
+    const emptyInds=list.filter(x=>x.kind==="ind"&&!String(((S.individual[x.idx]||{}).text)||"").trim()).map(x=>x.idx);
+    if(emptySecs.length||emptyInds.length){ try{ rebuildShortJob({ids:emptySecs,indivIdx:emptyInds}) }catch(e){ console.warn("repair",e) } }
+    try{ renderRebuiltNotice() }catch(e){}
+  });
 }
 function genSharedOnly(){
   if(!guard()) return;
+  if(typeof stampProject==="function") stampProject();
   Q.reset();
   if(!S.plan) Q.push(planJob());
   BATCHES.filter(batchNeeded).forEach(b=>{ Q.push(batchJob(b)); if(S.autoVerify) Q.push(verifyJob(b)) });
@@ -3326,7 +3412,7 @@ function stampSpeakers(){
   /* a member with no name still gets a label, and a project with no member list still gets one:
      a blank "المتحدث:" line is what the model returns, and it is what printed blank on every card */
   const team=(S.members||[]).map((m,i)=>(String(m.name||"").trim()||(ar?("طالب "+(i+1)):("Student "+(i+1)))));
-  if(!team.length) team.push(ar?"طالب ١":"Student 1");
+  if(!team.length) team.push(ar?"طالب 1":"Student 1");
   const headRe=/^[ \t*#]*(?:سلايد|ساليد|Slide)[ \t]*([0-9٠-٩۰-۹]{1,2})/i;
   const spkRe=/^[ \t]*\**(?:المتحدث|المتحدثة|Speaker)\**[ \t]*[:：][ \t]*(.*)$/i;
   const lines=src.split("\n");
@@ -3366,7 +3452,8 @@ function deckPlan(){
   const out=[];
   /* the model's own speaker line wins when it is there; otherwise the team takes the slide in turn,
      starting with the team lead on slide one */
-  const who=(i,given)=>{ const g=String(given||"").trim(); if(g) return g; return team.length? team[i%team.length] : "" };
+  const who=(i,given)=>{ const g=String(given||"").trim(); if(g) return g;
+    return team.length? team[i%team.length] : (ar?("طالب "+(i+1)):("Student "+(i+1))) };
   if(guide.length>=3){
     const g0=guide[0]||{};
     out.push({kind:"cover", title:S.topic||(ar?"مشروع بحثي":"Research project"),
@@ -3394,7 +3481,7 @@ function deckPlan(){
     });
     out.push({kind:"close", title:ar?"شكرًا — أسئلتكم":"Thank you, questions welcome",
       /* the closing slide belongs to the team lead and always has a line to say */
-      speaker:(team[0]||(ar?"طالب ١":"Student 1")),
+      speaker:(team[0]||(ar?"طالب 1":"Student 1")),
       script:(ar?"شكرًا لحضوركم. إحنا جاهزين لأي سؤال عن المشروع.":"Thank you for listening. We are ready for your questions."),
       points:[], items:[], secs:0, sec:secNames[secNames.length-1]});
   } else {
@@ -3409,7 +3496,7 @@ function deckPlan(){
      closing slide, without something to say */
   const last=out[out.length-1];
   if(last){
-    if(!String(last.speaker||"").trim()) last.speaker=(team[0]||(ar?"طالب ١":"Student 1"));
+    if(!String(last.speaker||"").trim()) last.speaker=(team[0]||(ar?"طالب 1":"Student 1"));
     if(last.kind==="close" && !String(last.script||"").trim())
       last.script=ar?"شكرًا لحضوركم. إحنا جاهزين لأي سؤال عن المشروع.":"Thank you for listening. We are ready for your questions.";
   }
@@ -3979,6 +4066,12 @@ function exportPptx(){
                 + tx(id0+16+k*3,"c2"+k,860000+Math.floor(tw/2),y+40000,Math.floor(tw/2)-120000,rh-80000,para(b.slice(0,70),1600,false,INK,"ctr"),"ctr");
         });
         if(cap) body += tx(id0+30,"cap",800000,y0+hh+rh*rows.length+60000,tw,320000,para(cap.slice(0,160),1500,false,GREY,"ctr"),"t");
+      } else if(s.kind==="close"){
+        /* the closing line is said once: it used to be drawn as the bullet and again as the
+           supporting line under it, because an empty item list falls back to the script */
+        body += tx(id0+50,"cl",1500000,2750000,EMU_W-3000000,2400000,
+                   para(String(s.script||s.title).slice(0,240),3000,true,INK,"ctr"),"ctr")
+              + rect(id0+51,EMU_W/2-900000,5900000,1800000,55000,GOLD);
       } else if(s.kind==="questions"){
         /* each question sits on its own line with a supporting line under it taken from that
            slide's script; the group is sized to its content and centred in the band */
