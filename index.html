@@ -1543,7 +1543,9 @@ const AI = {
     }catch(e){ return null }
   },
   async call(messages,{onDelta,maxTokens=1500,provider}={}){
-    if(window.PROXY_URL && !provider){
+    /* the shared pool is always tried first, provider argument or not: a named provider is the
+       fallback lane, never a reason to skip the Worker. Only a refusal or a cap falls through. */
+    if(window.PROXY_URL){
       const viaProxy=await this._proxy(deidMessages(messages), maxTokens);
       if(viaProxy){ this.stats.calls++; return viaProxy }
     }
@@ -1715,6 +1717,78 @@ function markRebuiltInGuide(){
   if(cur.indexOf("ملاحظة للفريق")<0 && cur.indexOf("Note for the team")<0) S.pres=cur+line;
   save(); if(typeof renderPres==="function") renderPres();
 }
+/* Per-part minimum-content floor. Runs after the reply has been split and applied, so it sees each
+   section and each student section on its own. A part under the floor is re-asked alone (twice),
+   then rebuilt from the project material; it is never left as a stub marked ready. */
+function enforcePartFloor(job){
+  const ar=LANG==="ar";
+  /* attempts are remembered on the state, not on the job: every retry is a fresh job object, so a
+     per-job counter would never run out and the part would be re-asked forever */
+  const tries=(S.__floorTries=S.__floorTries||{});
+  const words=(t)=>String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0;
+  (job.ids||[]).forEach(id=>{
+    const st=S.sections[id]; if(!st) return;
+    if(st.state==="run") return;
+    if(words(st.text)>=120) return;
+    const n=(tries[id]= (tries[id]||0)+1);
+    if(n<=2 && typeof batchJob==="function" && !Q.jobs.some(j=>j.state==="wait"&&j.ids&&j.ids.length===1&&j.ids[0]===id)){
+      S.sections[id]={text:"",state:"run"}; save(); renderSections();
+      Q.push(batchJob({ids:[id],solo:true})); Q.run(); return;
+    }
+    rebuildShortJob({ids:[id]});
+  });
+  (job.indivIdx||[]).forEach(idx=>{
+    const m=S.individual[idx]; if(!m) return;
+    if(m.state==="run") return;
+    if(words(m.text)>=150) return;
+    const key="ind"+idx, n=(tries[key]=(tries[key]||0)+1);
+    if(n<=2 && typeof individualJob==="function" && !Q.jobs.some(j=>j.state==="wait"&&j.indivIdx&&j.indivIdx.length===1&&j.indivIdx[0]===idx)){
+      S.individual[idx]=Object.assign({},m,{text:"",state:"run"}); save(); renderSections();
+      Q.push(individualJob([idx])); Q.run(); return;
+    }
+    rebuildShortJob({indivIdx:[idx]});
+  });
+}
+/* Last gate of a run: a part that was written must never sit under the floor looking finished,
+   whichever job wrote it. Anything short is rebuilt from the project's own material; if that still
+   cannot reach the floor, nameUnfinishedParts() marks it err and names it. No network here. */
+function finalFloorSweep(){
+  const words=(t)=>String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0;
+  const shortSecs=[];
+  (SECTIONS||[]).forEach(s=>{ if(s.auto) return; const st=S.sections[s.id];
+    if(!st || !String(st.text||"").trim()) return; if(words(st.text)<120) shortSecs.push(s.id) });
+  shortSecs.forEach(id=>{ try{ rebuildShortJob({ids:[id]}) }catch(e){ console.warn("sweep",id,e) } });
+  const shortInd=[];
+  (S.individual||[]).forEach((m,i)=>{ if(!m || !String(m.text||"").trim()) return; if(words(m.text)<150) shortInd.push(i) });
+  shortInd.forEach(i=>{ try{ rebuildShortJob({indivIdx:[i]}) }catch(e){ console.warn("sweep",i,e) } });
+}
+/* The guide must exist after a real run. The retry inside presJob only fires if that job ran and
+   applied; a run where the presentation never produced slide blocks, or never ran at all, lands
+   here instead, and the guide is built from the project's own sections. */
+function ensureGuideAfterRun(){
+  const parsed=(typeof parseSlides==="function")? parseSlides(String(S.pres||"")).length : 0;
+  if(parsed>=3 && !S.presBuilt) return;
+  if(parsed>=3) return;
+  S.pres=guideFromSections();
+  S.presBuilt=true; save();
+  if(typeof renderPres==="function") renderPres();
+}
+/* Whatever is still under the floor at the end of a run is named in the interface, so a one-word
+   section can never sit there looking finished. */
+function nameUnfinishedParts(){
+  const ar=LANG==="ar";
+  const words=(t)=>String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0;
+  const badSecs=SECTIONS.filter(x=>!x.auto && words((S.sections[x.id]||{}).text)<120 && (S.sections[x.id]||{}).state!=="empty");
+  const badStud=S.individual.map((m,i)=>({m,i})).filter(o=>words(o.m.text)<150 && o.m.state!=="empty");
+  badSecs.forEach(x=>{ if(S.sections[x.id]) S.sections[x.id].state="err" });
+  badStud.forEach(o=>{ S.individual[o.i]=Object.assign({},o.m,{state:"err"}) });
+  S.unfinished=[].concat(badSecs.map(x=>L(x)), badStud.map(o=>o.m.name||("Student "+(o.i+1))));
+  save();
+  if(typeof renderSections==="function") renderSections();
+  if(S.unfinished.length){
+    toast((ar? "الأجزاء دي محتاجة إعادة توليد: ":"These parts still need regenerating: ")+S.unfinished.join(ar?"، ":", "), 9000);
+  }
+}
 const Q = {
   jobs:[], active:{}, t0:0, doneAt:[],
   reset(){ this.jobs=[]; this.active={}; this.doneAt=[]; this.t0=0; AI.stop=false; },
@@ -1763,6 +1837,13 @@ const Q = {
         else if(!empty.length){ S.__autoPass=false; save() }
       }
     }catch(e){}
+    /* end of every run: the guide always exists (parsed, retried, or built from the sections),
+       and anything that could not be produced is named instead of silently left as a stub */
+    try{ ensureGuideAfterRun() }catch(e){ console.warn("guide",e) }
+    /* the floor is enforced once more over the finished state, so a short appendix cannot survive
+       a run just because the job that wrote it never came back through enforcePartFloor */
+    try{ finalFloorSweep() }catch(e){ console.warn("sweep",e) }
+    try{ nameUnfinishedParts() }catch(e){ console.warn("parts",e) }
     const bad = this.jobs.filter(j=>j.state==="bad").length;
     showGenBar(false);
     if(AI.stop){ toast(LANG==="ar"?"تم الإيقاف":"Stopped"); }
@@ -1791,7 +1872,7 @@ const Q = {
              not a success, even when the request returned 200. Under the floor it is retried on the
              next free lane twice, then written from the project's own material and marked. */
           const _txt=String(out.text||""), _words=_txt.trim()? _txt.trim().split(/\s+/).filter(Boolean).length : 0;
-          const _units=(job.ids&&job.ids.length)||(job.indivIdx&&job.indivIdx.length)||1;
+          const _units=((job.ids&&job.ids.length)||(job.indivIdx&&job.indivIdx.length)||1);
           const _need=_units*(job.indivIdx?150:120);
           if((job.ids||job.indivIdx) && _words < _need){
             job.__shortTries=(job.__shortTries||0)+1;
@@ -1807,6 +1888,9 @@ const Q = {
           }
           job.state="ok"; job.lane=out.provider||p.id;
           try{ job.apply(out.text, out.finish) }catch(e){ console.warn(e) }
+          /* the floor is per part, not per reply: one long section must not hide a stub beside it.
+             Each part under the floor is retried on its own, then rebuilt on its own. */
+          try{ enforcePartFloor(job) }catch(e){ console.warn("floor",e) }
           /* a batch that comes back well under its word target gets one more try */
           if(job.ids && job.minWords){
             const wc=(job.ids||[]).reduce((a,id)=>{const t=(S.sections[id]&&S.sections[id].text)||"";return a+t.trim().split(/\s+/).filter(Boolean).length},0);
@@ -2771,7 +2855,9 @@ function presJob(){
   const angles=(S.angles||[]).map((a,i)=>(i+1)+") "+(S.members[i]&&S.members[i].name?S.members[i].name:(ar?"طالب "+(i+1):"Student "+(i+1)))+" — "+a).join("\n");
   const ask=(ar? ctxBlock()+"\n\n"+heads+"\n\nالعرض: مدته ١٥ دقيقة للفريق كله. ابدأ بسؤال البحث الرئيسي ولماذا يستحق البحث، وكل طالب يتكلم عن سؤال زاويته وما توصّل إليه، واشرح باختصار كيف جمعتم الأدلة ولماذا اخترتم هذه المصادر والأدوات، ثم الخلاصة النهائية بعد تجميع الزوايا الخمس، وأهم ٣ اكتشافات ومع كل اكتشاف دليله، وما تعلمتموه وحدود البحث وما يحتاج دراسة إضافية. مش قراءة للتقرير: نقاط قصيرة تُقال. ضع مكان صور أو سؤال للجمهور. بعد الخطة اكتب نص كلام قصير لكل عضو حسب زاويته، ثم ٦ أسئلة متوقعة بإجاباتها. بلا أرقام مخترعة.\nزوايا الفريق:\n"+angles
     : ctxBlock()+"\n\n"+heads+"\n\nThe presentation follows the framework (p.18): 15 minutes for the whole team. Open with the main question and why it matters; each student speaks about their own angle and what they found; explain briefly how evidence was gathered and why these sources and tools; then the joint conclusion after combining the five angles, the three key findings each with its evidence, what you learned, the limits, and what needs further study. Not a reading of the report: short spoken points. Mark where an image or an audience question goes. Then short speaking notes per member by angle, then six likely questions with answers. No invented numbers.\nTeam angles:\n"+angles);
-  return {label:ar?"العرض التقديمي":"Presentation",maxTokens:1500,
+  /* named, because the retry below refers to the job it is running in: an anonymous literal made
+     `job` a free variable, so the retry threw ReferenceError and the fallback never ran at all */
+  const job={label:ar?"العرض التقديمي":"Presentation",maxTokens:1500,
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:(text)=>{
       const out=clean(text);
@@ -2792,6 +2878,7 @@ function presJob(){
       S.pres=guideFromSections(); S.presBuilt=true; save(); renderPres();
       toast(LANG==="ar"?"اتعمل دليل المتحدث من أقسام المشروع":"The speaker guide was built from the project sections",5000);
     }};
+  return job;
 }
 /* analysis of the student's OWN numbers.
    Privacy rule: raw headers, raw cells, row labels and the table caption never leave the device.
@@ -4010,6 +4097,14 @@ function exportGuard(){
   const ar=(typeof LANG!=="undefined"&&LANG==="ar");
   const miss=emptyRequiredSections();
   const missInd=emptyIndividualSections();
+  /* A student section that failed must not lock the whole paper: the rest is exportable and the
+     missing part is named in the document itself, so the work is not held hostage by one stub. */
+  if(missInd.length && !miss.length){
+    if(!S.__indWarned){ S.__indWarned=true;
+      toast((ar?"البحث الفردي للطلاب دول لسه فاضي — هيطلع في المستند مكتوب إنه محتاج استكمال: ":"These student sections are still empty — the document will say they need completing: ")+missInd.map(x=>((x.m.name||"").trim()||(x.i+1))).join(ar?"، ":", "),9000);
+    }
+    return true;
+  }
   if(!miss.length && !missInd.length) return true;
   const names=miss.map(s=>L(s)).concat(missInd.map(x=>(ar?"بحث الطالب ":"Student ")+((x.m.name||"").trim()||(x.i+1)))).join(ar?"، ":", ");
   toast((ar?"مش هينفع نصدّر المستند وفيه قسم فاضي: ":"Cannot export while a section is empty: ")+names+(ar?" — اضغط «اكتب القسم» جنبه":" — press Generate next to it"),9000);
