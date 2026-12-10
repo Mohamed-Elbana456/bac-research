@@ -1423,6 +1423,15 @@ const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&
 const wc = s => (String(s||"").trim().match(/[\u0600-\u06FF\w\u00C0-\u024F]+/g)||[]).length;
 </script>
 <script>
+/* ===== shared AI pool (optional) =====
+   Leave PROXY_URL empty and the tool runs on the keyless endpoints exactly as before.
+   Set it to the deployed Worker URL (e.g. "https://munjez-ai.<account>.workers.dev") and every
+   request goes there first; POOL_KEY must match the Worker's POOL_KEY secret.
+   These two lines are the only place the pool is configured. */
+window.PROXY_URL = window.PROXY_URL || "";
+window.POOL_KEY  = window.POOL_KEY  || "";
+
+
 /* =========================================================
    5. AI ENGINE — free endpoint, no key, 1 reply / 45 s per IP
    ========================================================= */
@@ -1533,7 +1542,34 @@ const AI = {
       const t=Math.max(p.readyAt,now); if(t<bestT){bestT=t;best=p} });
     return best },
 
+  /* Optional shared pool. When PROXY_URL is set the page talks to that Worker first: it holds the
+     free keys and spreads load over every provider, so one student's IP is no longer the limit.
+     Any failure there falls straight through to the keyless endpoints below, so a blocked or
+     missing proxy never leaves a student with a dead tool. */
+  async _proxy(messages,maxTokens){
+    if(!window.PROXY_URL) return null;
+    try{
+      const hd={"Content-Type":"application/json"};
+      if(window.POOL_KEY) hd["X-Pool-Key"]=String(window.POOL_KEY);
+      const res=await fetch(String(window.PROXY_URL).replace(/\/$/,"")+"/generate",{
+        method:"POST",headers:hd,
+        body:JSON.stringify({messages,max_tokens:maxTokens}),
+        signal:(()=>{const c=new AbortController(); setTimeout(()=>c.abort(),30000); return c.signal;})()
+      });
+      if(res.status===429 || res.status===402){ this.stats.busy++; this.emit({type:"busy", wait:30000, provider:"proxy"}); return null }
+      if(!res.ok){ this.stats.err++; return null }
+      const j=await res.json();
+      const text=(j && j.text)||"";
+      if(!text.trim()) return null;
+      this.stats.ok++; this.emit({type:"start", provider:"proxy:"+(j.provider||"")});
+      return text;
+    }catch(e){ return null }
+  },
   async call(messages,{onDelta,maxTokens=1500,provider}={}){
+    if(window.PROXY_URL && !provider){
+      const viaProxy=await this._proxy(deidMessages(messages), maxTokens);
+      if(viaProxy){ this.stats.calls++; return viaProxy }
+    }
     const p = provider || this.pick() || PROVIDERS[0];
     for(;;){
       const ext=pRead(p); if(ext>p.readyAt) p.readyAt=ext;
