@@ -1913,9 +1913,40 @@ function save(now){
   if(now) return doSave();
   dot("dotSave","y"); saveTimer=setTimeout(doSave,700);
 }
+/* never lose the last 700ms of typing: flush the draft when the page is hidden or left */
+try{
+  window.addEventListener("pagehide",()=>{ try{ save(true) }catch(e){} });
+  window.addEventListener("beforeunload",()=>{ try{ save(true) }catch(e){} });
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"){ try{ save(true) }catch(e){} } });
+}catch(e){}
+/* one place that makes any saved or imported object safe to boot from:
+   wrong types are replaced with empty defaults, never merged blindly */
+function normalizeState(o){
+  const d=(o&&typeof o==="object")?o:{};
+  const arr=x=>Array.isArray(x)?x:[];
+  const str=x=>(typeof x==="string"?x:"");
+  const out=Object.assign({}, S, d);
+  out.v=1;
+  out.members=arr(d.members).filter(m=>m&&typeof m==="object").map(m=>({name:str(m.name),role:str(m.role),roleEn:str(m.roleEn),angle:str(m.angle)}));
+  if(!out.members.length) out.members=arr(S.members).slice();
+  if(!out.members.length) out.members=[{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""}];
+  out.sections=(d.sections&&typeof d.sections==="object"&&!Array.isArray(d.sections))?d.sections:(S.sections||{});
+  Object.keys(out.sections).forEach(k=>{ const st=out.sections[k];
+    if(!st||typeof st!=="object"){ delete out.sections[k]; return }
+    st.text=str(st.text); if(!st.state) st.state=st.text?"ready":"empty" });
+  out.individual=arr(d.individual).filter(m=>m&&typeof m==="object").map(m=>({name:str(m.name),role:str(m.role),text:str(m.text),state:str(m.state)||"empty"}));
+  ["subject","subjectOther","topic","topicSource","mainQuestion","variables","school","teacher","admin","groupName","year","track","plan","pres","level","startDate","dataCaption"].forEach(k=>{ if(typeof d[k]!=="undefined") out[k]=str(d[k]) });
+  if(typeof d.group==="number") out.group=d.group; else if(typeof d.group==="string"&&/^[0-9]+$/.test(d.group)) out.group=+d.group;
+  if(!out.group) out.group=5;
+  out.data=(d.data&&typeof d.data==="object"&&!Array.isArray(d.data))?Object.assign({headers:[],rows:[[""]],caption:"",chart:"bar"},d.data):(S.data||{headers:[],rows:[[""]],caption:"",chart:"bar"});
+  out.data.headers=arr(out.data.headers).map(x=>str(x)); if(!out.data.headers.length) out.data.headers=["",""];
+  out.data.rows=arr(out.data.rows).map(r=>arr(r).map(x=>str(x))); if(!out.data.rows.length) out.data.rows=[out.data.headers.map(()=>"")];
+  out.officialQs=arr(d.officialQs).map(x=>str(x));
+  return out;
+}
 function load(){
   try{ const raw=localStorage.getItem(KEY); if(!raw) return false;
-    const d=JSON.parse(raw); if(!d||d.v!==1) return false; S=Object.assign(S,d);
+    const d=JSON.parse(raw); if(!d||d.v!==1) return false; S=normalizeState(d);
     /* a section left in "run" by a closed tab must come back as an obvious empty slot */
     Object.keys(S.sections||{}).forEach(k=>{ const st=S.sections[k]; if(st&&st.state==="run"&&!st.text) st.state="empty" });
     (S.individual||[]).forEach(m=>{ if(m&&m.state==="run"&&!m.text) m.state="empty" });
@@ -2455,31 +2486,50 @@ function presJob(){
    Only locally computed summary statistics with neutral column ids are sent. */
 function tableStats(){
   const d=S.data, ar=LANG==="ar";
-  const rows=(d.rows||[]).filter(r=>(r||[]).some(c=>String(c).trim()!==""));
+  const MINN=5;   /* below this an "aggregate" would be the raw values themselves */
+  /* strict, locale-aware: the whole trimmed cell must be a number, in Arabic-Indic or Western digits,
+     optional decimal part, thousands separators allowed. Anything else is text, never coerced to 0. */
+  const toNum=(v)=>{
+    let x=String(v==null?"":v).trim();
+    if(!x) return null;
+    x=x.replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c)))
+       .replace(/[۰-۹]/g,c=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(c)))
+       .replace(/[,،\u066C\u00A0]/g,"").replace(/\s+/g,"");
+    if(!/^[+-]?(\d+(\.\d+)?|\.\d+)$/.test(x)) return null;
+    const n=Number(x);
+    return isFinite(n)?n:null;
+  };
+  const rawRows=(d.rows||[]).filter(r=>(r||[]).some(c=>String(c).trim()!==""));
   const cols=(d.headers||[]).map((h,ci)=>{
-    const raw=rows.map(r=>String((r||[])[ci]==null?"":r[ci]).trim()).filter(x=>x!=="");
-    const nums=raw.map(v=>Number(v.replace(/[^0-9.\-]/g,""))).filter(v=>v!==""&&!isNaN(v));
-    const isNum = nums.length>=Math.max(2,Math.ceil(raw.length*0.8));
-    if(!isNum) return {ci, kind:"نصي", n:raw.length, uniq:new Set(raw.map(x=>x.toLowerCase())).size};
+    const raw=rawRows.map(r=>String((r||[])[ci]==null?"":r[ci]).trim()).filter(x=>x!=="");
+    const parsed=raw.map(toNum);
+    const nums=parsed.filter(v=>v!==null);
+    const looksId = raw.length>0 && raw.every(v=>{
+      const t=v.replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace(/\s/g,"");
+      return /^\d{7,}$/.test(t) || /^0\d+$/.test(t);      /* long digit strings and leading zeros are identifiers */
+    });
+    const isNum = !looksId && nums.length>=Math.max(2,Math.ceil(raw.length*0.8));
+    if(!isNum) return {ci, kind:"text", n:raw.length, uniq:new Set(raw.map(x=>x.toLowerCase())).size, id:looksId};
+    if(nums.length<MINN) return {ci, kind:"few", n:nums.length};
     const sorted=nums.slice().sort((a,b)=>a-b);
-    const n=nums.length, sum=nums.reduce((a,b)=>a+b,0), mean=sum/n;
+    const n=nums.length, mean=nums.reduce((a,b)=>a+b,0)/n;
     const med = n%2 ? sorted[(n-1)/2] : (sorted[n/2-1]+sorted[n/2])/2;
     const sd = Math.sqrt(nums.reduce((a,b)=>a+(b-mean)*(b-mean),0)/n);
     const lo=sorted[0], hi=sorted[n-1];
-    const buckets=[0,0,0,0,0];
-    const span=(hi-lo)||1;
+    const buckets=[0,0,0,0,0], span=(hi-lo)||1;
     nums.forEach(v=>{ let k=Math.floor(((v-lo)/span)*5); if(k>4)k=4; if(k<0)k=0; buckets[k]++ });
-    return {ci, kind:"رقمي", n, mean:+mean.toFixed(2), median:+med.toFixed(2), min:lo, max:hi, sd:+sd.toFixed(2), buckets};
+    return {ci, kind:"num", n, mean:+mean.toFixed(2), median:+med.toFixed(2), min:lo, max:hi, sd:+sd.toFixed(2), buckets};
   });
   const lines = cols.map((c,i)=>{
     const num = ar ? String(i+1).replace(/[0-9]/g,d=>"٠١٢٣٤٥٦٧٨٩"[+d]) : String(i+1);
     const id = (ar?"العمود ":"Column ")+num;
-    if(c.kind==="نصي") return id+": "+(ar?"قيمي/نصي":"categorical")+" — n="+c.n+" distinct="+c.uniq;
-    const b=c.buckets.join("/");
+    if(c.kind==="text") return id+": "+(ar?(c.id?"معرّف/نص":"قيمي/نصي"):(c.id?"identifier/text":"categorical"))+" — n="+c.n+" distinct="+c.uniq+(ar?" (مش رقم، ما اتحسبش)":" (not numeric, not summarised)");
+    if(c.kind==="few"){ const cn=ar?String(c.n).replace(/[0-9]/g,d=>"٠١٢٣٤٥٦٧٨٩"[+d]):String(c.n);
+      return id+": "+(ar?"عدد القيم قليل جدًا ("+cn+") فمش ممكن يتلخص — قول كده في التحليل بدل ما تدّي أرقام":"too few values ("+cn+") to summarise — say so in the analysis instead of giving figures") }
     return id+": n="+c.n+" mean="+c.mean+" median="+c.median+" min="+c.min+" max="+c.max+" sd="+c.sd+
-      " distribution(5 equal ranges low→high)="+b;
+      " distribution(5 equal ranges low→high)="+c.buckets.join("/");
   }).join("\n");
-  return {rows:rows.length, cols:cols.length, lines:lines};
+  return {rows:rawRows.length, cols:cols.length, lines:lines};
 }
 function dataJob(){
   const ar=LANG==="ar";
@@ -3149,7 +3199,7 @@ function renderBody(txt, citeMap, order){
 function dataTableHtml(){
   const d=S.data, ar=LANG==="ar";
   if(!dataReady()) return "";
-  return '<h2>'+(ar?"الجدول ١: ":"Table 1: ")+esc(d.caption||"")+'</h2>'+
+  return '<h3>'+(ar?"الجدول ١: ":"Table 1: ")+esc(d.caption||"")+'</h3>'+
     '<table class="tbl">'+'<tr>'+d.headers.map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr>'+
     d.rows.filter(r=>r.some(c=>String(c).trim()!=="")).map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join("")+'</tr>').join("")+
     '</table>';
@@ -3205,7 +3255,7 @@ function buildPages(){
   const c2=sec("theory1")+sec("theory2"); if(c2) pages.push({cls:"pbreak",html:c2});
   const c3=sec("method"); if(c3) pages.push({cls:"pbreak",html:c3});
   const c4=sec("results")+dataTableHtml()+chartHtml()+sec("discussion"); if(c4) pages.push({cls:"pbreak",html:c4});
-  const c5=sec("conclusion")+sec("appendix"); if(c5) pages.push({cls:"pbreak",html:c5});
+  const c5=sec("conclusion")+sec("reflection")+sec("limitations")+sec("appendix"); if(c5) pages.push({cls:"pbreak",html:c5});
   S.individual.forEach(m=>{ if(m.text) pages.push({cls:"pbreak",html:
     '<h2>'+esc((ar?"البحث الفردي — ":"Individual section — ")+m.name)+'</h2>'+
     '<p class="meta" style="text-align:start;font-size:13px">'+esc(m.role)+'</p>'+renderBody(proofread(sanitizeModel(m.text)),citeMap,order)}) });
@@ -3806,9 +3856,28 @@ function bind(){
   $("#fileImport").onchange=e=>{
     const f=e.target.files[0]; if(!f) return;
     const r=new FileReader();
-    r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||d.v!==1) throw 0;
-      S=Object.assign(S,d); save(true); fillSelects(); renderMembers(); refreshAll(); applyLang();
-      toast(LANG==="ar"?"تم الاستيراد":"Imported") }catch(err){ toast(LANG==="ar"?"الملف غير صالح":"Invalid file") } };
+    r.onload=()=>{
+      let d=null, ok=false;
+      /* validate into a candidate first; nothing is merged or saved unless the whole file passes */
+      try{
+        d=JSON.parse(r.result);
+        ok = !!d && typeof d==="object" && d.v===1
+          && (typeof d.members==="undefined" || Array.isArray(d.members))
+          && (typeof d.sections==="undefined" || (d.sections&&typeof d.sections==="object"&&!Array.isArray(d.sections)))
+          && (typeof d.individual==="undefined" || Array.isArray(d.individual))
+          && (typeof d.topic==="undefined" || typeof d.topic==="string")
+          && (typeof d.data==="undefined" || (d.data&&typeof d.data==="object"&&(typeof d.data.rows==="undefined"||Array.isArray(d.data.rows))));
+      }catch(err){ ok=false }
+      if(!ok){ toast(LANG==="ar"?"الملف مرفوض — مفيش أي حاجة اتغيرت في مشروعك":"File rejected — nothing in your project was changed",6000); try{ e.target.value="" }catch(x){} return }
+      try{
+        const cand=normalizeState(d);
+        S=cand; save(true); fillSelects(); renderMembers(); refreshAll(); applyLang();
+        toast(LANG==="ar"?"تم الاستيراد":"Imported");
+      }catch(err){
+        toast(LANG==="ar"?"الملف اتقري لكن حصل خطأ — مشروعك زي ما هو":"The file read but something failed — your project is unchanged",6000);
+      }
+      try{ e.target.value="" }catch(x){}
+    };
     r.readAsText(f);
   };
   $("#btnGenPres").onclick=genPres;
@@ -3845,7 +3914,14 @@ function bind(){
   window.addEventListener("offline",()=>dot("dotNet","r"));
 }
 (function init(){
-  const had=load();
+  /* boot can never brick the tool: a bad saved state falls back to a clean one and says so */
+  let had=false;
+  try{ had=load() }
+  catch(e){
+    try{ localStorage.removeItem(KEY) }catch(x){}
+    try{ S=normalizeState({}) }catch(x){}
+    setTimeout(()=>{ try{ toast(LANG==="ar"?"الحالة المحفوظة كانت تالفة، بدأنا نسخة نضيفة — مشروعك القديم لسه في الملفات لو صدّرته قبل كده":"The saved state was corrupt; started a clean one — your old project is still in any file you exported",8000) }catch(x){} },400);
+  }
   LANG=S.lang||"ar";
   renderKB(); fillSelects(); renderReq();
   if($("#mqInput")) $("#mqInput").value=(S.officialQs||[]).join("\n");
@@ -3864,7 +3940,8 @@ function bind(){
   const kbT=$("#btnKbToggle"); if(kbT) kbT.textContent=t("hide");
   renderSubjectCards(); updateBar();
   window.__ok=true;
-})();
+  window.__bootErrors=[];
+})(), window.addEventListener("error",e=>{ try{ (window.__bootErrors=window.__bootErrors||[]).push(String(e.message)) }catch(x){} });
 </script>
 </body>
 </html>
