@@ -142,6 +142,26 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
 #genFold{min-height:32px;padding:4px 10px;font-size:12px}
 .queue{max-height:96px;overflow:auto;-webkit-overflow-scrolling:touch}
 .queue .chip,.queue span{font-size:11.5px}
+
+/* v20: header and toast safe at 320px, both languages */
+.top-in{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto}
+.brand b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:1.15}
+.brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:42vw}
+.top-in .tbtn,.top-in .btn{white-space:nowrap;flex:0 0 auto}
+@media (max-width:400px){
+  .top-in{gap:6px}
+  .brand b{font-size:14px;max-width:34vw}
+  .brand span{display:none}
+  .top-in .tbtn{padding:5px 7px;font-size:11.5px}
+  .toast{bottom:96px;font-size:12.5px;max-width:94vw}
+}
+
+/* v20: long mixed-direction labels wrap cleanly instead of colliding at 320px */
+#topicNote{unicode-bidi:plaintext;overflow-wrap:anywhere;line-height:1.8;display:block!important}
+#topicNote b,#topicNote span{display:inline!important}
+#topicNote span{unicode-bidi:plaintext;overflow-wrap:anywhere;line-height:1.7}
+#p2 .note{overflow-wrap:anywhere}
 @media (max-width:560px){
   .queue{max-height:64px}
   .gen-row{gap:8px}
@@ -195,7 +215,7 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
 .modal{position:fixed;inset:0;background:rgba(13,27,42,.62);z-index:60;display:grid;place-items:center;padding:18px}
 .modal-in{background:var(--card);border-radius:16px;max-width:660px;width:100%;max-height:88vh;overflow:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .modal-in h3{margin-bottom:10px;font-size:19px}
-.toast{position:fixed;inset-inline:0;bottom:26px;margin:auto;width:max-content;max-width:92vw;background:var(--navy);color:#fff;padding:11px 18px;border-radius:11px;font-size:13.5px;z-index:70;box-shadow:0 8px 30px rgba(0,0,0,.3);animation:up .25s}
+.toast{position:fixed;inset-inline:0;bottom:104px;margin:auto;width:max-content;max-width:92vw;background:var(--navy);color:#fff;padding:11px 18px;border-radius:11px;font-size:13.5px;z-index:70;box-shadow:0 8px 30px rgba(0,0,0,.3);animation:up .25s}
 @keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -1684,7 +1704,16 @@ const Q = {
             /* hand the job back so the other lane can take it while this one cools down */
             job.state="wait"; job.triedOn=Object.assign({},job.triedOn); job.triedOn[p.id]=Date.now();
             paintQueue();
-            if(attempt===1) toast((LANG==="ar"?"خدمة الذكاء الاصطناعي مشغولة — المسار التاني بيكمّل":"AI service is busy — the other lane keeps going"),3500);
+            if(attempt===1){
+              const mins=Math.max(1,Math.round((e.wait||45000)/60000));
+              const bothBusy=PROVIDERS.every(x=>x.readyAt>Date.now());
+              if(bothBusy) toast((LANG==="ar"
+                  ?"الخدمة المجانية وصلت حدّها دلوقتي. استنى حوالي "+mins+" دقيقة وهنحاول تلقائيًا — شغلك المحفوظ مش بيضيع."
+                  :"The free service has hit its limit right now. Wait about "+mins+" min and it retries on its own — your saved work is safe."),9000);
+              else toast((LANG==="ar"
+                  ?"المسار ده مشغول — بنكمّل على المسار التاني تلقائيًا (استنى ~"+mins+" دقيقة)"
+                  :"This lane is busy — continuing on the other one automatically (about "+mins+" min)"),5000);
+            }
             await new Promise(r=>setTimeout(r, Math.min(e.wait||20000, 20000)));
             break;   /* back to the lane loop: take any other waiting job instead of dying here */
           }
@@ -2442,30 +2471,45 @@ function verifyJob(b){
   };
   return j;
 }
-function individualJob(from,count){
+function individualJob(idxs){
   const ar=LANG==="ar";
-  const members=S.members.slice(from,from+count);
-  const heads=members.map((m,i)=>"### "+(ar?"بحث الطالب ":"Student section ")+(from+i+1)).join("\n");
-  /* the ministry gives every project five research angles; each student owns one (framework p.22, subject sheets) */
-  const who=members.map((m,i)=>{
-    const idx=from+i, ang=(S.angles||[])[idx]||"";
-    return (idx+1)+") "+(m.name||(ar?"طالب "+(idx+1):"Student "+(idx+1)))+" — "+(ar?m.role:m.roleEn)
+  const indices=(Array.isArray(idxs)?idxs:[idxs]).filter(i=>i>=0&&i<S.members.length);
+  const members=indices.map(i=>S.members[i]);
+  const heads=indices.map(i=>"### "+(ar?"بحث الطالب ":"Student section ")+(i+1)).join("\n");
+  const who=indices.map((i,k)=>{
+    const m=members[k], ang=(S.angles||[])[i]||"";
+    return (i+1)+") "+(m.name||(ar?"طالب "+(i+1):"Student "+(i+1)))+" — "+(ar?m.role:m.roleEn)
       +(ang?(ar?"\n   سؤاله الفرعي (زاويته من وثيقة المادة): "+ang:"\n   his sub-question (angle from the subject sheet): "+ang):"");
   }).join("\n");
   const ask=(ar
     ? ctxBlock()+"\n\n"+heads+"\n\nلكل طالب زاوية واحدة من زوايا البحث الخمس، وهو المسؤول عنها. اكتب بحث كل طالب (٤٥٠–٥٥٠ كلمة، حوالي صفحتين) يجيب فيه على سؤال زاويته بالتحديد، بضمير المتكلم، ويشرح: إيه اللي عمله في الجزء ده، وإيه اللي جمعه أو حلله، وإيه اللي توصّل إليه، وإزاي هيعرضه في المناقشة. ممنوع تكرار كلام زميله أو الخروج عن زاويته، وممنوع أرقام أو نتائج مخترعة؛ أي بيانات يكتبها كفراغ [بيانات ميدانية: …].\n"+who
     : ctxBlock()+"\n\n"+heads+"\n\nEach student owns one of the five research angles. Write each student's research (450–550 words, about two pages as the framework says on p.10) answering that student's own sub-question, in the first person: what they did, what they collected or analysed, what they concluded, and how they will present it in the discussion. No repeating a teammate's text and no leaving their own angle. No invented numbers or results; any data becomes a [field data: …] gap.\n"+who);
-  return {label:(ar?"أبحاث فردية ":"Individual sections ")+(from+1)+"–"+(from+count),maxTokens:1500,
+  /* headings are numbered, so they are matched by number — never by fuzzy text similarity */
+  const parseByNumber=(txt)=>{
+    const out={};
+    const src=String(txt||"").replace(/\r/g,"");
+    const re=/^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?[ \t]*(?:بحث الطالب|Student section)[ \t]*([0-9٠-٩]+)[^\n]*$/gm;
+    const hits=[]; let m;
+    while((m=re.exec(src))){ hits.push({n:parseInt(String(m[1]).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))),10), i:m.index, len:m[0].length}) }
+    hits.forEach((h,k)=>{
+      const endPos = k+1<hits.length ? hits[k+1].i : src.length;
+      const body = src.slice(h.i+h.len, endPos).trim();
+      if(body) out[h.n-1]=body;
+    });
+    return out;
+  };
+  return {label:(ar?"أبحاث فردية ":"Individual sections ")+indices.map(i=>i+1).join("، "),maxTokens:1500,
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:(text)=>{
-      const parts=splitSections(text);
-      const found=Object.keys(parts).filter(k=>k!=="__raw").map(k=>parts[k]);
-      members.forEach((m,i)=>{
-        const idx=from+i;
-        const body=found[i] || (parts.__raw && members.length===1 ? parts.__raw : "");
-        if(!S.individual[idx]) S.individual[idx]={name:m.name,role:LANG==="ar"?m.role:m.roleEn,text:"",state:"empty"};
+      const got=parseByNumber(text);
+      const loose = Object.keys(got).length? null : splitSections(text);
+      indices.forEach((idx,k)=>{
+        if(!S.individual[idx]) S.individual[idx]={name:S.members[idx].name,role:ar?S.members[idx].role:S.members[idx].roleEn,text:"",state:"empty"};
+        let body=got[idx];
+        if(!body && loose && indices.length===1){ const ks=Object.keys(loose).filter(x=>x!=="__raw"); body=ks.length?loose[ks[0]]:loose.__raw }
+        if(!body && loose && indices.length>1){ const ks=Object.keys(loose).filter(x=>x!=="__raw"); body=ks[k] }
         if(body){ S.individual[idx].text=clean(body); S.individual[idx].state="ready" }
-        else { S.individual[idx].state="err" }
+        else if(!S.individual[idx].text){ S.individual[idx].state="err" }
       });
       save(); renderSections();
     }};
@@ -2572,7 +2616,7 @@ function genAll(){
   todo.forEach(b=>{ Q.push(batchJob(b)); if(av) Q.push(verifyJob(b)) });
   syncIndividuals();
   const need=[]; S.individual.forEach((m,i)=>{ if(!m.text) need.push(i) });
-  for(let k=0;k<need.length;k+=2) Q.push(individualJob(need[k],Math.min(2,need.length-k)));
+  for(let k=0;k<need.length;k+=2) Q.push(individualJob(need.slice(k,k+2)));
   if(!S.pres) Q.push(presJob());
   if(!Q.jobs.length){ toast(LANG==="ar"?"كل الأقسام موجودة بالفعل":"Every section already exists"); return }
   const mins=Math.max(1,Math.round(Q.etaMs()/60000));
@@ -3435,8 +3479,8 @@ function renderOfficialQs(){
   if(cnt) cnt.textContent = built ? (built.length+(ar?" مشروع رسمي":" official projects")) : (paste.length? paste.length+(ar?" سؤال":" questions") : "");
   let html="";
   if(S.topic) html += (S.topicSource==="official"
-      ? '<div class="chip ok" style="margin-bottom:8px">'+esc(t("mqOfficial"))+': '+esc(S.topic.slice(0,80))+'</div>'
-      : '<div class="chip warn" style="margin-bottom:8px">'+esc(t("mqSuggested"))+' — '+(ar?"مش سؤال وزارة، لازم تستبدله بسؤال مدرستك لما يوصل":"not a ministry question; replace it when your school\'s list arrives")+'</div>');
+      ? '<div class="chip ok" style="margin-bottom:8px;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.7">'+esc(t("mqOfficial"))+': '+esc(S.topic.slice(0,80))+'</div>'
+      : '<div class="chip warn" style="margin-bottom:8px;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.7">'+esc(t("mqSuggested"))+' — '+(ar?"مش سؤال وزارة، لازم تستبدله بسؤال مدرستك لما يوصل":"not a ministry question; replace it when your school\'s list arrives")+'</div>');
   if(built){
     html += '<div class="note info" style="margin-bottom:10px;font-size:12px;line-height:1.8"><b>'+(ar?"المصدر: ":"Source: ")+'</b>'+esc(src)+'</div>';
     html += built.map((o,i)=>{
@@ -3901,7 +3945,7 @@ function bind(){
       else if(act.dataset.act==="expand") expandOne(id);
       else if(act.dataset.act==="verify") runVerify(id); }
     const ir=e.target.closest("[data-indregen]");
-    if(ir){ const i=+ir.dataset.indregen; Q.reset(); Q.push(individualJob(i,1)); Q.run() }
+    if(ir){ const i=+ir.dataset.indregen; Q.reset(); Q.push(individualJob([i])); Q.run() }
   });
   document.addEventListener("input",e=>{
     const b=e.target.dataset.body, ib=e.target.dataset.indbody;
