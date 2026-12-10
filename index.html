@@ -110,6 +110,9 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
 
 /* narrow screens: short step labels so all six tabs read fully, no clipping */
 .stp .shrt{display:none}
+.steps-in.compact .lbl{display:none !important}
+.steps-in.compact .shrt{display:inline !important}
+.steps-in.compact{overflow-x:visible !important}
 @media(max-width:430px){
   .steps-in{overflow-x:visible !important;justify-content:space-between !important;gap:0 !important}
   .stp{padding:8px 3px !important;flex:1 1 0 !important;min-width:0 !important}
@@ -118,6 +121,30 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
   .stp span{white-space:nowrap !important;font-size:10.5px;letter-spacing:-.15px}
   .stp .n{display:none !important}
 }
+
+/* speaker guide: one block per slide, readable on screen and in print */
+.guide{margin-bottom:14px}
+.gtitle{font-weight:700;color:var(--ink);margin-bottom:8px}
+.gslide{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.gh{font-weight:700;color:#1b3a5c}
+.gm{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:4px 0}
+.gs{font-size:14px;line-height:1.7;margin:6px 0}
+.gp{background:#f6f7f9;border-radius:8px;padding:8px 10px;font-size:13px}
+.gp ul{margin:4px 0 0;padding-inline-start:18px}
+@media print{.guide{page-break-inside:auto}.gslide{page-break-inside:avoid}}
+
+/* speaker guide on screen: thumbnail of our own slide beside each entry */
+.gslide .gtop{display:flex;gap:12px;align-items:flex-start}
+.gthumb2{width:190px;flex:none}
+.gtext{flex:1;min-width:0}
+.scard{position:relative;background:#0B1730;border-radius:6px;overflow:hidden;min-height:108px;display:flex;flex-direction:column}
+.sc-edge{position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:#C9A227}
+.sc-band{background:#12203C;color:#C9D2E3;font-size:9px;display:flex;justify-content:space-between;padding:3px 7px;gap:6px}
+.sc-band b{color:#C9A227}
+.sc-title{color:#fff;font-weight:700;font-size:11px;line-height:1.35;padding:8px 9px 4px}
+.sc-rule{height:2px;width:40px;background:#C9A227;margin:auto 9px 8px}
+.sc-num{position:absolute;inset-inline-end:8px;bottom:5px;color:#8FA0BD;font-size:9px}
+@media(max-width:640px){.gthumb2{width:120px}}
 /* ============ knowledge base ============ */
 .kbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .kb{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
@@ -2076,7 +2103,27 @@ function applyLang(){
   const kbt=$("#btnKbToggle"); if(kbt){ const kb=$("#kbBox"); kbt.textContent = (kb&&kb.hidden)?t("show"):t("hide") }
   renderSubjectCards();
   try{ fillSelects(); renderChoiceSelects(); renderMembers(); refreshAll() }catch(e){ console.warn("render",e) }
+  /* controls whose label is set at init, not on render: refresh them on every locale change */
+  try{
+    const tb=$("#themeBtn");
+    if(tb){
+      const dark=document.documentElement.classList.contains("dark");
+      tb.textContent = dark ? (LANG==="ar"?"نهاري":"Light") : (LANG==="ar"?"ليلي":"Dark");
+      tb.title = LANG==="ar"?"الوضع الليلي / النهاري":"Dark / light mode";
+    }
+  }catch(e){}
+  fitSteps();
 }
+/* the step bar never clips a label: if the six full labels do not fit the width, the short ones
+   take over. Measured, not guessed from a breakpoint, because English is wider than Arabic and
+   760px is a common laptop window. */
+function fitSteps(){
+  const bar=document.querySelector(".steps-in"); if(!bar) return;
+  bar.classList.remove("compact");
+  if(bar.scrollWidth > bar.clientWidth + 1) bar.classList.add("compact");
+}
+window.addEventListener("resize",()=>{ try{ fitSteps() }catch(e){} });
+window.addEventListener("load",()=>{ try{ fitSteps() }catch(e){} });
 function srcChip(key){
   const s=SRC[key]; if(!s) return "";
   if(!s.u) return '<span class="src" style="text-decoration:none">ملف الوزارة</span>';
@@ -2159,10 +2206,18 @@ function renderSubjectCards(){
   const ar=LANG==="ar";
   box.innerHTML=subjectCardsHtml();
   const total=SUBJECTS.reduce((a,s)=>a+((KB.officialQuestions[s.ar]||[]).length),0);
+  /* truthful sourcing: only the Arabic set comes from ministry papers, the English set comes from a
+     students-community document and is labelled as such. Never call anything ministry-sourced
+     unless it is. */
+  let minN=0, comN=0;
+  SUBJECTS.forEach(s=>{
+    const items=KB.officialQuestions[s.ar]||[];
+    (/وزارة/.test(officialSrc(s.ar)||"")? (minN+=items.length) : (comN+=items.length));
+  });
   const note=$("#subjNote");
   if(note) note.innerHTML = ar
-    ? "الست مواد دي فيها <b>"+total+"</b> مشروع رسمي جوّه الأداة، وكل مشروع مكتوب بنصه زي ما جه في ورق الوزارة. لو مادتك مش موجودة، اكتب اسمها فوق وكمّل بسؤالك."
-    : "These six subjects carry <b>"+total+"</b> official projects inside the tool, each copied word for word from the ministry papers. If your subject is missing, type its name above and continue with your own question.";
+    ? "الأداة فيها <b>"+minN+"</b> مشروع من أسئلة الوزارة الرسمية، و<b>"+comN+"</b> مشروع من وثيقة مشروعات منشورة من طلاب الجمهورية (مش من الوزارة، ومكتوب على كارت المادة إنها كده). كل مشروع بنصه زي ما جه في وثيقته. لو مادتك مش موجودة، اكتب اسمها فوق وكمّل بسؤالك."
+    : "The tool carries <b>"+minN+"</b> projects from the official ministry question papers, and <b>"+comN+"</b> from a projects document published by students (not from the ministry; each card says so). Each is copied word for word from its own source. If your subject is missing, type its name above and continue with your own question.";
   const gh=$("#groupHint");
   if(gh) gh.textContent = ar? ("الوزارة: المجموعة لا يزيد عددها على خمسة طلاب. ملف مدرستك بيقول ٤–٥. عندك دلوقتي "+S.members.length+".") : ("The framework says 4-5 students. You have "+S.members.length+" now.");
 }
@@ -2596,6 +2651,19 @@ function presJob(){
   const ar=LANG==="ar";
   /* slides quote the finished sections, so this job runs last */
   const heads=ar?"### خطة الشرائح\n### نص كلام كل عضو\n### أسئلة متوقعة وإجاباتها":"### Slide plan\n### Speaking notes per member\n### Likely questions and answers";
+  /* the slide-by-slide speaking guide is its own deliverable: one block per slide, with the
+     speaker, a time budget, the spoken script and the short points to hit. Same shape the
+     teacher's own guide uses, so a student can hold it in their hand. */
+  const guideAsk=ar?
+    "\n\nوبعد الثلاث أقسام دي، اكتب «دليل المتحدث» بنفس الترتيب ده بالظبط لكل سلايد، من غير أي كلام زيادة بين السلايدات:\n"+
+    "سلايد ١: العنوان\nالمتحدث: اسم الطالب من الفريق\nالوقت: ٤٠ ثانية\nالكلام: نص قصير بالعامية المصرية يتقال بصوت عالي (٣–٤ جمل).\nنقاط الشرح:\n- نقطة\n- نقطة\n\n"+
+    "وكررها لكل سلايد لحد ١٢ سلايد كتير. مجموع الأوقات لازم يكون ١٥ دقيقة تقريبًا. أول سلايد غلاف باسم المدرسة وأسماء الفريق، وآخر سلايد الخلاصة. "+
+    "أي سلايد فيه رقم أو ادعاء قوي، ضيف في آخر نقاط الشرح سطر يبدأ بـ«الحدود:» يقول إيه اللي مش مثبت أو إيه اللي لسه محتاج تجربة."
+    :
+    "\n\nAfter those three sections, write a speaker guide in exactly this shape, one block per slide, nothing in between:\n"+
+    "Slide 1: Title\nSpeaker: a team member name\nTime: 40 seconds\nScript: 3-4 plain spoken sentences.\nPoints:\n- point\n- point\n\n"+
+    "Repeat up to 12 slides. The times must add up to about 15 minutes. Slide 1 is a cover with the school and team names, the last slide is the conclusion. "+
+    "For any slide carrying a figure or a strong claim, add a final point line starting with \"Limits:\" saying what is not proven yet.";
   const angles=(S.angles||[]).map((a,i)=>(i+1)+") "+(S.members[i]&&S.members[i].name?S.members[i].name:(ar?"طالب "+(i+1):"Student "+(i+1)))+" — "+a).join("\n");
   const ask=(ar? ctxBlock()+"\n\n"+heads+"\n\nالعرض: مدته ١٥ دقيقة للفريق كله. ابدأ بسؤال البحث الرئيسي ولماذا يستحق البحث، وكل طالب يتكلم عن سؤال زاويته وما توصّل إليه، واشرح باختصار كيف جمعتم الأدلة ولماذا اخترتم هذه المصادر والأدوات، ثم الخلاصة النهائية بعد تجميع الزوايا الخمس، وأهم ٣ اكتشافات ومع كل اكتشاف دليله، وما تعلمتموه وحدود البحث وما يحتاج دراسة إضافية. مش قراءة للتقرير: نقاط قصيرة تُقال. ضع مكان صور أو سؤال للجمهور. بعد الخطة اكتب نص كلام قصير لكل عضو حسب زاويته، ثم ٦ أسئلة متوقعة بإجاباتها. بلا أرقام مخترعة.\nزوايا الفريق:\n"+angles
     : ctxBlock()+"\n\n"+heads+"\n\nThe presentation follows the framework (p.18): 15 minutes for the whole team. Open with the main question and why it matters; each student speaks about their own angle and what they found; explain briefly how evidence was gathered and why these sources and tools; then the joint conclusion after combining the five angles, the three key findings each with its evidence, what you learned, the limits, and what needs further study. Not a reading of the report: short spoken points. Mark where an image or an audience question goes. Then short speaking notes per member by angle, then six likely questions with answers. No invented numbers.\nTeam angles:\n"+angles);
@@ -2811,13 +2879,143 @@ function paintQueue(){
   };
   tick(); if(AI.running) cdTimer=setInterval(tick,1000);
 }
+/* Parse the speaker guide out of the model reply. Tolerant on purpose: headings, colons and
+   Arabic-Indic digits all vary between runs, and a missing field must never lose the slide. */
+function parseSlides(text){
+  const src=String(text||"").replace(/\r/g,"");
+  const out=[];
+  /* tolerates markdown marks, Arabic-Indic digits and the colon variants the model mixes */
+  const re=/^[ \t*#]*(?:سلايد|ساليد|Slide)[ \t]*([0-9٠-٩۰-۹]{1,2})[ \t]*[:：\-–]?[ \t]*(.*?)[ \t*]*$/gim;
+  const marks=[]; let m;
+  while((m=re.exec(src))) marks.push({i:m.index, len:m[0].length, n:+String(m[1]).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))), title:(m[2]||"").trim()});
+  for(let k=0;k<marks.length;k++){
+    const body=src.slice(marks[k].i+marks[k].len, k+1<marks.length?marks[k+1].i:src.length);
+    const grab=(labels)=>{
+      for(const L of labels){
+        const r=new RegExp("^[ \\t]*\\*{0,2}"+L+"\\*{0,2}[ \\t]*[:：][ \\t]*(.+)$","im");
+        const g=body.match(r); if(g && g[1].trim()) return g[1].replace(/^[\s*]+|[\s*]+$/g,"").trim();
+      }
+      return "";
+    };
+    const speaker=grab(["المتحدث","المتحدثة","Speaker"]);
+    const time=grab(["الوقت","المدة","Time","Duration"]);
+    const script=grab(["الكلام","النص","Script","Spoken"]);
+    const pm=body.match(/^[ \t]*\*{0,2}[ \t]*(?:نقاط الشرح|النقاط|Points)[ \t]*[:：]?[ \t]*\*{0,2}[ \t]*$/im);
+    let points=[];
+    if(pm){
+      const after=body.slice(pm.index+pm[0].length);
+      points=after.split("\n").map(x=>x.replace(/^[ \t]*[-•*\u2022]\s*/,"").trim())
+        .filter(x=>x && !/^(?:سلايد|ساليد|Slide)\s*\d/i.test(x)).slice(0,8);
+    }
+    const secs=(()=>{ const d=String(time).replace(/[٠-٩]/g,c=>String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).match(/\d{1,3}/); return d?+d[0]:0 })();
+    out.push({n:marks[k].n||out.length+1, title:marks[k].title||"", speaker, time:time, secs, script, points});
+  }
+  return out;
+}
+/* a thumbnail of OUR slide: same navy band, gold edge and title as the PPTX theme, drawn in CSS
+   from the same slide object. It is a render of our own plan, never the reference school's deck. */
+function slideCard(s){
+  return '<div class="scard">'+
+      '<div class="sc-edge"></div>'+
+      '<div class="sc-band"><span>'+esc(s.sec||"")+'</span>'+(s.speaker?'<b>'+esc(s.speaker)+'</b>':'')+'</div>'+
+      '<div class="sc-title">'+esc(String(s.title||"").slice(0,70))+'</div>'+
+      '<div class="sc-rule"></div>'+
+      '<div class="sc-num">'+String(s.n||"").padStart(2,"0")+'</div>'+
+    '</div>';
+}
+/* the sheet the student holds in class: A4, two slides per page, header with school/subject/team,
+   footer with the honesty line, and per entry: thumbnail, number and title, speaker, time, script,
+   explanation points. */
+function guideDocHtml(){
+  /* same rule as the deck: an entry with neither a script nor a point does not appear, so the
+     sheet and the slides always line up */
+  const slides=parseSlides(S.pres).filter(x=>(x.script&&x.script.trim())||(x.points&&x.points.length));
+  const ar=LANG==="ar";
+  const team=(S.members||[]).map(m=>m.name).filter(Boolean).join(" · ");
+  const total=slides.reduce((a,x)=>a+(x.secs||0),0);
+  const head='<div class="ghd"><span>'+esc(S.school||"")+'</span><span>'+esc((typeof subjectLabel==="function")?subjectLabel():(S.subject||""))+'</span><span>'+esc(team)+'</span></div>';
+  const foot='<div class="gft">'+(ar?"شرح متحرر بالفهم، وليس نصًا مطلوبًا حفظه حرفيًا":"A guide to understand, not a text to memorise word for word")+
+    (total?('  ·  '+(ar?"مجموع الوقت ":"total ")+(Math.round(total/60*10)/10)+(ar?" دقيقة":" min")):"")+'</div>';
+  const cards=slides.map((x,ix)=>'<div class="gcard">'+
+      '<div class="gtop"><div class="gthumb">'+slideCard(x)+'</div>'+
+        '<div class="gmeta"><div class="gnum">'+(ar?"السلايد ":"Slide ")+x.n+'</div>'+
+          '<div class="gttl">'+esc(x.title||"")+'</div>'+
+          '<div class="gwho">'+(x.speaker?esc((ar?"المتحدث: ":"Speaker: ")+x.speaker):"")+
+            (x.secs?esc("   |   "+(ar?"الوقت المقترح: ":"time: ")+x.secs+(ar?" ثانية":" s")):"")+'</div></div></div>'+
+      (x.script?'<div class="gsc">'+esc(x.script)+'</div>':'')+
+      (x.points.length?'<div class="gpts"><b>'+(ar?"نقاط الشرح":"Points")+'</b><ul>'+x.points.map(p=>'<li>'+esc(p)+'</li>').join("")+'</ul></div>':'')+
+    '</div>');
+  /* two slides per A4 page, and every page carries the header and the honesty footer */
+  const pages=[];
+  for(let i=0;i<cards.length;i+=2){
+    pages.push('<div class="page">'+head+cards.slice(i,i+2).join("")+foot+'</div>');
+  }
+  return {head, foot, cards:pages.join(""), count:slides.length};
+}
+function printGuide(){
+  const ar=LANG==="ar";
+  const d=guideDocHtml();
+  if(!d.count){ toast(ar?"مفيش دليل متحدث لسه — ولّد العرض الأول":"No speaker guide yet — generate the presentation first"); return }
+  const css=guideCss(ar);
+  const w=window.open("","_blank");
+  if(!w){ toast(ar?"المتصفح منع نافذة الطباعة — اسمح بالنوافذ المنبثقة":"The browser blocked the print window — allow pop-ups"); return }
+  w.document.write('<!doctype html><html lang="'+(ar?"ar":"en")+'" dir="'+(ar?"rtl":"ltr")+'"><head><meta charset="utf-8">'+
+    '<title>'+(ar?"دليل المتحدث":"Speaker guide")+'</title><style>'+css+'</style></head><body>'+
+    '<div class="sheet">'+d.head+d.cards+d.foot+'</div>'+
+    '<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print()},300)}</scr'+'ipt></body></html>');
+  w.document.close();
+}
+function guideCss(ar){
+  return '@page{size:A4;margin:11mm}*{box-sizing:border-box}'+
+    'body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#141821;background:#fff}'+
+    '.sheet{padding:0}'+
+    '.ghd{display:flex;justify-content:space-between;gap:10px;font-size:8.5pt;color:#4a5160;border-bottom:1.6px solid #C9A227;padding-bottom:4px;margin-bottom:7px}'+
+    '.gft{font-size:7.5pt;color:#6d7280;border-top:1px solid #dfe2e8;padding-top:4px;margin-top:6px}'+
+    '.gcard{border:1px solid #e3e6ec;border-radius:7px;padding:7px 9px;margin-bottom:7px;page-break-inside:avoid;break-inside:avoid}'+
+    '.gtop{display:flex;gap:9px;align-items:flex-start}.gthumb{width:46mm;flex:none}.gmeta{flex:1;min-width:0}'+
+    '.gnum{font-size:8pt;color:#6b7280}.gttl{font-size:12pt;font-weight:700;color:#12203C;line-height:1.3;margin:1px 0 2px}'+
+    '.gwho{font-size:8.5pt;color:#5a6272}.gsc{font-size:10pt;line-height:1.7;margin:5px 0 4px}'+
+    '.gpts{background:#f5f6f9;border-radius:5px;padding:5px 8px;font-size:9pt}.gpts ul{margin:2px 0 0;padding-inline-start:15px}'+
+    '.scard{position:relative;background:#0B1730;border-radius:4px;overflow:hidden;min-height:26mm;display:flex;flex-direction:column}'+
+    '.sc-edge{position:absolute;inset-inline-start:0;top:0;bottom:0;width:3px;background:#C9A227}'+
+    '.sc-band{background:#12203C;color:#C9D2E3;font-size:5.6pt;display:flex;justify-content:space-between;gap:4px;padding:2px 5px;overflow:hidden}'+
+    '.sc-band span,.sc-band b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58%}'+
+    '.page+.page{page-break-before:always;break-before:page}'+
+    '.sc-band b{color:#C9A227}'+
+    '.sc-title{color:#fff;font-weight:700;font-size:7.6pt;line-height:1.3;padding:6px 7px 2px}'+
+    '.sc-rule{height:2px;width:14mm;background:#C9A227;margin:auto 7px 6px}'+
+    '.sc-num{position:absolute;inset-inline-end:6px;bottom:4px;color:#8FA0BD;font-size:5.6pt}'+
+    (ar?'body{direction:rtl}':'');
+}
+function guideHtml(){
+  const slides=parseSlides(S.pres).filter(x=>(x.script&&x.script.trim())||(x.points&&x.points.length));
+  if(!slides.length) return "";
+  const ar=LANG==="ar";
+  const total=slides.reduce((a,s)=>a+(s.secs||0),0);
+  const rows=slides.map(s=>
+    '<div class="gslide">'+
+      '<div class="gtop"><div class="gthumb2">'+slideCard(s)+'</div><div class="gtext">'+
+      '<div class="gh"><b>'+(ar?"سلايد ":"Slide ")+s.n+'</b> — '+esc(s.title||"")+'</div>'+
+      '<div class="gm">'+
+        (s.speaker?'<span>'+esc((ar?"المتحدث: ":"Speaker: ")+s.speaker)+'</span>':'')+
+        (s.secs?'<span>'+esc((ar?"الوقت المقترح: ":"Time: ")+s.secs+(ar?" ثانية":" s"))+'</span>':'')+
+      '</div>'+
+      (s.script?'<div class="gs">'+esc(s.script)+'</div>':'')+
+      (s.points.length?'<div class="gp"><b>'+(ar?"نقاط الشرح":"Points")+'</b><ul>'+s.points.map(p=>'<li>'+esc(p)+'</li>').join("")+'</ul></div>':'')+
+      '</div></div>'+
+    '</div>').join("");
+  return '<div class="guide"><div class="gtitle">'+(ar?"دليل المتحدث — سلايد بسلايد":"Speaker guide, slide by slide")+
+    ' <span class="sub">'+slides.length+(ar?" سلايد":" slides")+(total?(" · "+(ar?"مجموع الوقت ":"total ")+Math.round(total/60*10)/10+(ar?" دقيقة":" min")):"")+'</span></div>'+rows+'</div>';
+}
 function renderPres(){
   const box=$("#presBody"); if(!box) return;
   const ar=LANG==="ar";
   if(!S.pres){ box.innerHTML='<div class="note warn"><span class="ic"></span><div>'+(ar?"لسه مفيش عرض. اضغط «ولّد العرض» بعد ما يخلص التقرير.":"No presentation yet. Press “Generate” after the report is done.")+'</div></div>'; return }
-  box.innerHTML='<div class="sec-b" style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fff">'+mdToHtml(S.pres)+'</div>'+
-    '<div class="row" style="margin-top:10px"><button class="btn ghost sm" id="btnPresEdit">✎ '+t("edit")+'</button>'+
+  box.innerHTML=guideHtml()+'<div class="sec-b" style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fff">'+mdToHtml(S.pres)+'</div>'+
+    '<div class="row" style="margin-top:10px"><button class="btn gold sm" id="btnGuidePrint">'+(ar?"اطبع دليل المتحدث":"Print the speaker guide")+'</button>'+
+    '<button class="btn ghost sm" id="btnPresEdit">✎ '+t("edit")+'</button>'+
     '<button class="btn ghost sm" id="btnPpt">⇩ '+t("exportPpt")+'</button></div>';
+  if($("#btnGuidePrint")) $("#btnGuidePrint").onclick=printGuide;
   $("#btnPresEdit").onclick=()=>{
     const cur=$("#presBody .sec-b");
     const ta=document.createElement("textarea"); ta.className="inp"; ta.rows=18; ta.value=S.pres;
@@ -3054,41 +3252,173 @@ function exportPptx(){
   const ar=LANG==="ar";
   const slides=slideBlocks();
   try{ (typeof imgSlides==="function"?imgSlides():[]).forEach(x=>slides.push(x)) }catch(e){}
-  const EMU_W=9144000, EMU_H=5143500;   /* 10 x 5.63 in, 16:9 */
-  const tx=(id,name,x,y,cx,cy,paras)=>
+  /* ---------- theme ----------
+     Navy and black with a gold accent, the palette he chose for the interface. The reference
+     school's red is not copied: one accent colour, kept small. */
+  const EMU_W=16256000, EMU_H=9144000;             /* 16:9, same canvas as the reference deck */
+  const NAVY="12203C", NAVY_DEEP="0B1730", NAVY_PANEL="1A2A4E", GOLD="C9A227", PAPER="F7F8FA",
+        INK="0F1B2D", GREY="6B7280", RULE="DDE1E8", ROW="F1F3F7";
+  const tx=(id,name,x,y,cx,cy,paras,anchor)=>
     '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="'+X(name)+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>'+
     '<p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'+
-    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>'+
-    '<p:txBody><a:bodyPr wrap="square" rtlCol="'+(ar?"1":"0")+'"/><a:lstStyle/>'+paras+'</p:txBody></p:sp>';
-  const para=(text,size,bold,color)=>
-    '<a:p><a:pPr algn="'+(ar?"r":"l")+'"/><a:r><a:rPr lang="ar-EG" sz="'+size+'" b="'+(bold?"1":"0")+'">'+
+    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'+
+    '<p:txBody><a:bodyPr wrap="square" rtlCol="'+(ar?"1":"0")+'" anchor="'+(anchor||"t")+'"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+paras+'</p:txBody></p:sp>';
+  const para=(text,size,bold,color,align)=>
+    '<a:p><a:pPr algn="'+(align||(ar?"r":"l"))+'"/><a:r><a:rPr lang="ar-EG" sz="'+size+'" b="'+(bold?"1":"0")+'">'+
     (color?'<a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill>':'')+
     '<a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:rPr><a:t>'+X(text)+'</a:t></a:r></a:p>';
+  const rect=(id,x,y,cx,cy,fill,line)=>{
+    let fillXml = fill==="none" ? '<a:noFill/>' : '<a:solidFill><a:srgbClr val="'+fill+'"/></a:solidFill>';
+    let lnXml = line ? '<a:ln w="'+line[1]+'"><a:solidFill><a:srgbClr val="'+line[0]+'"/></a:solidFill></a:ln>' : '<a:ln><a:noFill/></a:ln>';
+    return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="r'+id+'"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'+
+      '<p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'+
+      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'+fillXml+lnXml+'</p:spPr></p:sp>';
+  };
+  const circle=(id,x,y,d,line)=>
+    '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="crest"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'+
+    '<p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+d+'" cy="'+d+'"/></a:xfrm>'+
+    '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom><a:noFill/>'+
+    '<a:ln w="'+line[1]+'"><a:solidFill><a:srgbClr val="'+line[0]+'"/></a:solidFill></a:ln></p:spPr></p:sp>';
   const picXml=(s)=>{
-    const maxW=EMU_W-1400000, maxH=EMU_H-2400000;
+    const maxW=EMU_W-2600000, maxH=EMU_H-3400000;
     let cx=maxW, cy=Math.round(maxW*((s.img.h||1)/(s.img.w||1)));
     if(cy>maxH){ cy=maxH; cx=Math.round(maxH*((s.img.w||1)/(s.img.h||1))) }
-    const x=Math.round((EMU_W-cx)/2), y=Math.round(1500000+(maxH-cy)/2);
+    const x=Math.round((EMU_W-cx)/2), y=Math.round(2300000+(maxH-cy)/2);
     return '<p:pic><p:nvPicPr><p:cNvPr id="6" name="figure"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>'+
       '<p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>'+
       '<p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'+
       '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
   };
+
+  /* ---------- deck structure ----------
+     The deck is built from the same slide plan the speaker guide reads, so every slide a student
+     shows has an entry on the sheet in their hand. Structural slides (cover, closing) get an
+     entry too, marked as structural, because that is exactly where students freeze. */
+  const secNames = ar
+    ? ["التعريف والسؤال","المنهجية والأدلة","النتائج","التحليل والخلاصة","التوصيات"]
+    : ["Framing and question","Method and evidence","Findings","Analysis and conclusion","Recommendations"];
+  const guide = (typeof parseSlides==="function") ? parseSlides(S.pres) : [];
+  const team = (S.members||[]).map(m=>m.name).filter(Boolean);
+  const school = S.school||"", subj = (typeof subjectLabel==="function") ? subjectLabel() : (S.subject||"");
+  const deck=[];
+  if(guide.length>=3){
+    deck.push({kind:"cover", title:S.topic||(ar?"مشروع بحثي":"Research project"),
+               kicker:(subj+(school?" • "+school:"")), speaker:guide[0]&&guide[0].speaker||team[0]||""});
+    guide.slice(1).forEach((g,k)=>{
+      const t=(g.title||"").trim();
+      const kind = /السؤال الرئيسي|Main question/i.test(t) ? "quote"
+        : /أهداف|objectives/i.test(t) ? "numbers"
+        : /مسؤوليات|محاور|responsibilit|axes/i.test(t) ? "table"
+        : /أسئلة|questions/i.test(t) ? "questions" : "content";
+      const items=(g.points&&g.points.length?g.points:(g.script||"").split(/[.؟!]\s+/).filter(x=>x.trim().length>12)).slice(0,5);
+      /* a slide with nothing to say must not exist: it reads as unfinished work in class */
+      if(!items.length && !String(g.script||"").trim()) return;
+      deck.push({kind, title:t||(ar?"شريحة":"Slide"), speaker:g.speaker||"",
+                 items, script:g.script||"",
+                 sec:secNames[Math.min(secNames.length-1, Math.floor(k*secNames.length/Math.max(1,guide.length-1)))]});
+    });
+    deck.push({kind:"close", title:ar?"شكرًا — أسئلتكم":"Thank you, questions welcome", speaker:team[0]||"", sec:secNames[secNames.length-1]});
+  } else {
+    slideBlocks().forEach((b,k)=>deck.push({kind:k===0?"cover":"content", title:b.title, items:b.lines,
+      speaker:"", sec:secNames[Math.min(secNames.length-1,k)], script:""}));
+  }
+  const emptyBody=deck.filter(s=>s.kind!=="cover" && s.kind!=="close" && !(s.items&&s.items.length) && !String(s.script||"").trim());
+  if(emptyBody.length){
+    toast((ar?"فيه ":"There are ")+emptyBody.length+(ar?" سلايد من غير محتوى — ولّد العرض تاني قبل التصدير":" slides with no content — regenerate the presentation before exporting"),5000);
+    return;
+  }
+  slides.length=0; deck.forEach(s=>slides.push(s));
+
+  const total=slides.length;
+  const num=(i)=>String(i+1).padStart(2,"0")+" / "+String(total).padStart(2,"0");
   const slideXml=(s,i)=>{
-    const titleParas=para(s.title,2600,true,"0D1B2A")+
-      '<a:p><a:pPr algn="'+(ar?"r":"l")+'"/><a:endParaRPr lang="ar-EG" sz="2600"/></a:p>';
-    const bodyParas=s.lines.map(l=>para(l,1500,false,"333333")).join("")||para("",1400,false,"333333");
-    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    const id0=2;
+    const head='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
       '<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">'+
-      '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'+
-      '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'+
-      '<p:sp><p:nvSpPr><p:cNvPr id="2" name="bar"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'+
-      '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+EMU_W+'" cy="420000"/></a:xfrm>'+
-      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="0D1B2A"/></a:solidFill></p:spPr></p:sp>'+
-      tx(3,"title",560000,700000,EMU_W-1120000,900000,titleParas)+
-      (s._media? picXml(s) : tx(4,"body",560000,1700000,EMU_W-1120000,EMU_H-2100000,bodyParas))+
-      tx(5,"num",EMU_W-900000,EMU_H-520000,700000,320000,para(String(i+1),1100,false,"888888"))+
-      '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
+      '<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="'+(s.kind==="cover"?"0B1730":PAPER)+'"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>'+
+      '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'+
+      '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+    let body="";
+    if(s.kind==="cover"){
+      body = rect(id0,0,0,EMU_W,EMU_H,NAVY_DEEP)
+        + rect(id0+1,620000,1150000,4300000,5500000,NAVY_PANEL)
+        + tx(id0+2,"thesis",820000,1500000,3900000,1500000,
+             para(String(s.title).slice(0,90),2000,true,"FFFFFF","ctr"),"ctr")
+        + rect(id0+3,2200000,3150000,1100000,60000,GOLD)
+        /* no crest ornament until a real crest exists: an empty gold ring reads as a missing logo */
+        + tx(id0+5,"kicker",5200000,1500000,9600000,500000,para(s.kicker||"",1300,true,GOLD))
+        + tx(id0+6,"title",5200000,2000000,9600000,2100000,
+             para(String(s.title).slice(0,120),4000,true,"FFFFFF"))
+        + tx(id0+7,"school",5200000,4400000,9600000,600000,para(school,2000,true,"FFFFFF"))
+        + tx(id0+8,"subject",5200000,5000000,9600000,500000,para(subj,1600,false,"C9D2E3"))
+        + tx(id0+9,"presenter",5200000,5550000,9600000,500000,para((ar?"شرح: ":"Presented by: ")+(s.speaker||team[0]||""),1600,true,GOLD))
+        + tx(id0+10,"grade",620000,EMU_H-700000,7000000,400000,para((ar?"الصف الثاني الثانوي  |  مشروع بحثي":"Grade 11  |  Research project"),1100,false,"9AA6BC"));
+    } else {
+      /* every content slide: gold edge, navy band with the section label and who explains it,
+         hairline, big centred title, footer with slide number and school */
+      body = rect(id0,0,0,90000,EMU_H,GOLD)
+        + rect(id0+1,0,0,EMU_W,760000,NAVY)
+        + tx(id0+2,"sec",620000,190000,6500000,400000,para(s.sec||"",1100,false,"C9D2E3"))
+        + tx(id0+3,"spk",EMU_W-7600000,180000,6900000,420000,
+             /* the deck's content is Arabic, so the speaker label stays Arabic: mixing an English
+                label with an Arabic name in one run renders as two collided strings */
+             para((s.speaker?("شرح: "+s.speaker):""),1200,true,GOLD,"r"))
+        + rect(id0+4,0,760000,EMU_W,9525,RULE)
+        + tx(id0+5,"title",900000,980000,EMU_W-1800000,900000,
+             para(String(s.title).slice(0,80),3000,true,NAVY,"ctr"),"ctr");
+      if(s.kind==="quote"){
+        body += tx(id0+6,"q",1500000,2400000,EMU_W-3000000,2600000,
+          para("”",4000,true,GOLD,"ctr")+para(String(s.script||s.title).slice(0,220),2600,true,INK,"ctr")+para("“",4000,true,GOLD,"ctr"),"ctr");
+      } else if(s.kind==="numbers"){
+        /* few big points: one row that fills the content area, not three numbers crammed at the top */
+        const items=(s.items||[]).slice(0,3);
+        const cw=Math.floor((EMU_W-1400000)/Math.max(items.length,1));
+        /* centre the row in the content area instead of parking it under the title */
+        const blockH=3050000;
+        const top=Math.max(2000000, Math.round(2050000+((EMU_H-3200000)-blockH)/2));
+        const txtH=Math.max(1200000, EMU_H-3300000-top-1080000);
+        items.forEach((it,k)=>{
+          const x=700000+k*cw;
+          body += tx(id0+10+k*2,"n"+k,x,top,cw-100000,760000,para(String(k+1).padStart(2,"0"),4600,true,NAVY,"ctr"),"ctr")
+            + rect(id0+11+k*2,x+Math.floor((cw-100000)/2)-300000,top+900000,600000,50000,GOLD)
+            + tx(id0+12+k*2,"nt"+k,x,top+1080000,cw-140000,txtH,para(String(it).slice(0,220),2000,false,INK,"ctr"),"t");
+        });
+      } else if(s.kind==="table"){
+        /* the team table comes from the real member list, not from a bullet the model wrote */
+        const rows=((S.members&&S.members.length)? S.members.map(m=>m.name+(m.role?" — "+m.role:"")) : (s.items||[])).slice(0,6);
+        const tw=EMU_W-1600000, rh=560000, y0=2300000;
+        body += rect(id0+10,800000,y0,tw,rh,NAVY);
+        body += tx(id0+11,"th1",800000,y0+80000,Math.floor(tw/2),rh-120000,para(ar?"العضو":"Member",1400,true,"FFFFFF","ctr"))
+              + tx(id0+12,"th2",800000+Math.floor(tw/2),y0+80000,Math.floor(tw/2),rh-120000,para(ar?"المسؤولية":"Responsibility",1400,true,"FFFFFF","ctr"));
+        rows.forEach((r,k)=>{
+          const y=y0+rh*(k+1);
+          const cells=String(r).split(/[:—\-–]/).map(x=>x.trim());
+          const a=cells[0]||String(r), b=cells.slice(1).join(" ")||"";
+          body += rect(id0+13+k*3,800000,y,Math.floor(tw/2),rh,k%2?ROW:"FFFFFF")
+                + rect(id0+14+k*3,800000+Math.floor(tw/2),y,Math.floor(tw/2),rh,k%2?ROW:"FFFFFF")
+                + tx(id0+15+k*3,"c1"+k,860000,y+90000,Math.floor(tw/2)-120000,rh-140000,para(a.slice(0,60),1300,false,INK,"ctr"))
+                + tx(id0+16+k*3,"c2"+k,860000+Math.floor(tw/2),y+90000,Math.floor(tw/2)-120000,rh-140000,para(b.slice(0,70),1300,false,INK,"ctr"));
+        });
+      } else if(s.kind==="questions"){
+        body += tx(id0+6,"ql",1500000,2200000,EMU_W-3000000,EMU_H-3300000,
+          (s.items||[]).map((it,k)=>para((k+1)+". "+String(it).slice(0,160),1700,false,INK)).join(""),"t");
+      } else if(s.img){
+        body += picXml(s);
+      } else {
+        const items=(s.items&&s.items.length?s.items:[s.script||""]).slice(0,6);
+        /* three or fewer points get big type; a denser list steps down, so no slide is left
+           two-thirds empty and none is cramped */
+        const n0=items.length, sz = n0<=2?2400 : n0<=3?2100 : n0<=4?1800 : 1500;
+        const gap = n0<=3?' spcBef="1200"' : '';
+        body += tx(id0+6,"bul",1200000,2150000,EMU_W-2400000,EMU_H-3150000,
+          items.map(it=>'<a:p><a:pPr algn="'+(ar?"r":"l")+'" marL="342900" indent="-342900"'+gap+'/><a:r><a:rPr lang="ar-EG" sz="'+sz+'" b="0"><a:solidFill><a:srgbClr val="'+INK+'"/></a:solidFill><a:latin typeface="Arial"/><a:cs typeface="Arial"/></a:r><a:t>'+
+            X("•  "+String(it).slice(0,220))+'</a:t></a:r></a:p>').join(""),"ctr");
+      }
+      body += rect(id0+40,800000,EMU_H-820000,1400000,55000,GOLD)
+        + tx(id0+41,"num",800000,EMU_H-700000,1400000,380000,para(num(i),1100,false,GREY))
+        + tx(id0+42,"school",EMU_W-6400000,EMU_H-700000,5600000,380000,para(school,1000,false,GREY,"r"));
+    }
+    return head+body+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
   };
   const n=slides.length;
   const files=[];
