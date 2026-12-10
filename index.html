@@ -1506,25 +1506,38 @@ const AI = {
      missing proxy never leaves a student with a dead tool. */
   async _proxy(messages,maxTokens){
     if(!window.PROXY_URL) return null;
+    if(window.__POOL_DAILY) return null;          /* this device used its daily allowance */
+    const url=String(window.PROXY_URL).replace(/\/$/,"")+"/generate";
+    const hd={"Content-Type":"application/json"};
+    if(window.POOL_KEY) hd["X-Pool-Key"]=String(window.POOL_KEY);
+    const post=()=>fetch(url,{method:"POST",headers:hd,
+        body:JSON.stringify({messages:messages,max_tokens:maxTokens}),
+        signal:(()=>{const c=new AbortController(); setTimeout(()=>c.abort(),30000); return c.signal;})()});
     try{
-      const hd={"Content-Type":"application/json"};
-      if(window.POOL_KEY) hd["X-Pool-Key"]=String(window.POOL_KEY);
-      const res=await fetch(String(window.PROXY_URL).replace(/\/$/,"")+"/generate",{
-        method:"POST",headers:hd,
-        body:JSON.stringify({messages,max_tokens:maxTokens}),
-        signal:(()=>{const c=new AbortController(); setTimeout(()=>c.abort(),30000); return c.signal;})()
-      });
-      if(res.status===429 || res.status===402){
-        /* the Worker is rate-limiting us (by client IP now that no key is shipped). Honour the
-           delay it reports, then fall straight through to the keyless lanes for this call. */
-        let wait=30000;
-        try{ const j=await res.clone().json(); wait=(j.retry_after_ms||j.retry_after||j.retryAfter||0)||
-              (Number(res.headers.get("Retry-After")||0)*1000)||30000 }catch(_){ }
-        this.stats.busy++; this.emit({type:"busy", wait:wait, provider:"proxy"}); return null }
+      let res=await post();
+      let j=null; try{ j=await res.clone().json() }catch(_){ j=null }
+      /* the Worker reports limits as a JSON body with retry_after in SECONDS. A minute cap means
+         "use the keyless lanes for this call"; a daily cap means this device is done for today. */
+      const code=(j&&j.code)||"", win=(j&&j.window)||"", errTxt=String((j&&j.error)||"");
+      const secs=Number((j&&j.retry_after)||res.headers.get("Retry-After")||0);
+      if(code==="ip_daily_cap" || win==="day"){
+        window.__POOL_DAILY=true;
+        try{ toast(LANG==="ar"?"خلصت حصة النت المجانية النهاردة — جرّب تاني بكرة، أو كمّل على النت العادي.":"The free allowance is used up for today — try again tomorrow, or continue on your own connection.",7000) }catch(_){}
+        return null;
+      }
+      if(code==="ip_minute_cap" || win==="minute" || res.status===429 || res.status===402){
+        this.stats.busy++; this.emit({type:"busy", wait:(secs?secs*1000:30000), provider:"proxy"});
+        return null;
+      }
+      if(/busy/i.test(errTxt)){
+        /* transient: wait what it asks, try the Worker once more, then fall through */
+        await new Promise(r=>setTimeout(r, Math.min(secs||3,20)*1000));
+        res=await post(); try{ j=await res.clone().json() }catch(_){ j=null }
+        if(!res.ok || (j&&j.error)){ this.stats.busy++; this.emit({type:"busy", wait:3000, provider:"proxy"}); return null }
+      }
       if(!res.ok){ this.stats.err++; return null }
-      const j=await res.json();
       const text=(j && j.text)||"";
-      if(!text.trim()) return null;
+      if(!String(text).trim()) return null;
       this.stats.ok++; this.emit({type:"start", provider:"proxy:"+(j.provider||"")});
       return text;
     }catch(e){ return null }
