@@ -906,6 +906,7 @@ html.dark .modal .mbox{background:#161c21;border-color:#242d34}
     <div class="card">
       <div class="ch"><h2 data-i18n="expT">الفحص والتسليم</h2></div>
       <p class="hintline" style="margin:0 0 12px" data-i18n="expHint">نزّل التقرير PDF أو Word، وشوف الأداة لسه شايفة إيه ناقص قبل ما تسلّم.</p>
+      <div id="rebuiltNotice" hidden></div>
       <div class="grid g2">
         <div class="kb"><h4><span class="em">▤</span> PDF جاهز للطباعة</h4>
           <p style="font-size:13.5px;color:var(--ink2);margin:0 0 10px">غلاف + فهرس + أقسام + جداول + مراجع، بمقاس A4 وترقيم صفحات.</p>
@@ -1419,7 +1420,11 @@ window.POOL_KEY  = window.POOL_KEY  || "";
 const PROVIDERS=[
   {id:"p1",label:"Pollinations",url:"https://text.pollinations.ai/openai",model:"openai",
    cadence:46000,cap:1500,readyAt:0,ok:0,bad:0,avg:15000,key:"munjez.p1.next",maxPark:600},
-  {id:"p2",label:"llm7",url:"https://api.llm7.io/v1/chat/completions",model:"gemma4:31b",
+  /* llm7 has never answered successfully: its anonymous allowance is spent and it reports a
+     3600-second wall. It stays as a last resort only, is NOT counted in any capacity figure, and a
+     429 from it parks it for the hour it asks for instead of burning a job's retries. */
+  {id:"p2",label:"llm7",url:"https://api.llm7.io/v1/chat/completions",model:"gpt-oss:20b",
+   fallbackModel:"mistral-Nemo-Instruct-2407",noCapacity:true,parkOn429:3600,
    cadence:4000,cap:1500,readyAt:0,ok:0,bad:0,avg:9000,key:"munjez.p2.next",maxPark:120,timeout:75000}
 ];
 function pRead(p){ try{ return +(localStorage.getItem(p.key)||0)||0 }catch(_){ return 0 } }
@@ -1499,7 +1504,9 @@ const AI = {
   listeners:[],
   on(fn){this.listeners.push(fn)},
   emit(e){this.listeners.forEach(f=>{try{f(e)}catch(_){}})},
-  get GAP(){ return Math.max.apply(null,PROVIDERS.map(p=>p.cadence)) },
+  /* lanes that actually carry work: a lane that has never answered is not capacity */
+  get lanes(){ return PROVIDERS.filter(p=>!p.noCapacity) },
+  get GAP(){ const L=this.lanes.length?this.lanes:PROVIDERS; return Math.max.apply(null,L.map(p=>p.cadence)) },
   /* how long until any lane can start a call */
   nextFree(){ const now=Date.now(); let best=Infinity;
     PROVIDERS.forEach(p=>{ const ext=pRead(p); if(ext>p.readyAt) p.readyAt=ext;
@@ -1507,11 +1514,14 @@ const AI = {
       best=Math.min(best, Math.max(p.readyAt,now)-now) });
     return best===Infinity?1000:best },
   /* earliest free lane */
-  pick(){ const now=Date.now(); let best=null,bestT=Infinity;
+  pick(){ const now=Date.now(); let best=null,bestT=Infinity,any=null,anyT=Infinity;
     PROVIDERS.forEach(p=>{ if(p.busy) return;
       const ext=pRead(p); if(ext>p.readyAt) p.readyAt=ext;
-      const t=Math.max(p.readyAt,now); if(t<bestT){bestT=t;best=p} });
-    return best },
+      const t=Math.max(p.readyAt,now);
+      if(p.noCapacity){ if(t<anyT){anyT=t;any=p} return }
+      if(t<bestT){bestT=t;best=p} });
+    /* a lane that has never answered is only picked when every real lane is busy right now */
+    return best || any },
 
   /* Optional shared pool. When PROXY_URL is set the page talks to that Worker first: it holds the
      free keys and spreads load over every provider, so one student's IP is no longer the limit.
@@ -1602,8 +1612,8 @@ const AI = {
       res = await fetch(p.url,{
         method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({model:p.model, stream:true, max_tokens:Math.min(maxTokens||1500,p.cap),
-          temperature:0.75, messages}),
+        body:JSON.stringify({model:(p.useFallback&&p.fallbackModel)?p.fallbackModel:p.model, stream:true,
+          max_tokens:Math.min(maxTokens||1500,p.cap), temperature:0.75, messages}),
         signal:(()=>{const c=new AbortController(); setTimeout(()=>c.abort(),150000); return c.signal;})()
       });
     }catch(e){
@@ -1612,6 +1622,15 @@ const AI = {
       throw {code:"net", message:String(e && e.message || e)};
     }
 
+    if((res.status===402 || res.status===429) && p.noCapacity){
+      /* expected, not exceptional: park the lane for the wall it reported and move on. No busy
+         count, no error count, no retry spent by the job that hit it. */
+      let ra = +(res.headers.get("Retry-After")||0);
+      if(!ra){ try{ const j=await res.clone().json(); ra=(j && j.error && (j.error.retry_after||p.parkOn429)) || p.parkOn429 }catch(_){ ra=p.parkOn429 } }
+      ra = Math.max(+ra||p.parkOn429, 60);
+      p.readyAt = Date.now() + ra*1000; pWrite(p,p.readyAt);
+      throw {code:"busy", wait:0, quiet:true, provider:p.id};
+    }
     if(res.status===402 || res.status===429){
       this.stats.busy++;
       let ra = +(res.headers.get("Retry-After")||0);
@@ -1623,6 +1642,11 @@ const AI = {
       p.readyAt = Date.now() + ra*1000 + 1200; pWrite(p,p.readyAt);
       p.bad++;
       throw {code:"busy", wait:ra*1000};
+    }
+    if(!res.ok && p.fallbackModel && !p.useFallback && [400,404,422].indexOf(res.status)>=0){
+      /* the provider does not know this model id: switch to the fallback once, on the same call */
+      p.useFallback=true;
+      throw {code:"busy", wait:600, quiet:true, provider:p.id};
     }
     if(!res.ok){
       this.stats.err++;
@@ -1695,9 +1719,20 @@ function projectMaterial(excludeId, target){
   for(const z of pool){ if(out.join(" ").split(/\s+/).filter(Boolean).length>=(target||150)) break; out.push(z) }
   return out.join(" ");
 }
+/* The parts a teacher reads first are never filled from local material: if they come back short they
+   stay failed and named until the model writes them. */
+const CORE_IDS=["question","objectives","conclusion"];
+function isCorePart(id){ return CORE_IDS.indexOf(id)>=0 }
 function rebuildShortJob(job){
   const ar=LANG==="ar";
   (job.ids||[]).forEach(id=>{
+    if(isCorePart(id)){
+      /* the main question, the objectives and the conclusion: no local stand-in, ever */
+      const cur=S.sections[id]||{};
+      S.sections[id]=Object.assign({},cur,{state:"err",rebuilt:false});
+      if((S.unfinished||[]).indexOf(id)<0){ S.unfinished=(S.unfinished||[]); }
+      return;
+    }
     const sec=SECTIONS.find(x=>x.id===id);
     const mine=((S.sections[id]||{}).text||"").trim();
     const head=(sec? L(sec) : id);
@@ -1750,11 +1785,13 @@ function enforcePartFloor(job){
     const st=S.sections[id]; if(!st) return;
     if(st.state==="run") return;
     if(words(st.text)>=120) return;
+    const core=isCorePart(id);
     const n=(tries[id]= (tries[id]||0)+1);
-    if(n<=2 && typeof batchJob==="function" && !Q.jobs.some(j=>j.state==="wait"&&j.ids&&j.ids.length===1&&j.ids[0]===id)){
+    if(n<=(core?5:2) && typeof batchJob==="function" && !Q.jobs.some(j=>j.state==="wait"&&j.ids&&j.ids.length===1&&j.ids[0]===id)){
       S.sections[id]={text:"",state:"run"}; save(); renderSections();
       Q.push(batchJob({ids:[id],solo:true})); Q.run(); return;
     }
+    if(core){ S.sections[id]=Object.assign({},st,{state:"err"}); save(); renderSections(); return }
     rebuildShortJob({ids:[id]});
   });
   (job.indivIdx||[]).forEach(idx=>{
@@ -1776,7 +1813,8 @@ function finalFloorSweep(){
   const words=(t)=>String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0;
   const shortSecs=[];
   (SECTIONS||[]).forEach(s=>{ if(s.auto) return; const st=S.sections[s.id];
-    if(!st || !String(st.text||"").trim()) return; if(words(st.text)<120) shortSecs.push(s.id) });
+    if(!st || !String(st.text||"").trim()) return;
+    if(words(st.text)<120){ if(isCorePart(s.id)){ S.sections[s.id]=Object.assign({},st,{state:"err",rebuilt:false}) } else shortSecs.push(s.id) } });
   shortSecs.forEach(id=>{ try{ rebuildShortJob({ids:[id]}) }catch(e){ console.warn("sweep",id,e) } });
   const shortInd=[];
   (S.individual||[]).forEach((m,i)=>{ if(!m || !String(m.text||"").trim()) return; if(words(m.text)<150) shortInd.push(i) });
@@ -1832,8 +1870,8 @@ const Q = {
       const rate = fin / Math.max(1,(Date.now()-this.t0));   /* jobs per ms */
       return Math.round(left/rate);
     }
-    const lanes=PROVIDERS.length;
-    return Math.round(Math.ceil(left/lanes)*Math.max.apply(null,PROVIDERS.map(p=>p.cadence)));
+    const L=(this.lanes&&this.lanes.length)?this.lanes:PROVIDERS;
+    return Math.round(Math.ceil(left/L.length)*Math.max.apply(null,L.map(p=>p.cadence)));
   },
   async run(){
     if(AI.running) return;
@@ -1910,6 +1948,10 @@ const Q = {
               await new Promise(r=>setTimeout(r,1200));
               break;                       /* back to the lane loop: another free lane takes it */
             }
+            if((job.ids||[]).some(isCorePart)){
+              /* a core part that came back short is a failed call, not something to fill in locally */
+              job.state="bad"; paintQueue(); this.doneAt.push(Date.now()); break;
+            }
             job.state="ok"; job.lane=(out.provider||p.id)+":rebuilt";
             rebuildShortJob(job);
             this.doneAt.push(Date.now());
@@ -1937,9 +1979,9 @@ const Q = {
             /* hand the job back so the other lane can take it while this one cools down */
             job.state="wait"; job.triedOn=Object.assign({},job.triedOn); job.triedOn[p.id]=Date.now();
             paintQueue();
-            if(attempt===1){
+            if(attempt===1 && !e.quiet){
               const mins=Math.max(1,Math.round((e.wait||45000)/60000));
-              const bothBusy=PROVIDERS.every(x=>x.readyAt>Date.now());
+              const bothBusy=((this.lanes&&this.lanes.length)?this.lanes:PROVIDERS).every(x=>x.readyAt>Date.now());
               if(bothBusy) toast((LANG==="ar"
                   ?"الخدمة المجانية وصلت حدّها دلوقتي. استنى حوالي "+mins+" دقيقة وهنحاول تلقائيًا — شغلك المحفوظ مش بيضيع."
                   :"The free service has hit its limit right now. Wait about "+mins+" min and it retries on its own — your saved work is safe."),9000);
@@ -2470,6 +2512,43 @@ function renderPlan(){
   $("#btnPlanRegen").onclick=()=>buildPlan(true);
 }
 /* ---------- sections ---------- */
+/* Every part that came from local project material instead of the model, listed where the export
+   buttons are, so nothing reaches him by surprise. One tap regenerates just those. */
+function rebuiltParts(){
+  const out=[];
+  (SECTIONS||[]).filter(s=>!s.auto).forEach(s=>{ const st=S.sections[s.id]; if(st&&st.rebuilt) out.push({kind:"sec",id:s.id,label:L(s)}) });
+  (S.individual||[]).forEach((m,i)=>{ if(m&&m.rebuilt) out.push({kind:"ind",idx:i,label:((m.name||"").trim()||("Student "+(i+1)))}) });
+  return out;
+}
+function renderRebuiltNotice(){
+  const box=document.getElementById("rebuiltNotice"); if(!box) return;
+  const ar=LANG==="ar", list=rebuiltParts();
+  if(!list.length){ box.hidden=true; box.innerHTML=""; return }
+  box.hidden=false;
+  box.innerHTML='<div class="note warn" style="margin:0 0 12px"><span class="ic"></span><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+
+    '<span>'+(ar? ("الأجزاء دي اتعملت من مادة المشروع مش من التوليد ("+list.length+"): ")
+                 : ("These parts were rebuilt from the project material, not generated ("+list.length+"): "))+
+      esc(list.map(x=>x.label).join(ar?"، ":", "))+'</span>'+
+    '<button class="btn ghost sm" id="btnRegenRebuilt">'+(ar?"أعد توليد الأجزاء دي":"Regenerate these parts")+'</button></div></div>';
+  const b=document.getElementById("btnRegenRebuilt");
+  if(b) b.onclick=regenRebuiltParts;
+}
+function regenRebuiltParts(){
+  const list=rebuiltParts(); if(!list.length) return;
+  const ar=LANG==="ar";
+  list.forEach(x=>{
+    if(x.kind==="sec") S.sections[x.id]={text:"",state:""};
+    else S.individual[x.idx]=Object.assign({},S.individual[x.idx],{text:"",state:"",rebuilt:false});
+  });
+  S.rebuilt=[]; save();
+  /* the pool is tried first by AI.call for every one of these, same as a normal run */
+  list.forEach(x=>{
+    if(x.kind==="sec") Q.push(batchJob({ids:[x.id],solo:true}));
+    else if(typeof individualJob==="function") Q.push(individualJob([x.idx]));
+  });
+  Q.run();
+  toast(ar? ("جاري إعادة توليد "+list.length+" أجزاء"):("Regenerating "+list.length+" parts"),5000);
+}
 function chips(id,st){
   const a=auditText(st.text);
   const parts=[];
@@ -2541,7 +2620,9 @@ function renderSections(){
     ? (done? (done+" من "+all+" أقسام اتكتبت") : "لسه مفيش حاجة اتكتبت — اضغط «ولّد كل الأقسام»")
     : (done? (done+" of "+all+" sections written") : "Nothing written yet — press “Generate every section”");
   if(gb) gb.style.width = (all? Math.round(done/all*100):0)+"%";
+  try{ renderRebuiltNotice() }catch(e){}
 }
+
 function usedSources(){
   const ids=[];
   SECTIONS.forEach(s=>{ const st=S.sections[s.id]; if(!st||!st.text) return;
@@ -2735,12 +2816,30 @@ function batchJob(b){
     apply:(text,finish)=>{
       const parts=splitSections(text);
       let got=false;
+      const wc=(t)=>String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0;
       b.ids.forEach(id=>{
+        /* the parts a teacher reads first are never written short: a sub-floor reply for the main
+           question, the objectives or the conclusion leaves the part failed instead of half-written */
+        if((typeof isCorePart==="function") && isCorePart(id) && parts[id] && wc(parts[id])<120){
+          S.sections[id]={text:"",state:"err"}; got=true; return;
+        }
         if(parts[id]){ S.sections[id]={text:parts[id].trim(),state:"ready"}; got=true }
-        else if(parts.__raw && b.ids.length===1){ S.sections[id]={text:stripLeadTitle(parts.__raw,id).trim(),state:"ready"}; got=true }
+        else if(parts.__raw && b.ids.length===1){
+          const raw=stripLeadTitle(parts.__raw,id).trim();
+          if((typeof isCorePart==="function") && isCorePart(id) && wc(raw)<120){ S.sections[id]={text:"",state:"err"} }
+          else { S.sections[id]={text:raw,state:"ready"} }
+          got=true;
+        }
       });
       if(!got){ const first=b.ids.find(id=>!(S.sections[id]&&S.sections[id].text))||b.ids[0];
-        S.sections[first]={text:clean(stripLeadTitle(text,first)),state:"ready"} }
+        const raw=clean(stripLeadTitle(text,first));
+        /* the same rule on the raw-reply fallback: a short reply must not become a core part */
+        if((typeof isCorePart==="function") && isCorePart(first) && wc(raw)<120){
+          S.sections[first]={text:"",state:"err"};
+        } else {
+          S.sections[first]={text:raw,state:"ready"};
+        }
+      }
       if(finish==="length"){ const last=b.ids[b.ids.length-1]; if(S.sections[last]) S.sections[last].truncated=true }
       save(); renderSections();
       /* a batch of two that came back with one heading: ask for the missing one alone, right now, same run */
@@ -2779,7 +2878,13 @@ function verifyJob(b){
       const body=cut[0].trim(), changes=(cut[1]||"").trim();
       const parts=splitSections(body);
       let touched=0;
-      b.ids.forEach(id=>{ if(parts[id]&&parts[id].trim()){ const prev=(S.sections[id]||{}).text||""; S.sections[id]={text:parts[id].trim(),state:"ready",verified:true,prev:prev}; touched++ } });
+      const wcv=(t)=>String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0;
+      b.ids.forEach(id=>{ if(parts[id]&&parts[id].trim()){
+        const prev=(S.sections[id]||{}).text||"";
+        /* a verification pass must never shrink a part below the floor, and must never hand a core
+           part a short text: that is how a 3-word reply used to replace a real conclusion */
+        if(wcv(parts[id])<120 || wcv(parts[id]) < wcv(prev)*0.6){ touched++; return }
+        S.sections[id]={text:parts[id].trim(),state:"ready",verified:true,prev:prev}; touched++ } });
       if(!touched){ b.ids.forEach(id=>{ if(S.sections[id]) S.sections[id].verified=true }) }
       S.audit[b.id]={changes:changes.replace(/^[-•\s]+/gm,"").trim(), at:Date.now()};
       save(); renderSections();
