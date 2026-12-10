@@ -300,6 +300,9 @@ main{max-width:100%;overflow-x:clip}
   .paper p{margin-bottom:7px}
   .paper .tocline{margin:1px 0!important}
   .paper .pbreak{page-break-before:always;break-before:page}
+  /* every measured page box is one printed page */
+  .paper .pg{break-after:page;page-break-after:always}
+  .paper .pg:last-child{break-after:auto;page-break-after:auto}
   .paper .avoid{page-break-inside:avoid;break-inside:avoid}
   .paper .cover{page-break-after:always;break-after:page;padding-top:6mm}
   .sec,.sec-h{display:none!important}
@@ -512,6 +515,16 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,#8b8064 50%),l
 .paper sup.cite{color:var(--pg2)}
 .paper .tocline{border-bottom:1px dotted var(--pline);padding-bottom:2px;display:flex;justify-content:space-between;gap:10px}
 .paper .tocnum{color:var(--pg2);font-weight:700;min-width:22px;text-align:end}
+/* measurement mode: the paper is laid out off-screen with the same typography the print stylesheet
+   uses, so a page measured here is a page in the PDF. Only on while the contents is being built. */
+#printdoc.pmeas{display:block!important;position:absolute;left:-20000px;top:0;width:174mm;max-width:174mm;
+  padding:0;background:#fff;font-size:11.6pt;line-height:1.85;box-shadow:none;border-radius:0}
+#printdoc.pmeas p{margin-bottom:7px}
+#printdoc.pmeas table.tbl{font-size:9.4pt}
+#printdoc.pmeas table.tbl th,#printdoc.pmeas table.tbl td{padding:3.5px 7px}
+#printdoc.pmeas .tocline{margin:1px 0!important}
+#printdoc.pmeas h2{break-after:avoid}
+#printdoc.pmeas .keepblock{break-inside:avoid}
 .paper .pbreak h2{page-break-before:avoid}
 .paper .seclabel{color:var(--pg2)}
 .paperfoot{position:fixed;bottom:0;left:0;right:0;text-align:center;font-size:9pt;color:#6b7a6f;font-family:'Segoe UI',Tahoma,sans-serif;padding-top:4px;border-top:1px solid var(--pline)}
@@ -3991,43 +4004,91 @@ function buildPages(){
   if(S.pres) pages.push({cls:"pbreak",html:'<h2>'+(ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation and discussion plan")+'</h2>'+mdToHtml(S.pres)});
   return pages;
 }
+/* ================= the paper is laid out first, the contents is read back from it =============
+   The contents list used to be an estimate: a block's height divided by a nominal page height, plus a
+   fixed offset for headings. On a real 18-page project every number was wrong and the error grew with
+   the document. Now the paper is laid out as real page boxes under the print typography, each heading's
+   page is read from that finished layout, and only then is the contents written. */
+const PXMM=96/25.4;
+function pageBoxPx(){ return Math.round((297-20-18)*PXMM) }   /* A4 height minus the @page margins */
+function measureMode(on){
+  const box=$("#printdoc"); if(!box) return;
+  if(on){ box.classList.add("pmeas"); box.style.display="block"; box.style.visibility="hidden" }
+  else { box.classList.remove("pmeas"); box.style.display="none"; box.style.visibility="" }
+}
+function tocHtml(rows){
+  return rows.map(r=>'<p class="tocline" style="margin:1px 0"><span>'+esc(r.label)+'</span><span class="tocnum">'+(r.page==null?"":r.page)+'</span></p>').join("");
+}
+/* Lay every section out in page-sized boxes, splitting at child boundaries, so a section cannot drift
+   across a page boundary in a way the contents cannot see. Rebuilt from pristine blocks on each pass. */
+function layoutPaper(tocRows){
+  const root=$("#printdoc"); if(!root) return 0;
+  const usable=pageBoxPx();
+  if(!root.__src) root.__src=[...root.children].map(b=>b.cloneNode(true));
+  root.innerHTML="";
+  let n=0;
+  root.__src.forEach(src=>{
+    const block=src.cloneNode(true);
+    if(tocRows){ const tb=block.querySelector("#tocbody"); if(tb) tb.innerHTML=tocHtml(tocRows) }
+    if(block.classList.contains("cover")){ block.classList.add("pg"); root.appendChild(block); n++; return }
+    /* a box must be in the document before it can be measured: a detached div reports height 0 and
+       would swallow a whole section without ever splitting it */
+    let cur=document.createElement("div"); cur.className="pg"; root.appendChild(cur); n++;
+    [...block.childNodes].forEach(node=>{
+      cur.appendChild(node);
+      const last=cur.lastChild;
+      /* split well before the page is full: a box that only just fits on screen could still spill in
+         print, and then every number after it would be off by one. A box that never straddles a page
+         is a box whose index IS its page number. */
+      const full=cur.scrollHeight>usable*0.96;
+      const orphanHead=last && last.nodeType===1 && /^H[23]$/.test(last.tagName) && cur.scrollHeight>usable*0.66;
+      if((full || orphanHead) && cur.childNodes.length>1){
+        cur.removeChild(last);
+        cur=document.createElement("div"); cur.className="pg"; root.appendChild(cur); n++;
+        cur.appendChild(last);
+      }
+    });
+    if(!cur.childNodes.length){ cur.remove(); n-- }   /* no empty box, no blank page */
+  });
+  return n;
+}
+/* the page each heading really lands on, read from the finished layout: no estimate, no fudge */
+function measurePages(){
+  const root=$("#printdoc"); if(!root) return {rows:[],pages:0};
+  const boxes=[...root.children].filter(b=>b.classList.contains("pg"));
+  const rows=[];
+  /* each box prints as exactly one page, so a heading's page is its box's position in the document */
+  boxes.forEach((b,i)=>{
+    [...b.querySelectorAll("h2")].forEach(h=>{
+      const label=(h.textContent||"").replace(/\s+/g," ").trim(); if(!label) return;
+      rows.push({label:label, page:i+1});
+    });
+  });
+  return {rows:rows, pages:boxes.length};
+}
 function buildPrintDoc(){
   const pages=buildPages();
   const box=$("#printdoc");
-  /* set the printed text width first, so the first measurement already matches the printed layout */
-  try{ box.style.width="174mm"; box.style.maxWidth="174mm"; box.style.margin="0 auto" }catch(e){}
+  box.style.width="174mm"; box.style.maxWidth="174mm"; box.style.margin="0 auto";
   box.innerHTML = pages.map(p=>'<div class="'+p.cls+'">'+p.html+'</div>').join("") || '<p>—</p>';
+  box.__src=null;
   try{ setRunHead(); }catch(e){}
-  /* settle the layout, fill the contents from it, then drop the measuring strips:
-     the running header lives in the page margin now, so nothing can sit on top of the text */
-  try{ paginateFooters(); }catch(e){}
-  try{ buildToc(); paginateFooters(); buildToc(); paginateFooters(); }catch(e){}
-  setTimeout(()=>{ try{ box.querySelectorAll(".pgfoot").forEach(x=>x.remove()) }catch(e){} }, 0);
-}
-/* the contents list is built from the headings that actually made it into the document,
-   with the page each one lands on in the finished layout */
-function buildToc(){
-  const root=$("#printdoc"); if(!root) return 0;
-  const body=root.querySelector("#tocbody"); if(!body) return 0;
-  const mm=96/25.4, usable=Math.round((297-20-18)*mm);
-  const rows=[]; let startPage=1;
-  const blocks=[...root.children];
-  /* force the printed layout of every block before reading any of its measurements */
-  blocks.forEach(b=>{ void b.offsetHeight; void b.offsetWidth; [...b.querySelectorAll("h2")].forEach(h=>{void h.offsetTop}) });
-  blocks.forEach(b=>{
-    const isToc=!!b.querySelector("#tocbody");
-    if(!isToc){
-      [...b.querySelectorAll("h2")].forEach(h=>{
-        const label=(h.textContent||"").replace(/\s+/g," ").trim();
-        if(!label) return;
-        rows.push({label:label, page:startPage+Math.floor(((h.offsetTop||0)+300)/usable)});
-      });
+  /* measure under the print typography, then write the numbers, and repeat until building the
+     contents with a set of numbers measures back to exactly the same numbers */
+  measureMode(true);
+  try{
+    let rows=measurePages().rows.map(r=>({label:r.label,page:null}));
+    for(let pass=0; pass<5; pass++){
+      layoutPaper(rows);
+      const m=measurePages();
+      if(m.rows.length===rows.length && m.rows.every((r,i)=>r.page===rows[i].page)) break;
+      rows=m.rows;
     }
-    startPage += Math.max(1, Math.ceil((b.offsetHeight||0)/usable));
-  });
-  body.innerHTML = rows.map(r=>'<p class="tocline" style="margin:2px 0"><span>'+esc(r.label)+'</span><span class="tocnum">'+r.page+'</span></p>').join("");
-  return rows.length;
+    layoutPaper(rows);                    /* the numbers that were just proven stable */
+  }catch(e){ console.warn("toc",e) }
+  measureMode(false);
 }
+function buildToc(){ return measurePages().rows.length }
 /* the running header lives in the page's top margin, so no table or block can print under it */
 function setRunHead(){
   const ar=(typeof LANG!=="undefined"&&LANG==="ar");
