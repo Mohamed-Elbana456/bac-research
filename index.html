@@ -283,9 +283,56 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
   border-radius:9px;padding:8px 11px;margin-bottom:7px;background:#fff;font-size:13.5px;color:var(--ink)}
 .mqitem.on{border-color:var(--gold);background:#fffdf3}
 .mqtext{flex:1;line-height:1.6}
+/* ============ v12: guided flow ============ */
+#statusDots{display:none}
+#btnToReport,#btnNext1,#btnPlan{display:none}
+@media (max-width:560px){
+  .brand span{display:none}
+  .brand b{font-size:15px}
+  .tbtn{padding:5px 8px;font-size:12px;line-height:1.2}
+  .top-in{gap:6px}
+  .startwrap{margin:2vh auto;padding:24px 18px}
+  #start h1{font-size:20px}
+  .btn.big{font-size:15px;padding:12px 18px}
+  .prog span{font-size:13px}
+  .navbar{padding:8px 10px}
+  .navbar-in{gap:8px}
+  .navbar .btn{padding:9px 12px;font-size:13px}
+  .startfoot{flex-direction:column;align-items:center;gap:8px}
+  .steps-in{overflow-x:auto}
+}
+.startwrap{max-width:620px;margin:5vh auto;text-align:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:32px 24px}
+.startlogo{width:54px;height:54px;border-radius:15px;background:var(--gold);color:#0d1b2a;font-weight:900;font-size:24px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+#start h1{font-size:24px;margin:0 0 8px;color:var(--navy);line-height:1.4}
+.startlead{font-size:14.5px;color:var(--ink2);margin:0 0 20px;line-height:1.8}
+.startsteps{display:grid;gap:9px;margin:0 0 22px;text-align:start}
+.startsteps>div{display:flex;gap:10px;align-items:center;background:#faf7f0;border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:14px}
+.startsteps b{flex:0 0 24px;height:24px;border-radius:50%;background:var(--navy);color:#fff;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.btn.big{font-size:16px;padding:14px 28px;width:100%}
+.startfoot{display:flex;gap:10px 22px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.lnk{background:none;border:0;color:var(--teal2);font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit;padding:2px}
+.startnote{font-size:12px;color:var(--ink2);margin:14px 0 0}
+.navbar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(13,27,42,.08);z-index:45;padding:9px 14px}
+.navbar-in{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.prog{flex:1;display:flex;flex-direction:column;align-items:center;line-height:1.35}
+.prog b{font-size:12px;color:var(--ink2);font-weight:700}
+.prog span{font-size:14px;color:var(--navy);font-weight:800}
+details.adv{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#faf7f0}
+details.adv>summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--navy)}
+details.adv[open]>summary{margin-bottom:4px}
+.hintline{font-size:12px;color:var(--ink2);margin-top:6px}
+.subjgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:6px}
+.subjcard{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:start;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:15px 16px;cursor:pointer;font-family:inherit;transition:border-color .15s,box-shadow .15s,transform .12s}
+.subjcard:hover{border-color:var(--gold);box-shadow:0 6px 18px rgba(13,27,42,.07);transform:translateY(-1px)}
+.subjcard.on{border-color:var(--navy);background:#f7f9fc;box-shadow:0 0 0 2px rgba(13,27,42,.08) inset}
+.subjcard .sn{font-size:15.5px;font-weight:800;color:var(--navy);line-height:1.4}
+.subjcard .sc{font-size:13px;color:var(--teal2);font-weight:700}
+.subjcard .ss{font-size:11.5px;color:var(--ink2)}
+.otherbox{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
 </style>
 </head>
 <body>
+
 <header class="top">
   <div class="top-in">
     <div class="brand">
@@ -299,6 +346,7 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
     <div class="dots" id="statusDots" title="حالة المسودة والاتصال">
       <span class="dot" id="dotSave"></span><span class="dot" id="dotNet"></span><span class="dot" id="dotAi"></span>
     </div>
+    <button class="tbtn" id="btnRefs" data-i18n="refsBtn">قواعد الوزارة</button>
     <button class="tbtn" id="btnHelp" data-i18n="help">؟ كيف تستخدمها</button>
     <button class="tbtn" id="btnLang" title="Switch language">EN</button>
   </div>
@@ -306,149 +354,52 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
 
 <nav class="steps" id="steps">
   <div class="steps-in">
-    <button class="stp" data-step="1" aria-current="true"><span class="n">١</span><span data-i18n="step1">الإعداد</span></button>
-    <button class="stp" data-step="2"><span class="n">٢</span><span data-i18n="step2">الموضوع والخطة</span></button>
-    <button class="stp" data-step="3"><span class="n">٣</span><span data-i18n="step3">التقرير</span></button>
-    <button class="stp" data-step="4"><span class="n">٤</span><span data-i18n="step4">العرض والمناقشة</span></button>
-    <button class="stp" data-step="5"><span class="n">٥</span><span data-i18n="step5">التسليم</span></button>
+    <button class="stp" data-step="1" aria-current="true"><span class="n">١</span><span data-i18n="step1">مادتك</span></button>
+    <button class="stp" data-step="2"><span class="n">٢</span><span data-i18n="step2">الموضوع</span></button>
+    <button class="stp" data-step="3"><span class="n">٣</span><span data-i18n="step3">الخطة والفريق</span></button>
+    <button class="stp" data-step="4"><span class="n">٤</span><span data-i18n="step4">التقرير</span></button>
+    <button class="stp" data-step="5"><span class="n">٥</span><span data-i18n="step5">العرض</span></button>
+    <button class="stp" data-step="6"><span class="n">٦</span><span data-i18n="step6">الفحص والتسليم</span></button>
   </div>
 </nav>
 
 <main>
   <!-- ============ STEP 1 ============ -->
-  <section class="pane" id="p1">
-    <div class="card hero">
-      <h1 data-i18n="heroT">مشروعك البحثي كامل، من أول سؤال لآخر مرجع</h1>
-      <p data-i18n="heroP">أداة مبنية على ضوابط المشروعات البحثية في البكالوريا المصرية: اختار مادتك وموضوعك، والأداة تبني معك السؤال الرئيسي والخطة والتقرير النهائي وعرض المناقشة، وتصدّرهم PDF جاهز للتسليم.</p>
-      <div class="pills">
-        <span class="pill" data-i18n="pill1"><b>15</b> درجة لكل مادة</span>
-        <span class="pill" data-i18n="pill2"><b>5</b> مراحل تقييم</span>
-        <span class="pill" data-i18n="pill3"><b>3000–5000</b> كلمة</span>
-        <span class="pill" data-i18n="pill4">آخر موعد <b>29 مارس 2027</b></span>
+  <section class="pane" id="start">
+    <div class="startwrap">
+      <div class="startlogo">م</div>
+      <h1 data-i18n="startT">مشروعك البحثي هنعمله مع بعض</h1>
+      <p class="startlead" data-i18n="startP">من «مش عارف أبدأ منين» لتقرير كامل وعرض جاهز للتسليم. مش محتاج تسجيل، ومجاني بالكامل.</p>
+      <div class="startsteps">
+        <div><b>١</b><span data-i18n="start1">اختار مادتك من ست مواد</span></div>
+        <div><b>٢</b><span data-i18n="start2">اختار موضوع من أسئلة الوزارة</span></div>
+        <div><b>٣</b><span data-i18n="start3">نطلّع التقرير والعرض وتنزّلهم PDF أو Word</span></div>
       </div>
+      <button class="btn gold big" id="btnStart" data-i18n="startBtn">يلا نبدأ</button>
+      <div class="startfoot">
+        <button class="lnk" id="btnStartOpen" data-i18n="startOpen">عندي مشروع محفوظ — افتحه</button>
+        <button class="lnk" id="btnStartRefs" data-i18n="startRefs">قواعد الوزارة والتقييم</button>
+      </div>
+      <p class="startnote" data-i18n="startNote">شغلك بيتحفظ أوتوماتيك على جهازك، وتقدر تنزّله ملف في أي وقت.</p>
     </div>
+  </section>
 
-    <div class="card reqcard" id="reqCard">
-      <div class="ch">
-        <h2 data-i18n="reqT">متطلبات الوزارة</h2>
-        <span class="sub" data-i18n="reqS">اقراها قبل ما تبدأ — دي اللي هتتقيّم عليها</span>
-      </div>
-      <div id="reqBox"></div>
-      <div class="note info" style="margin-top:12px">
-        <span class="ic"></span>
-        <div>
-          <span data-i18n="reqSrc">المصدر: </span>
-          <a href="https://www.cairo24.com/2543341" target="_blank" rel="noopener">cairo24.com/2543341</a>
-          <span data-i18n="reqSrc2"> — تغطية صحفية لضوابط مشروعات البكالوريا. الأرقام الرسمية النهائية بيد مدرستك، ولو حصل اختلاف اتبع تعليمات المدرسة.</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="card projcard">
-      <div class="ch">
-        <h2 data-i18n="projT">ملف المشروع</h2>
-        <span class="sub" data-i18n="projS">احفظ شغلك في ملف، وافتحه على أي جهاز تكمل منه</span>
-      </div>
-      <div class="grid g2" style="align-items:start">
-        <div>
-          <p style="font-size:13.5px;color:var(--ink2);margin:0 0 10px" data-i18n="projP">شغلك محفوظ تلقائياً على الجهاز ده، لكن الملف هو نسختك الآمنة: نزّله، واحفظه على فلاشة أو في Google Drive، وافتحه على أي جهاز تاني وكمّل من نفس النقطة بالظبط — الأقسام والصور والبيانات كلها جوّه الملف.</p>
-          <div class="row">
-            <button class="btn gold" id="btnSaveFile" data-i18n="projSave">حفظ ملف المشروع</button>
-            <button class="btn ghost" id="btnOpenFile" data-i18n="projOpen">فتح ملف مشروع</button>
-          </div>
-        </div>
-        <div class="kb" style="background:#faf7f0">
-          <h4><span class="em">▤</span> <span data-i18n="projStateT">حالة النسخة</span></h4>
-          <p style="font-size:13px;color:var(--ink2);margin:0" id="projState">—</p>
-        </div>
-      </div>
-    </div>
-
+  <!-- ============ STEP 1: SUBJECT ============ -->
+  <section class="pane" id="p1" hidden>
     <div class="card">
-      <div class="ch">
-        <h2 data-i18n="kbT">الضوابط الرسمية — مرجع الأداة</h2>
-        <span class="sub" data-i18n="kbS">كل رقم هنا مبني على مصدر منشور، ومصدره مكتوب بجانبه</span>
-        <div class="sp"></div>
-        <button class="btn ghost sm" id="btnKbToggle" data-i18n="hide">اخفي</button>
-      </div>
-      <div id="kbBox">
-        <div class="kbgrid" id="kbGrid"></div>
-        <div class="note warn" style="margin-top:12px">
-          <span class="ic"></span>
-          <div data-i18n="kbWarn">قوائم الأسئلة البحثية العشرة لكل مادة تصدر من وزارة التربية والتعليم داخل «حقيبة المشروعات البحثية» التي تُوزّع على المدارس. الأداة لا تخترع أسئلة رسمية: لو قائمة مادتك غير منشورة هنا، اكتب سؤالك بنفسك أو استخدم الاقتراحات المولّدة (وهي موسومة كاقتراحات لا كأسئلة رسمية).</div>
+      <div class="ch"><h2 data-i18n="pickT">اختار مادتك</h2>
+        <span class="sub" data-i18n="pickS">كل مادة ليها مشروعها وقايمة أسئلتها. دوس على المادة اللي هتعمل فيها المشروع.</span></div>
+      <div class="subjgrid" id="subjectCards"></div>
+      <div class="otherbox">
+        <label class="f" for="fSubjectOther" data-i18n="otherT">مادتك مش في الستة؟ اكتب اسمها هنا</label>
+        <div class="row">
+          <input class="inp" id="fSubjectOther" placeholder="مثال: الكيمياء" style="flex:1;min-width:160px">
+          <button class="btn ghost" id="btnOtherSubject" data-i18n="otherGo">كمّل بيها</button>
         </div>
       </div>
+      <div class="note info" style="margin-top:14px"><span class="ic"></span><div id="subjNote"></div></div>
     </div>
-
-    <div class="card">
-      <div class="ch"><h2 data-i18n="setupT">١ — بيانات المشروع</h2><span class="sub" data-i18n="setupS">تُحفظ تلقائياً على جهازك</span></div>
-      <div class="grid g2">
-        <div>
-          <label class="f" for="fTrack" data-i18n="fTrack">المسار الدراسي</label>
-          <select class="inp" id="fTrack"></select>
-        </div>
-        <div>
-          <label class="f" for="fSubject" data-i18n="fSubject">المادة الدراسية <span class="hint">(مشروع واحد لكل مادة)</span></label>
-          <select class="inp" id="fSubject"></select>
-          <input class="inp" id="fSubjectOther" placeholder="اكتب اسم المادة" style="margin-top:8px" hidden>
-        </div>
-      </div>
-      <div class="grid g3" style="margin-top:14px">
-        <div>
-          <label class="f" for="fSchool" data-i18n="fSchool">اسم المدرسة</label>
-          <input class="inp" id="fSchool" placeholder="مدرسة … الثانوية">
-        </div>
-        <div>
-          <label class="f" for="fTeacher" data-i18n="fTeacher">المعلم المشرف</label>
-          <input class="inp" id="fTeacher" placeholder="أ. …">
-        </div>
-        <div>
-          <label class="f" for="fYear" data-i18n="fYear">العام الدراسي</label>
-          <input class="inp" id="fYear" value="2026 / 2027">
-        </div>
-      </div>
-      <div class="grid g3" style="margin-top:14px">
-        <div>
-          <label class="f" for="fAdmin" data-i18n="fAdmin">الإدارة التعليمية</label>
-          <input class="inp" id="fAdmin" placeholder="إدارة … التعليمية">
-        </div>
-        <div>
-          <label class="f" for="fGroupName" data-i18n="fGroupName">اسم المجموعة <span class="hint">(اختياري)</span></label>
-          <input class="inp" id="fGroupName" placeholder="مجموعة …">
-        </div>
-        <div>
-          <label class="f" for="fStart" data-i18n="fStart">تاريخ بدء المشروع</label>
-          <input class="inp" id="fStart" type="date">
-        </div>
-      </div>
-      <div class="note info" style="margin-top:14px">
-        <span class="ic"></span>
-        <div>
-          <label style="display:flex;gap:9px;align-items:flex-start;cursor:pointer">
-            <input type="checkbox" id="fBlankNames" style="margin-top:3px">
-            <span data-i18n="fBlankNames">سيب أسماء الطلاب فاضية — هتتكتب بخط الإيد على النسخة المطبوعة</span>
-          </label>
-        </div>
-      </div>
-      <div class="grid g2" style="margin-top:14px">
-        <div>
-          <label class="f" for="fGroup" data-i18n="fGroup">حجم المجموعة</label>
-          <select class="inp" id="fGroup"></select>
-        </div>
-        <div>
-          <label class="f" for="fLevel" data-i18n="fLevel">حجم التقرير</label>
-          <select class="inp" id="fLevel"></select>
-        </div>
-      </div>
-      <div style="margin-top:14px">
-        <label class="f" for="fReq" data-i18n="fReq">طلبات المعلم أو ملاحظاتك <span class="hint">(اختياري — تُراعى في كل قسم)</span></label>
-        <textarea class="inp" id="fReq" rows="3" placeholder="مثال: ركّز على الواقع في محافظتي، وأضف استبياناً لـ20 طالباً، والمقدمة صفحة واحدة."></textarea>
-      </div>
-      <div class="row" style="margin-top:16px">
-        <button class="btn gold" id="btnNext1" data-i18n="next">التالي: الموضوع والخطة ←</button>
-        <span class="sub" id="setupHint" style="font-size:12.5px;color:var(--ink2)"></span>
-      </div>
-    </div>
+    <div style="display:none"><select id="fSubject"></select><select id="fTrack"></select></div>
   </section>
 
   <!-- ============ STEP 2 ============ -->
@@ -459,7 +410,8 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
         <div class="sp"></div>
         <span class="state" id="topicState" style="font-size:11.5px;padding:3px 9px;border-radius:7px;background:#eee8da;color:#7a6d55">—</span>
       </div>
-      <div class="card" id="mqCard" style="border-color:var(--navy2);background:#fdfcf8;margin-bottom:14px">
+      <details class="adv" id="mqWrap"><summary data-i18n="mqFold">عندك ورقة أسئلة من الوزارة؟ الصقها هنا (اختياري)</summary>
+      <div class="card" id="mqCard" style="border-color:var(--navy2);background:#fdfcf8;margin:12px 0 14px">
         <div class="ch"><h3 data-i18n="mqT">أسئلة الوزارة</h3>
           <span class="sub" data-i18n="mqS">الصق الأسئلة اللي مدرستك سلّمتها، واختار سؤال واحد تبني عليه</span></div>
         <div class="note info" style="margin-bottom:12px"><span class="ic"></span>
@@ -478,6 +430,7 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
         </div>
         <div id="mqList" style="margin-top:10px"></div>
       </div>
+      </details>
       <div class="note info" id="topicNote" style="margin-bottom:14px"></div>
       <div id="officialTopics" hidden>
         <label class="f" data-i18n="officialT">الأسئلة الرسمية المنشورة لهذه المادة</label>
@@ -500,6 +453,10 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
       </div>
     </div>
 
+  </section>
+
+  <!-- ============ STEP 3: PLAN + TEAM ============ -->
+  <section class="pane" id="p2b" hidden>
     <div class="card" id="planCard" hidden>
       <div class="ch"><h2 data-i18n="planT">الخطة البحثية</h2><div class="sp"></div><span class="sub" id="planMeta"></span></div>
       <div id="planBody"></div>
@@ -514,6 +471,42 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
       </div>
       <div id="membersBox"></div>
       <div class="note info" style="margin-top:12px"><span class="ic"></span><div data-i18n="rolesNote">التقييم فردي داخل المجموعة: كل طالب يُقيّم على دوره ومشاركته، ولذلك لكل عضو بحث فردي في التقرير. التوزيع المقترح هنا مبني على مراحل التقييم الخمس.</div></div>
+    </div>
+
+    <div class="card">
+      <div class="ch"><h2 data-i18n="teamT">الفريق وبيانات المدرسة</h2>
+        <span class="sub" data-i18n="teamS">دي بتتطبع على الغلاف. تقدر تسيبها فاضية وتكتبها بالإيد.</span></div>
+      <div class="grid g2">
+        <div><label class="f" for="fSchool" data-i18n="fSchool">اسم المدرسة</label>
+          <input class="inp" id="fSchool" placeholder="مدرسة … الثانوية"></div>
+        <div><label class="f" for="fTeacher" data-i18n="fTeacher">اسم المعلم المشرف</label>
+          <input class="inp" id="fTeacher" placeholder="أ. …"></div>
+      </div>
+      <div class="grid g2" style="margin-top:14px">
+        <div><label class="f" for="fGroup" data-i18n="fGroup">عدد الطلاب في الفريق</label>
+          <select class="inp" id="fGroup"></select>
+          <div class="hintline" id="groupHint"></div></div>
+        <div><label class="f" for="fLevel" data-i18n="fLevel">حجم التقرير</label>
+          <select class="inp" id="fLevel"></select></div>
+      </div>
+      <details class="adv">
+        <summary data-i18n="advT">حاجات إضافية (اختيارية)</summary>
+        <div class="grid g2" style="margin-top:12px">
+          <div><label class="f" for="fTrack" data-i18n="fTrack">المسار الدراسي</label><select class="inp" id="fTrack"></select></div>
+          <div><label class="f" for="fYear" data-i18n="fYear">العام الدراسي</label><input class="inp" id="fYear" value="2026 / 2027"></div>
+          <div><label class="f" for="fAdmin" data-i18n="fAdmin">الإدارة التعليمية</label><input class="inp" id="fAdmin" placeholder="إدارة … التعليمية"></div>
+          <div><label class="f" for="fGroupName" data-i18n="fGroupName">اسم المجموعة</label><input class="inp" id="fGroupName" placeholder="مجموعة …"></div>
+          <div><label class="f" for="fStart" data-i18n="fStart">تاريخ بدء المشروع</label><input class="inp" id="fStart" type="date"></div>
+        </div>
+        <div style="margin-top:12px">
+          <label class="f" for="fReq" data-i18n="fReq">في حاجة معلمك طالبها؟ (اختياري)</label>
+          <textarea class="inp" id="fReq" rows="3" placeholder="مثال: ركّز على الواقع في محافظتي، وأضف استبيان لـ٢٠ طالب."></textarea>
+        </div>
+        <label style="display:flex;gap:9px;margin-top:12px;cursor:pointer">
+          <input type="checkbox" id="fBlankNames" style="margin-top:4px">
+          <span data-i18n="fBlankNames">سيب أسماء الطلاب فاضية — هتتكتب بالإيد على النسخة المطبوعة</span>
+        </label>
+      </details>
     </div>
   </section>
 
@@ -594,10 +587,53 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
       <div id="auditBox"></div>
       <div class="ch" style="margin-top:18px"><h3>قائمة تسليم نهائية</h3></div>
       <div id="checklist"></div>
+      <div class="card projcard" style="margin-top:16px">
+        <div class="ch"><h3 data-i18n="projT">ملف المشروع</h3>
+          <span class="sub" data-i18n="projS">احفظ شغلك في ملف وافتحه على أي جهاز</span></div>
+        <p style="font-size:13.5px;color:var(--ink2);margin:0 0 10px" data-i18n="projP">شغلك محفوظ تلقائياً على الجهاز ده، لكن الملف هو نسختك الآمنة: نزّله على فلاشة أو Google Drive، وافتحه على أي جهاز تاني وكمّل من نفس النقطة.</p>
+        <div class="row">
+          <button class="btn gold sm" id="btnSaveFile" data-i18n="projSave">حفظ ملف المشروع</button>
+          <button class="btn ghost sm" id="btnOpenFile" data-i18n="projOpen">فتح ملف مشروع</button>
+          <span class="sub" id="projState" style="font-size:12.5px;color:var(--ink2)">—</span>
+        </div>
+      </div>
       <div class="note warn" style="margin-top:14px"><span class="ic"></span><div id="finalWarn">راجع المراجع واحداً واحداً، وتأكد أن اسمك واسم مدرستك صحيحان، وأن بيانات الاستبيان/التجربة حقيقية من عندك لا مولّدة.</div></div>
     </div>
   </section>
+  <!-- ============ REFERENCE (behind "اعرف أكتر") ============ -->
+  <section class="pane" id="refs" hidden>
+    <div class="card">
+      <div class="ch"><h2 data-i18n="refsT">قواعد الوزارة والتقييم</h2><div class="sp"></div>
+        <button class="btn ghost sm" id="btnRefsBack" data-i18n="backFlow">رجوع للخطوات</button></div>
+      <p class="sub" data-i18n="refsS">ده المرجع اللي الأداة ماشية عليه، ومصدر كل رقم مكتوب جنبه. مش لازم تقراه عشان تستخدم الأداة.</p>
+      <div class="kbgrid" id="kbGrid"></div>
+      <div id="refTables" style="margin-top:16px"></div>
+    </div>
+    <div class="card reqcard" id="reqCard">
+      <div class="ch">
+        <h2 data-i18n="reqT">متطلبات الوزارة</h2>
+        <span class="sub" data-i18n="reqS">دي اللي هتتقيّم عليها</span>
+      </div>
+      <div id="reqBox"></div>
+      <div class="note info" style="margin-top:12px">
+        <span class="ic"></span>
+        <div>
+          <span data-i18n="reqSrc">المصدر: </span>
+          <a href="https://www.cairo24.com/2543341" target="_blank" rel="noopener">cairo24.com/2543341</a>
+          <span data-i18n="reqSrc2"> — تغطية صحفية لضوابط مشروعات البكالوريا. الأرقام الرسمية النهائية بيد مدرستك، ولو حصل اختلاف اتبع تعليمات المدرسة.</span>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
+
+<div class="navbar" id="navBar" hidden>
+  <div class="navbar-in">
+    <button class="btn ghost sm" id="btnBack" data-i18n="back">رجوع</button>
+    <div class="prog"><b id="progTxt">خطوة ١ من ٦</b><span id="progName">مادتك</span></div>
+    <button class="btn gold" id="btnPrimary">التالي</button>
+  </div>
+</div>
 
 <div class="gen" id="genbar" hidden>
   <div class="gen-row">
@@ -926,6 +962,61 @@ const T = {
 };
 let LANG = "ar";
 const t = k => (T[k] ? (T[k][LANG] || T[k].ar) : k);
+
+/* v12 — plain Egyptian labels for the guided flow (overrides the older wording) */
+Object.assign(T,{
+  step1:{ar:"مادتك",en:"Subject"}, step2:{ar:"الموضوع",en:"Topic"}, step3:{ar:"الخطة والفريق",en:"Plan & team"},
+  step4:{ar:"التقرير",en:"Report"}, step5:{ar:"العرض",en:"Presentation"}, step6:{ar:"الفحص والتسليم",en:"Check & submit"},
+  next:{ar:"التالي: اختار الموضوع ←",en:"Next: pick a topic →"},
+  toReport:{ar:"التالي: نكتب التقرير ←",en:"Next: write the report →"},
+  reportT:{ar:"التقرير البحثي",en:"The report"},
+  reportS:{ar:"كل قسم بيظهر أول ما يخلص، وتقدر تعدّل فيه بالكتابة عليه.",en:"Each section appears when it is ready; click any text to edit it."},
+  presT:{ar:"العرض والمناقشة",en:"Presentation and discussion"},
+  expT:{ar:"الفحص والتسليم",en:"Check and submit"},
+  topicT:{ar:"اختار الموضوع",en:"Pick your topic"},
+  planT:{ar:"الخطة البحثية",en:"The research plan"},
+  rolesT:{ar:"مين بيعمل إيه؟",en:"Who does what?"},
+  fTrack:{ar:"المسار الدراسي (اختياري)",en:"Study track (optional)"},
+  fGroup:{ar:"عدد الطلاب في الفريق",en:"Students in the team"},
+  fLevel:{ar:"التقرير كامل ولا مختصر؟",en:"Full report or a shorter one?"},
+  fReq:{ar:"في حاجة معلمك طالبها؟ (اختياري)",en:"Anything your teacher asked for? (optional)"},
+  fSchool:{ar:"اسم المدرسة",en:"School name"},
+  fTeacher:{ar:"اسم المعلم المشرف",en:"Supervising teacher"},
+  fBlankNames:{ar:"سيب أسماء الطلاب فاضية — هتتكتب بالإيد على النسخة المطبوعة",en:"Leave student names blank — write them by hand on the printed copy"},
+  projS:{ar:"احفظ شغلك في ملف، وافتحه على أي جهاز",en:"Save your work to a file and open it on any device"},
+  startT:{ar:"مشروعك البحثي هنعمله مع بعض",en:"Let's build your research project"},
+  startP:{ar:"من «مش عارف أبدأ منين» لتقرير كامل وعرض جاهز للتسليم. مش محتاج تسجيل، ومجاني بالكامل.",en:"From “I don't know where to start” to a full report and a ready presentation. No sign-up, completely free."},
+  start1:{ar:"اختار مادتك من ست مواد",en:"Pick your subject from six"},
+  start2:{ar:"اختار موضوع من أسئلة الوزارة",en:"Pick a topic from the ministry questions"},
+  start3:{ar:"نطلّع التقرير والعرض وتنزّلهم PDF أو Word",en:"We build the report and the presentation, you download them as PDF or Word"},
+  startBtn:{ar:"يلا نبدأ",en:"Let's start"},
+  startOpen:{ar:"عندي مشروع محفوظ — افتحه",en:"I have a saved project — open it"},
+  startRefs:{ar:"قواعد الوزارة والتقييم",en:"Ministry rules and assessment"},
+  startNote:{ar:"شغلك بيتحفظ أوتوماتيك على جهازك، وتقدر تنزّله ملف في أي وقت.",en:"Your work saves automatically on this device, and you can download it as a file any time."},
+  pickT:{ar:"اختار مادتك",en:"Pick your subject"},
+  pickS:{ar:"كل مادة ليها مشروعها وقايمة أسئلتها. دوس على المادة اللي هتعمل فيها المشروع.",en:"Each subject has its own project and question list. Tap the subject you are doing the project in."},
+  otherT:{ar:"مادتك مش في الستة؟ اكتب اسمها هنا",en:"Your subject is not one of the six? Type it here"},
+  otherGo:{ar:"كمّل بيها",en:"Continue with it"},
+  teamT:{ar:"الفريق وبيانات المدرسة",en:"The team and school details"},
+  teamS:{ar:"دي بتتطبع على الغلاف. تقدر تسيبها فاضية وتكتبها بالإيد.",en:"These print on the cover. You can leave them blank and write them by hand."},
+  mqFold:{ar:"عندك ورقة أسئلة من الوزارة؟ الصقها هنا (اختياري)",en:"Got a question sheet from the ministry? Paste it here (optional)"},
+  refsT:{ar:"قواعد الوزارة والتقييم",en:"Ministry rules and assessment"},
+  refsS:{ar:"ده المرجع اللي الأداة ماشية عليه، ومصدر كل رقم مكتوب جنبه. مش لازم تقراه عشان تستخدم الأداة.",en:"This is the reference the tool follows, with a source next to every figure. You do not need it to use the tool."},
+  refsBtn:{ar:"قواعد الوزارة",en:"Ministry rules"},
+  backFlow:{ar:"رجوع للخطوات",en:"Back to the steps"},
+  back:{ar:"رجوع",en:"Back"},
+  advT:{ar:"حاجات إضافية (اختيارية)",en:"Extra details (optional)"}
+});
+
+/* v12 — the six subjects that carry official question lists, in one flat list */
+const SUBJECTS=[
+  {ar:"اللغة العربية",en:"Arabic"},
+  {ar:"التاريخ الوطني",en:"National history"},
+  {ar:"البرمجة والذكاء الاصطناعي",en:"Programming & AI"},
+  {ar:"الرياضيات",en:"Mathematics"},
+  {ar:"الفيزياء",en:"Physics"},
+  {ar:"اللغة الإنجليزية",en:"English"}
+];
 const L = o => (typeof o === "string" ? o : (o && (o[LANG] || o.ar)) || "");
 
 /* ---------- 4. STATE ---------- */
@@ -1349,7 +1440,8 @@ function applyLang(){
   document.documentElement.dir = LANG==="ar"?"rtl":"ltr";
   $$("[data-i18n]").forEach(el=>{ const v=t(el.dataset.i18n); if(/<b>|<\/b>/.test(v)) el.innerHTML=v; else el.textContent=v });
   $("#btnLang").textContent = LANG==="ar"?"EN":"ع";
-  $("#btnKbToggle").textContent = $("#kbBox").hidden?t("show"):t("hide");
+  const kbt=$("#btnKbToggle"); if(kbt){ const kb=$("#kbBox"); kbt.textContent = (kb&&kb.hidden)?t("show"):t("hide") }
+  renderSubjectCards();
   try{ fillSelects(); renderChoiceSelects(); renderMembers(); refreshAll() }catch(e){ console.warn("render",e) }
 }
 function srcChip(key){
@@ -1395,16 +1487,50 @@ function fillSelects(){
   tr.value=S.track||"med";
   fillSubjects();
 }
+function subjectNames(){
+  const names=SUBJECTS.map(x=>x.ar);
+  KB.tracks.forEach(t=>t.subs.forEach(x=>{ if(!names.includes(x.ar)) names.push(x.ar) }));
+  return names;
+}
 function fillSubjects(){
   const sb=$("#fSubject"), other=$("#fSubjectOther");
-  const tr=KB.tracks.find(x=>x.id===S.track);
-  if(!tr){ sb.innerHTML='<option>—</option>'; return }
-  sb.innerHTML = tr.subs.map(x=>'<option value="'+esc(x.ar)+'">'+esc(L(x))+'</option>').join("")+
-    '<option value="__other">'+esc(LANG==="ar"?"مادة أخرى…":"Other…")+'</option>';
-  sb.value = S.subject && tr.subs.some(x=>x.ar===S.subject) ? S.subject : tr.subs[0].ar;
-  S.subject = sb.value;
-  other.hidden = S.subject!=="__other";
-  other.value = S.subjectOther||"";
+  const names=subjectNames();
+  if(sb){
+    if(sb.dataset.built!=="1"){
+      sb.innerHTML=names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join("")+
+        '<option value="__other">'+esc(LANG==="ar"?"مادة أخرى…":"Other subject…")+'</option>';
+      sb.dataset.built="1";
+    }
+    const keep=S.subject||"";
+    if(names.includes(keep)||keep==="__other") sb.value=keep;
+    else { sb.value=names[0]; S.subject=sb.value }
+  }
+  if(other) other.value=S.subjectOther||"";
+}
+function subjectCardsHtml(){
+  const ar=LANG==="ar";
+  return SUBJECTS.map(s=>{
+    const items=KB.officialQuestions[s.ar]||[];
+    const on=S.subject===s.ar;
+    const src=officialSrc(s.ar)||"";
+    const kind=/وزارة/.test(src)?(ar?"أسئلة وزارية":"Ministry questions"):(ar?"أسئلة وثيقة طلاب الجمهورية":"Students-community document");
+    return '<button class="subjcard'+(on?' on':'')+'" data-subj="'+esc(s.ar)+'">'+
+      '<span class="sn">'+esc(ar?s.ar:s.en)+'</span>'+
+      '<span class="sc">'+items.length+(ar?" مشروع":" projects")+'</span>'+
+      '<span class="ss">'+esc(kind)+'</span></button>';
+  }).join("");
+}
+function renderSubjectCards(){
+  const box=$("#subjectCards"); if(!box) return;
+  const ar=LANG==="ar";
+  box.innerHTML=subjectCardsHtml();
+  const total=SUBJECTS.reduce((a,s)=>a+((KB.officialQuestions[s.ar]||[]).length),0);
+  const note=$("#subjNote");
+  if(note) note.innerHTML = ar
+    ? "الست مواد دي فيها <b>"+total+"</b> مشروع رسمي جوّه الأداة، وكل مشروع مكتوب بنصه زي ما جه في ورق الوزارة. لو مادتك مش موجودة، اكتب اسمها فوق وكمّل بسؤالك."
+    : "These six subjects carry <b>"+total+"</b> official projects inside the tool, each copied word for word from the ministry papers. If your subject is missing, type its name above and continue with your own question.";
+  const gh=$("#groupHint");
+  if(gh) gh.textContent = ar? ("إطار الوزارة بيقول ٤–٥ طلاب. عندك دلوقتي "+S.members.length+".") : ("The framework says 4-5 students. You have "+S.members.length+" now.");
 }
 function renderMembers(){
   const box=$("#membersBox");
@@ -1668,7 +1794,9 @@ function planJob(){
     : ctxBlock()+"\n\n"+heads+"\n\nWrite a short research plan (400–600 words): one clear main question, 3 sub-questions, 3–4 operational objectives, a proposed methodology in bullets, and a work plan across the six sessions (December–March). No invented numbers; put [S#] after any general claim.\nGroup members and roles:\n"+membersCtx());
   return {label:ar?"الخطة البحثية":"Research plan",maxTokens:1400,
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
-    apply:(text)=>{ S.plan=clean(text); save(); renderPlan(); }};
+    apply:(text)=>{ S.plan=clean(text); save(); renderPlan();
+      // the plan lives on the next step: take the student there instead of leaving an empty screen
+      if(S.step===2 && S.plan){ setTimeout(()=>{ try{ go(3) }catch(e){} },400) } }};
 }
 function stripLeadTitle(t,id){
   const sec=SECTIONS.find(s=>s.id===id); if(!sec) return t;
@@ -2696,7 +2824,7 @@ function renderAudit(){
   if(gaps) todos.push(ar?"فيه "+gaps+" فراغ بيانات لازم تملاه من عملك":"There are "+gaps+" data gaps to fill from your own work");
   if(unsourced) todos.push(ar?"فيه "+unsourced+" رقم/سنة بلا مصدر — شغّل فحص الدقة":"There are "+unsourced+" figures or years without a source — run the accuracy check");
   if(!S.pres) todos.push(ar?"ولّد العرض التقديمي":"Generate the presentation");
-  if(S.members.length<4||S.members.length>5) todos.push(ar?"إطار الوزارة بيقول ٤–٥ أعضاء في الفريق، وإنت عندك "+S.members.length+" — ظبط العدد أو أكّده مع معلمك":"The ministry framework says 4-5 members per team; you have "+S.members.length+" — fix it or confirm with your teacher");  box.innerHTML='<div class="grid g2" style="margin-bottom:14px">'+
+  if(S.members.length<4||S.members.length>5) todos.push(ar?"إطار الوزارة بيقول ٤–٥ أعضاء في الفريق، وإنت عندك "+S.members.length+" — ظبط العدد أو أكّده مع معلمك":"The ministry framework says 4-5 members per team; you have "+S.members.length+" — fix it or confirm with your teacher");  box.innerHTML='<div class="grid g2" style="margin-bottom:14px;align-items:start">'+
       '<div class="scorebox"><div class="score">'+score+'<span>%</span></div><div>'+(ar?"جاهزية التسليم":"Submission readiness")+'</div></div>'+
       '<div class="statbox"><div><b>'+words+'</b> '+(ar?"كلمة":"words")+'</div><div><b>'+cites+'</b> '+(ar?"مصدر":"sources")+'</div>'+
       '<div><b>'+gaps+'</b> '+(ar?"فراغ بيانات":"data gaps")+'</div><div><b>'+unsourced+'</b> '+(ar?"بلا مصدر":"unsourced")+'</div></div>'+
@@ -2704,37 +2832,117 @@ function renderAudit(){
     '<table class="tbl">'+stages.map(s=>'<tr><td style="width:26px">'+(s.ok?"✓":"—")+'</td><td>'+esc(ar?s.ar:s.en)+'</td></tr>').join("")+'</table>'+
     (todos.length?'<h3 style="margin-top:14px">'+(ar?"ناقص عشان تسلّم":"To finish")+'</h3><ul style="font-size:13.5px;color:var(--ink2)">'+
       todos.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>':'<div class="note ok" style="margin-top:12px"><span class="ic"></span><div>'+(ar?"كل حاجة جاهزة — راجع المراجع والبيانات قبل الطباعة.":"Everything is in place — review sources and data before printing.")+'</div></div>')+
-    critHtml;
+    '<details class="adv" style="margin-top:16px"><summary>'+(ar?"شوف المعايير الـ١٥ وأوزان المراحل (مرجع)":"See the 15 criteria and the stage weights (reference)")+'</summary>'+critHtml+'</details>';
 }
 
 /* =========================================================
    9. NAV + EVENTS + INIT
    ========================================================= */
+const PANES={1:"p1",2:"p2",3:"p2b",4:"p3",5:"p4",6:"p5"};
+const STEPN={1:{ar:"مادتك",en:"Your subject"},2:{ar:"الموضوع",en:"Topic"},3:{ar:"الخطة والفريق",en:"Plan and team"},
+  4:{ar:"التقرير",en:"Report"},5:{ar:"العرض",en:"Presentation"},6:{ar:"الفحص والتسليم",en:"Check and submit"}};
+function barLabel(step){
+  const ar=LANG==="ar";
+  return ({1:ar?"التالي: اختار الموضوع":"Next: pick a topic",
+    2:ar?"التالي: ابنِ الخطة":"Next: build the plan",
+    3:ar?"التالي: نكتب التقرير":"Next: write the report",
+    4:ar?"التالي: العرض التقديمي":"Next: the presentation",
+    5:ar?"التالي: الفحص والتسليم":"Next: check and submit",
+    6:ar?"نزّل التقرير PDF":"Download the report PDF"})[step] || (ar?"التالي":"Next");
+}
+function updateBar(){
+  const ar=LANG==="ar", s=S.step||1;
+  const pt=$("#progTxt"), pn=$("#progName"), pb=$("#btnPrimary");
+  if(pt) pt.textContent = ar? ("خطوة "+s+" من ٦") : ("Step "+s+" of 6");
+  if(pn) pn.textContent = ar? STEPN[s].ar : STEPN[s].en;
+  if(pb) pb.textContent = barLabel(s);
+}
 function go(step){
-  S.step=step; save();
-  [1,2,3,4,5].forEach(n=>{ $("#p"+n).hidden = n!==step });
+  step=+step; if(isNaN(step)) step=1;
+  if(step===0){ S.started=false; save() }
+  const started=!!S.started;
+  if(!started) step=S.step||1; else S.step=step;
+  save();
+  const st=$("#start"); if(st) st.hidden=started;
+  const nav=$("#steps"); if(nav) nav.hidden=!started;
+  const bar=$("#navBar"); if(bar) bar.hidden=!started;
+  const refs=$("#refs"); if(refs) refs.hidden=true;
+  Object.keys(PANES).forEach(k=>{ const el=$("#"+PANES[k]); if(el) el.hidden=(!started)||(+k!==step) });
   $$(".stp").forEach(b=>{ const n=+b.dataset.step;
     b.setAttribute("aria-current", n===step?"true":"false"); b.classList.toggle("done", n<step) });
-  if(step===2) refreshAll();
-  if(step===5) renderAudit();
+  if(started&&step===2) refreshAll();
+  if(started&&step===3) renderMembers();
+  if(started&&step===6) renderAudit();
+  updateBar();
   window.scrollTo({top:0,behavior:"smooth"});
+}
+function openRefs(){
+  Object.keys(PANES).forEach(k=>{ const el=$("#"+PANES[k]); if(el) el.hidden=true });
+  const st=$("#start"); if(st) st.hidden=true;
+  const bar=$("#navBar"); if(bar) bar.hidden=true;
+  const refs=$("#refs"); if(refs) refs.hidden=false;
+  renderRefs(); renderKB();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function renderRefs(){
+  const box=$("#refTables"); if(!box) return;
+  const ar=LANG==="ar";
+  const SW=[[ar?"الإعداد والخطة":"Set-up and plan",15],[ar?"جمع المعلومات":"Gathering information",15],
+    [ar?"التحليل":"Analysis",20],[ar?"النتائج":"Results",15],[ar?"المنتج النهائي":"Final product",20],[ar?"العرض":"Presentation",15]];
+  const w='<div style="font-size:12.5px;font-weight:800;margin-bottom:6px">'+(ar?"أوزان المراحل الست الرسمية — إطار الوزارة صفحة ١٨":"Official weights of the six stages — framework page 18")+'</div>'+
+    '<table class="tbl">'+SW.map(([n,p])=>'<tr><td style="font-size:12.5px">'+esc(n)+'</td><td class="pct">'+p+'%</td></tr>').join("")+
+    '<tr><td style="font-weight:800;background:#f4f0e6">'+(ar?"الإجمالي":"Total")+'</td><td class="pct" style="background:#f4f0e6">100%</td></tr></table>';
+  const AXR=[
+    {ar:"خطة البحث",en:"Research plan",w:13.3,n:2},{ar:"جمع المادة والمنهجية",en:"Material and method",w:13.3,n:3},
+    {ar:"التنفيذ والتعاون",en:"Implementation and collaboration",w:13.3,n:2},{ar:"التحليل والنتائج",en:"Analysis and results",w:20,n:3},
+    {ar:"المنتج النهائي",en:"Final product",w:20,n:2},{ar:"العرض والتأمل",en:"Presentation and reflection",w:20,n:3}];
+  const c='<div style="font-size:12.5px;font-weight:800;margin-bottom:6px">'+(ar?"المعايير الـ١٥ في ٦ محاور — إطار الوزارة صفحة ١٣":"The 15 criteria in six axes — framework page 13")+'</div>'+
+    '<table class="tbl">'+AXR.map(a=>'<tr><td style="font-size:12.5px">'+esc(ar?a.ar:a.en)+'</td><td class="pct">'+a.n+' '+(ar?"معيار":"criteria")+'</td><td class="pct">'+a.w+'%</td></tr>').join("")+
+    '<tr><td style="font-weight:800;background:#f4f0e6">'+(ar?"الإجمالي":"Total")+'</td><td class="pct" style="background:#f4f0e6">15</td><td class="pct" style="background:#f4f0e6">100%</td></tr></table>'+
+    '<div class="sub" style="font-size:11.5px;color:var(--ink2);margin-top:6px">'+(ar?"التقييم موزّع على ٦ مراحل، مش على المنتج النهائي وحده. أوراق المواد بتطبع ٥ مراحل، والإطار التشغيلي بيطبع ٦ — الأداة ماشية على الست، والمعلم هو المرجع الأخير.":"The mark is spread over six stages, not the final product alone. Subject sheets print five stages, the framework prints six; the tool follows the six, and your teacher is the final reference.")+'</div>';
+  box.innerHTML='<div class="grid g2" style="align-items:start"><div>'+w+'</div><div>'+c+'</div></div>';
+}
+function primaryAction(){
+  const s=S.step||1, ar=LANG==="ar";
+  if(s===1){
+    if(!S.subject||S.subject==="__other"){ toast(ar?"اختار مادة الأول من الكروت":"Pick a subject from the cards first"); return }
+    go(2); return;
+  }
+  if(s===2){
+    const el=$("#fTopic"); const v=((el&&el.value)||S.topic||"").trim();
+    if(!v){ toast(ar?"اختار موضوع من القايمة، أو اكتب سؤالك في الخانة اللي تحت":"Pick a topic from the list, or type your question in the box below");
+      if(el){ el.scrollIntoView({block:"center"}); el.focus() } return }
+    S.topic=v; save(); buildPlan(); return;
+  }
+  if(s===3){
+    if(!S.plan){ toast(ar?"الخطة لسه بتتكتب — استنى ثانية":"The plan is still being written — one moment"); return }
+    syncIndividuals(); go(4); renderSections(); return;
+  }
+  if(s===4){
+    const any=(typeof SECTIONS!=="undefined")&&SECTIONS.some(x=>S.sections[x.id]&&S.sections[x.id].text);
+    if(!any){ toast(ar?"اضغط «ولّد المشروع كامل» فوق، وبعد ما يخلص نكمّل":"Press “Generate the whole project” above, then we carry on");
+      const b=$("#btnGenAll"); if(b) b.scrollIntoView({block:"center"}); return }
+    go(5); return;
+  }
+  if(s===5){ go(6); return }
+  if(s===6){ const b=$("#btnPrint2"); if(b) b.click(); return }
 }
 function bind(){
   $$(".stp").forEach(b=>b.onclick=()=>go(+b.dataset.step));
   $("#btnLang").onclick=()=>{ LANG=LANG==="ar"?"en":"ar"; S.lang=LANG; save(); applyLang(); go(S.step||1) };
-  $("#btnKbToggle").onclick=()=>{ const b=$("#kbBox"); b.hidden=!b.hidden; $("#btnKbToggle").textContent=b.hidden?t("show"):t("hide") };
+  const bKb=$("#btnKbToggle"); if(bKb) bKb.onclick=()=>{ const b=$("#kbBox"); if(!b) return; b.hidden=!b.hidden; bKb.textContent=b.hidden?t("show"):t("hide") };
   $("#btnHelp").onclick=()=>{
     const ar=LANG==="ar";
     $("#modalT").textContent=ar?"كيف تستخدم «مُنجِز»":"How to use Munjez";
     $("#modalB").innerHTML=mdToHtml(ar?
-      "### الخطوات\n- **١) الإعداد:** المسار والمادة واسم المدرسة والمعلم وحجم المجموعة.\n- **٢) الموضوع:** اختار سؤالاً أو اكتب سؤالك، ثم «ابنِ الخطة البحثية».\n- **٣) التقرير:** «ولّد المشروع كامل». كل قسم يظهر أول ما يخلص، وبعده **فحص دقة تلقائي** يراجع الأرقام والمصادر ويقولك عدّل إيه. عدّل النص مباشرة بالكتابة عليه.\n- **٤) العرض:** ولّد السلايدات ونص كلام كل عضو، وصدّرها PowerPoint.\n- **٥) التسليم:** فحص ما قبل التسليم، ثم PDF أو Word.\n### الدقة\n- الذكاء الاصطناعي مسموح له يستشهد بـ "+LIB.length+" مصدراً موثقاً بس، وممنوع يكتب أي رابط من عنده.\n- أي رقم أو سنة أو نتيجة مش مدعومة بمصدر بتتشال في فحص الدقة.\n- بياناتك الميدانية إنت اللي بتكتبها في جدول، والأداة بترسمها وتستخدمها في التحليل — مش بتخترع أرقام.\n### الوقت\n- الخدمة المجانية: طلب واحد كل ٤٥ ثانية. المشروع الكامل مع الفحص حوالي ١١ دقيقة. اقفل الصفحة عادي وارجع تكمل."
-      :"### Steps\n- **1) Setup:** track, subject, school, teacher, group size.\n- **2) Topic:** pick or write your question, then “Build the research plan”.\n- **3) Report:** “Generate the whole project”. Each section appears when ready, followed by an **automatic accuracy check** that reviews figures and sources and tells you what it fixed. Edit any text by typing on it.\n- **4) Presentation:** generate slides and speaking notes, export to PowerPoint.\n- **5) Submission:** pre-submission check, then PDF or Word.\n### Accuracy\n- The AI may only cite the "+LIB.length+" verified sources, and may never write its own links.\n- Any figure, year or result without a source is removed by the accuracy check.\n- Your field data is entered by you in a table; the tool charts it and uses it — it never invents numbers.\n### Time\n- Free service: one request every 45 seconds. A full project with checks is about 11 minutes. You can close the page and resume.");
+      "### الخطوات (٦ خطوات)\n- **١) مادتك:** دوس على المادة اللي هتعمل فيها المشروع — ست مواد، وكل واحدة ليها مشاريعها.\n- **٢) الموضوع:** اختار مشروع من قايمة الوزارة، أو اكتب سؤالك بنفسك.\n- **٣) الخطة والفريق:** الأداة بتكتب الخطة، وإنت تكتب أسماء الفريق والمدرسة.\n- **٤) التقرير:** اضغط «ولّد المشروع كامل». كل قسم بيظهر أول ما يخلص، وتقدر تعدّل فيه بالكتابة عليه.\n- **٥) العرض:** سلايدات ونص كلام كل عضو، وتصدّرها PowerPoint.\n- **٦) الفحص والتسليم:** فحص التسليم، وبعدها PDF أو Word.\n### الأزرار اللي تحت\n- زرار «التالي» في الشريط اللي تحت الشاشة هو الخطوة اللي بعدها. «رجوع» بيرجّعك خطوة.\n- «قواعد الوزارة» فيها كل الجداول والأرقام الرسمية — مش لازم تفتحها عشان تشتغل.\n### الدقة\n- الذكاء الاصطناعي مسموح له يستشهد بـ "+LIB.length+" مصدراً موثقاً بس، وممنوع يكتب أي رابط من عنده.\n- أي رقم أو سنة مش مدعومة بمصدر بتتشال في فحص الدقة.\n- بياناتك الميدانية إنت اللي بتكتبها في الجدول، والأداة بترسمها وتستخدمها — مش بتخترع أرقام.\n### الوقت\n- الخدمة المجانية: طلب واحد كل ٤٥ ثانية. المشروع الكامل مع الفحص حوالي ١١ دقيقة. اقفل الصفحة وارجع تكمل عادي."
+      :"### Six steps\n- **1) Your subject:** tap the subject you are doing the project in — six subjects, each with its own projects.\n- **2) Topic:** pick a ministry project, or write your own question.\n- **3) Plan and team:** the tool writes the plan; you type the team names and school.\n- **4) Report:** press “Generate the whole project”. Each section appears when ready and you can edit it by typing on it.\n- **5) Presentation:** slides and speaking notes per member, exported to PowerPoint.\n- **6) Check and submit:** the pre-submission check, then PDF or Word.\n### The bar at the bottom\n- “Next” is the following step. “Back” takes you one step back.\n- “Ministry rules” holds every official table and figure — you never need it to work.\n### Accuracy\n- The AI may only cite the "+LIB.length+" verified sources, and may never write its own links.\n- Any figure or year without a source is removed by the accuracy check.\n- Your field data is entered by you; the tool charts it and uses it — it never invents numbers.\n### Time\n- Free service: one request every 45 seconds. A full project with checks is about 11 minutes. You can close the page and resume.");
     $("#modal").hidden=false;
   };
   $("#modalX").onclick=()=>{ $("#modal").hidden=true };
   $("#modal").onclick=e=>{ if(e.target.id==="modal") $("#modal").hidden=true };
   $("#fTrack").onchange=e=>{ S.track=e.target.value; fillSubjects(); save(); renderTopics() };
-  $("#fSubject").onchange=e=>{ const prev=S.subject; S.subject=e.target.value; $("#fSubjectOther").hidden=S.subject!=="__other";
+  $("#fSubject").onchange=e=>{ const prev=S.subject; S.subject=e.target.value;
     if(S.subject!==prev){ S.topic=""; S.mainQuestion=""; S.angles=[]; S.variables=""; S.topicSource=""; const ft=$("#fTopic"); if(ft) ft.value=""; }
     save(); renderTopics() };
   $("#fSubjectOther").oninput=e=>{ S.subjectOther=e.target.value; save() };
@@ -2769,9 +2977,30 @@ function bind(){
     S.group=S.members.length; $("#fGroup").value=String(S.group);
     syncIndividuals(); save(); renderMembers();
   };
-  $("#btnNext1").onclick=()=>{ save(); go(2) };
+  const bNext1=$("#btnNext1"); if(bNext1) bNext1.onclick=()=>{ save(); go(2) };
+  const bStart=$("#btnStart"); if(bStart) bStart.onclick=()=>{ S.started=true; save(); go(1) };
+  const bStartOpen=$("#btnStartOpen"); if(bStartOpen) bStartOpen.onclick=()=>{ const b=$("#btnOpenFile"); if(b) b.click() };
+  const bStartRefs=$("#btnStartRefs"); if(bStartRefs) bStartRefs.onclick=openRefs;
+  const bRefs=$("#btnRefs"); if(bRefs) bRefs.onclick=openRefs;
+  const bRefsBack=$("#btnRefsBack"); if(bRefsBack) bRefsBack.onclick=()=>go(S.step||1);
+  const bBack=$("#btnBack"); if(bBack) bBack.onclick=()=>{ const s=S.step||1; if(s<=1){ go(0) } else go(s-1) };
+  const bPrimary=$("#btnPrimary"); if(bPrimary) bPrimary.onclick=primaryAction;
+  const bOther=$("#btnOtherSubject"); if(bOther) bOther.onclick=()=>{
+    const v=($("#fSubjectOther").value||"").trim();
+    if(!v){ toast(LANG==="ar"?"اكتب اسم المادة الأول":"Type the subject name first"); return }
+    S.subjectOther=v; S.subject="__other"; S.topic=""; S.mainQuestion=""; S.angles=[]; S.variables=""; S.topicSource="";
+    const ft=$("#fTopic"); if(ft) ft.value="";
+    save(); renderTopics(); go(2);
+  };
+  const sCards=$("#subjectCards"); if(sCards) sCards.addEventListener("click",e=>{
+    const c=e.target.closest("[data-subj]"); if(!c) return;
+    const v=c.dataset.subj;
+    if(S.subject!==v){ S.topic=""; S.mainQuestion=""; S.angles=[]; S.variables=""; S.topicSource=""; const ft=$("#fTopic"); if(ft) ft.value="" }
+    S.subject=v; S.subjectOther=""; save();
+    renderSubjectCards(); renderTopics(); go(2);
+  });
   $("#btnPlan").onclick=()=>buildPlan();
-  $("#btnToReport").onclick=()=>{ syncIndividuals(); go(3); renderSections() };
+  $("#btnToReport").onclick=()=>{ syncIndividuals(); go(4); renderSections() };
   $("#btnSuggestTopics").onclick=suggestTopics;
   $("#btnMqParse").onclick=parseOfficialQs;
   $("#mqInput").oninput=()=>{ save() };
@@ -2846,7 +3075,9 @@ function bind(){
   if(!S.individual||!S.individual.length) syncIndividuals();
   renderMembers(); bind(); applyLang(); go(S.step||1); buildPrintDoc();
   dot("dotNet", navigator.onLine?"g":"r"); dot("dotSave", had?"g":""); dot("dotAi","g");
-  $("#kbBox").hidden=false; $("#btnKbToggle").textContent=t("hide");
+  const kbEl=$("#kbBox"); if(kbEl) kbEl.hidden=false;
+  const kbT=$("#btnKbToggle"); if(kbT) kbT.textContent=t("hide");
+  renderSubjectCards(); updateBar();
   window.__ok=true;
 })();
 </script>
