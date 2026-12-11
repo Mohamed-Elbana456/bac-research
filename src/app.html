@@ -1480,6 +1480,33 @@ function wordBudget(){
   if(S.level==="long") return {min:5000,max:6500,target:6000};
   return {min:3000,max:5000,target:4600};
 }
+/* The ministry range covers the whole research file, so the counter that the guard and the harness
+   trust has to count everything that prints: the twelve shared sections, the five individual student
+   sections, the simulator annex and the presentation plan. */
+function printedWords(){
+  let n=reportWords();
+  (S.individual||[]).forEach(function(m){ n+=wordCount((m||{}).text) });
+  try{ n+=wordCount(simNoteHtml(paperAr()).replace(/<[^>]*>/g," ")) }catch(e){}
+  try{ n+=presPaperWords() }catch(e){}
+  return n;
+}
+/* the plan printed in the paper is one page; the full guide stays in S.pres for the deck */
+function presPaperLines(){
+  const raw=String(S.pres||"");
+  if(!raw.trim()) return "";
+  const lines=raw.split("\n").map(function(l){ return l.trim() }).filter(Boolean);
+  const out=[]; let n=0;
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i].replace(/^#{1,6}\s*/,"").replace(/^[-•*]\s*/,"");
+    if(!l) continue;
+    const w=l.split(/\s+/).filter(Boolean).length;
+    if(n+w>230) break;
+    out.push(l); n+=w;
+  }
+  return out.join("\n");
+}
+function presPaperWords(){ return wordCount(presPaperLines()) }
+
 function reportWords(){
   let n=0; Object.keys(S.sections||{}).forEach(function(k){ n+=wordCount((S.sections[k]||{}).text) });
   return n;
@@ -5072,7 +5099,9 @@ function buildPages(){
   const imgp=imgPagesHtml(); if(imgp) pages.push(imgp);
   /* the physics paper carries the document's simulator note as its own part */
   try{ if(String(S.subject)==="الفيزياء"){ const _sim=simNoteHtml(ar); if(_sim) pages.push({cls:"pbreak", html:_sim}) } }catch(e){}
-  if(S.pres) pages.push({cls:"pbreak",html:'<h2>'+(ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation and discussion plan")+'</h2>'+mdToHtml(S.pres)});
+  /* one page of plan, as the ministry range allows; the full guide stays for the deck */
+  if(S.pres){ const _pl=presPaperLines();
+    pages.push({cls:"pbreak",html:'<h2>'+(ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation and discussion plan")+'</h2>'+mdToHtml(_pl)}) }
   return pages.map(function(p){ if(p&&p.html) p.html=isolateLatin(p.html); return p });
 }
 /* ================= the paper is laid out first, the contents is read back from it =============
