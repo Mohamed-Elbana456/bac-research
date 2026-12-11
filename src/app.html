@@ -4918,6 +4918,30 @@ function isolateLatin(html){
     });
   }).join("");
 }
+/* The physics document ends with a page on simulators (Simulators): the note plus five numbered
+   groups of bullets. It belongs in the paper, not only in the source, so it is printed as its own
+   appendix and it counts inside the 15-17 page window. The group that fits the chosen idea is put
+   first and named, the rest stay below so the student sees the whole sheet. */
+function simNoteHtml(ar){
+  const raw=String((typeof MQ!=="undefined" && MQ.phy && MQ.phy.sim)||"");
+  if(!raw) return "";
+  const lines=raw.split("\n");
+  const head=lines.shift()||"";
+  const groups=lines.filter(function(l){ return /^\s*\d\s*-/.test(l) });
+  const order=[2,1,5,5,5,1];   /* idea 1 -> group 2, idea 2 -> group 1, ideas 3-5 -> group 5, idea 6 -> group 1 */
+  let idx=-1;
+  try{ idx=(MQ.phy.items||[]).map(function(x){return String(x.t)}).indexOf(String(S.topic)) }catch(e){}
+  const want=(idx>=0 && order[idx])?order[idx]:0;
+  const first=groups.filter(function(g){ return want && g.replace(/^\s*/,"").indexOf(String(want))===0 });
+  const rest=groups.filter(function(g){ return first.indexOf(g)<0 });
+  const title=ar?"ملحق: ملاحظة عمل أجهزة المحاكاة (Simulators)":"Annex: working with simulators";
+  const lead=ar?"هذه ملاحظة الوثيقة الرسمية نفسها عن أجهزة المحاكاة، وفيها المجموعة الأقرب لفكرة هذا المشروع أولًا.":"This is the document's own note on simulators, with the group closest to this project's idea first.";
+  const near=ar?"الأقرب لفكرتك: ":"Closest to your idea: ";
+  let html='<h2>'+title+'</h2><p>'+esc(head)+'</p><p>'+lead+'</p>';
+  first.forEach(function(g){ html+='<p class="keepblock"><b>'+esc(near)+'</b>'+esc(g)+'</p>' });
+  rest.forEach(function(g){ html+='<p>'+esc(g)+'</p>' });
+  return html;
+}
 function buildPages(){
   if(isEnglishProject()) return buildEnPages();
   const ar=paperAr();
@@ -4970,6 +4994,8 @@ function buildPages(){
     '<h2>'+esc((ar?"البحث الفردي — ":"Individual section — ")+m.name)+'</h2>'+
     '<p class="meta" style="text-align:start;font-size:13px">'+esc(m.role)+'</p>'+renderBody(proofread(sanitizeModel(m.text)),citeMap,order)}) });
   const imgp=imgPagesHtml(); if(imgp) pages.push(imgp);
+  /* the physics paper carries the document's simulator note as its own part */
+  try{ if(String(S.subject)==="الفيزياء"){ const _sim=simNoteHtml(ar); if(_sim) pages.push({cls:"pbreak", html:_sim}) } }catch(e){}
   if(S.pres) pages.push({cls:"pbreak",html:'<h2>'+(ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation and discussion plan")+'</h2>'+mdToHtml(S.pres)});
   return pages.map(function(p){ if(p&&p.html) p.html=isolateLatin(p.html); return p });
 }
@@ -4979,7 +5005,7 @@ function buildPages(){
    the document. Now the paper is laid out as real page boxes under the print typography, each heading's
    page is read from that finished layout, and only then is the contents written. */
 const PXMM=96/25.4;
-function pageBoxPx(){ return Math.round((297-20-18)*PXMM) }   /* A4 height minus the @page margins */
+function pageBoxPx(){ return Math.round((297-25-25)*PXMM) }   /* A4 height minus the @page margins */
 function measureMode(on){
   const box=$("#printdoc"); if(!box) return;
   if(on){ box.classList.add("pmeas"); box.style.display="block"; box.style.visibility="hidden" }
@@ -5091,7 +5117,7 @@ function setRunHead(){
 function paginateFooters(){
   const root=$("#printdoc"); if(!root) return 0;
   const ar=(typeof paperAr==="function"?paperAr():(typeof LANG!=="undefined"&&LANG==="ar"));
-  const mm=96/25.4, usable=Math.round((297-20-18)*mm);
+  const mm=96/25.4, usable=Math.round((297-25-25)*mm);
   const title=((S.topic||S.mainQuestion||"").trim())||(ar?"مشروع بحثي":"Research project");
   const short=title.length>70?title.slice(0,70)+"…":title;
   const blocks=[...root.children].filter(el=>el.classList.contains("cover")||el.classList.contains("pbreak")||el.classList.contains("paper"));
@@ -5116,7 +5142,7 @@ function paginateFooters(){
 function paginateFooters(){
   const root=$("#printdoc"); if(!root) return 0;
   const ar=(typeof paperAr==="function"?paperAr():(typeof LANG!=="undefined"&&LANG==="ar"));
-  const mm=96/25.4, usable=Math.round((297-20-18)*mm);
+  const mm=96/25.4, usable=Math.round((297-25-25)*mm);
   const title=(S.topic||S.mainQuestion||"").trim()||(ar?"مشروع بحثي — البكالوريا المصرية":"Research project — Egyptian Baccalaureate");
   const short=title.length>70?title.slice(0,70)+"…":title;
   const blocks=[...root.children].filter(el=>el.classList.contains("cover")||el.classList.contains("pbreak")||el.classList.contains("paper"));
@@ -5187,7 +5213,7 @@ function exportGuard(){
 /* real page numbers in the contents: measure each printed block against the A4 text area */
 function fillTocNumbers(){
   const root=$("#printdoc"); if(!root) return;
-  const mm=96/25.4, usable=Math.round((297-20-18)*mm);      /* A4 minus the @page margins */
+  const mm=96/25.4, usable=Math.round((297-25-25)*mm);      /* A4 minus the @page margins */
   const blocks=[...root.children].filter(el=>el.classList.contains("cover")||el.classList.contains("pbreak")||el.classList.contains("paper"));
   if(!blocks.length) return;
   let page=1; const starts={};
