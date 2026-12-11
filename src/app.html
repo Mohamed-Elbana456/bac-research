@@ -1473,6 +1473,8 @@ function paperAr(){
 /* The ministry document: 3,000-5,000 words for the whole report (15-16 A4 pages). That is what
    the tool generates and exports by default; "extended" lifts the ceiling for students who want
    more. The page count is whatever that word count makes on A4, not a target of its own. */
+/* what each student section is asked for: read by sharedBudget() during init, so it is declared here */
+const INDIV_TARGET=300;
 /* What the twelve shared sections may take. The ministry range covers the whole file, so the shared
    part is what is left after the student sections and the annexes, not the whole 3,000-5,000. */
 function sharedBudget(){
@@ -2011,7 +2013,6 @@ function replyIsForeign(text){
    then rebuilt from the project material; it is never left as a stub marked ready. */
 const INDIV_TARGET=600;              /* the length asked for in the prompt */
 const INDIV_FLOOR=220;               /* a student's own part is about a page, not two */
-const INDIV_TARGET=300;              /* what each student section is asked for */
 function enforcePartFloor(job){
   const ar=LANG==="ar";
   /* attempts are remembered on the state, not on the job: every retry is a fresh job object, so a
