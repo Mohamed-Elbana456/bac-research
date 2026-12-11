@@ -4981,7 +4981,7 @@ function buildEnPages(){
     part("en_recs")+part("en_concl")+
     '<div class="avoid"><p class="enNote"><b>Note:</b> '+esc(enNoteText())+'</p>'+
     enFooterHtml()+'</div>';
-  return [{cls:"enpaper", html:html}];
+  return [{cls:"enpaper", html:numberEnHeadings(html)}];
 }
 /* Latin runs inside an Arabic page get their own LTR isolate, otherwise the bidi algorithm moves
    the punctuation to the wrong end and the reader sees ".begins with the question" instead of
@@ -5045,6 +5045,31 @@ function printPageCount(){
   }catch(e){ return buildPages().length }
 }
 
+/* Numbered headings, so the contents page and the sections agree. Arabic paper uses Arabic-Indic
+   numerals, the English paper plain ones. The contents title is not part of the series, and the
+   student sections continue the same series rather than restarting inside the document. */
+function numberHeadings(pages, ar){
+  let n=0;
+  const dig=ar?"٠١٢٣٤٥٦٧٨٩":"0123456789";
+  const num=function(i){ return String(i).split("").map(function(c){ return dig[+c] }).join("") };
+  (pages||[]).forEach(function(p,pi){
+    if(!p||!p.html||pi===0) return;
+    p.html=String(p.html).replace(/<h2([^>]*)>([\s\S]*?)<\/h2>/g,function(m,attrs,inner){
+      const plain=String(inner).replace(/<[^>]*>/g,"").trim();
+      if(/^(الفهرس|Contents)$/i.test(plain)) return m;
+      n++;
+      return "<h2"+attrs+'><span class="hn">'+num(n)+".</span> "+inner+"</h2>";
+    });
+  });
+  return pages;
+}
+function numberEnHeadings(html){
+  let n=0;
+  return String(html||"").replace(/<h2 class="enpart">([\s\S]*?)<\/h2>/g,function(m,inner){
+    n++; return '<h2 class="enpart"><span class="hn">'+n+'.</span> '+inner+'</h2>';
+  });
+}
+
 function buildPages(){
   if(isEnglishProject()) return buildEnPages();
   const ar=paperAr();
@@ -5102,6 +5127,7 @@ function buildPages(){
   /* one page of plan, as the ministry range allows; the full guide stays for the deck */
   if(S.pres){ const _pl=presPaperLines();
     pages.push({cls:"pbreak",html:'<h2>'+(ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation and discussion plan")+'</h2>'+mdToHtml(_pl)}) }
+  try{ numberHeadings(pages, ar) }catch(e){}
   return pages.map(function(p){ if(p&&p.html) p.html=isolateLatin(p.html); return p });
 }
 /* ================= the paper is laid out first, the contents is read back from it =============
