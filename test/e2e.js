@@ -29,7 +29,16 @@ for (let i = 0; i < SUBS.length; i++) {
   await new Promise(function (r) { setTimeout(r, 200); });
   const wantAr = paperAr();
   const topic = String(S.topic || ""), mq = String(S.mainQuestion || "");
-  const reply = await AI.call([{role:"system", content:sysPrompt()}, {role:"user", content:sectionPrompt(['intro'])}], {maxTokens:600});
+  /* a busy lane throws {code:"busy"} — a plain object, not an Error — so it is caught here and
+     reported as a row instead of killing the whole run with "[object Object]" */
+  let reply = "";
+  try { reply = await AI.call([{role:"system", content:sysPrompt()}, {role:"user", content:sectionPrompt(['intro'])}], {maxTokens:600}); }
+  catch (e) {
+    const why = (e && (e.message || e.code)) ? String(e.message || e.code) : JSON.stringify(e);
+    rec("reply returned", subj, false, "AI call threw: " + why);
+    continue;
+  }
+  if (reply && typeof reply === "object") reply = String(reply.text || "");
   const text = (reply && reply.text) || "";
   const a = arCh(text), l = latCh(text);
   rec("language matches subject", subj, wantAr ? a > l : l > a, (wantAr ? "Arabic " : "English ") + (wantAr ? a : l) + " chars, other script " + (wantAr ? l : a));
@@ -99,5 +108,5 @@ try {
 } catch (e) { rec("physics paper prints the simulator annex", "الفيزياء", false, String(e && e.message || e)); }
 
 rowsOut = {passed: rows.filter(function (r) { return r.ok; }).length, failed: rows.filter(function (r) { return !r.ok; }).length, rows: rows};
-} catch (e) { return {fatal: String((e && e.message) || e), stack: String((e && e.stack) || "").slice(0, 700), rows: rowsOut ? rowsOut.rows : null}; }
+} catch (e) { const why=(e&&(e.message||e.code))?String(e.message||e.code):(typeof e==="object"?JSON.stringify(e):String(e)); return {fatal: why, stack: String((e && e.stack) || "").slice(0, 700), rows: rowsOut ? rowsOut.rows : null}; }
 return rowsOut;
