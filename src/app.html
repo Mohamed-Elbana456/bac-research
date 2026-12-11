@@ -2820,8 +2820,8 @@ function renderTopics(){
     _note = ar ? "<b>دي الأسئلة الرسمية لمادة "+esc(subj)+"، منقولة زي ما هي بالكلمة.</b> اختار واحد، والأداة هتاخد الموضوع والسؤال الرئيسي بنفس النص."
                : "<b>These are the official ministry questions for "+esc(subj)+", copied word for word.</b> Pick one and the tool takes the topic and main question as written.";
   } else if(provOf(S.subject)==="official"){
-    _note = ar ? "<b>دي مش أسئلة الوزارة.</b> دي مشروعات الوثيقة الرسمية لمشروعات اللغة الإنجليزية للصف الثاني (English Projects for Year Two)، وبناخد منها الموضوع والسؤال بنفس النص."
-               : "<b>These are not ministry questions.</b> They come from the official English projects document for Year Two (English Projects for Year Two); the topic and question are taken from it as written.";
+    _note = ar ? "<b>دي مش أسئلة الوزارة.</b> دي مشروعات الوثيقة الرسمية لمادة "+esc(subj)+"، وبناخد منها الموضوع والسؤال بنفس النص."
+               : "<b>These are not ministry questions.</b> They come from the official projects document for "+esc(subj)+"; the topic and question are taken from it as written.";
   } else {
     _note = ar ? "<b>دي مش أسئلة الوزارة.</b> دي قايمة مشروعات منشورة من «مجتمع طلاب الجمهورية» لمادة "+esc(subj)+"، وبناخد منها الموضوع والسؤال بنفس النص. مفيش ورقة أسئلة وزارية للمادة دي في الأداة."
                : "<b>These are not ministry questions.</b> This is a project list published by the REPUBLIC STUDENTS COMMUNITY for "+esc(subj)+"; the topic and question are taken from it as written. No ministry question sheet for this subject is in the tool.";
