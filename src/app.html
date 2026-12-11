@@ -1478,7 +1478,7 @@ function paperAr(){
 function sharedBudget(){
   const b=wordBudget();
   const n=(S.members||[]).length||5;
-  const indiv=n*300;   /* one page per student; INDIV_TARGET below is the same number for the prompt */
+  const indiv=n*220;   /* about half a page per student; INDIV_TARGET below matches */
   const annex=250+((String(S.subject||"")==="الفيزياء")?590:0);
   return Math.max(1800, Math.min(b.max, b.target-indiv-annex));
 }
@@ -1487,7 +1487,7 @@ function wordBudget(){
      to 17 A4 pages, measured on a generated History project. It sits inside the 3,000-5,000 range
      the ministry document sets, so the page count is reached with words the student may write. */
   if(S.level==="long") return {min:5000,max:6500,target:6000};
-  return {min:3000,max:5000,target:4600};
+  return {min:3000,max:5000,target:3800};
 }
 /* The ministry range covers the whole research file, so the counter that the guard and the harness
    trust has to count everything that prints: the twelve shared sections, the five individual student
@@ -2016,8 +2016,8 @@ function replyIsForeign(text){
 /* Per-part minimum-content floor. Runs after the reply has been split and applied, so it sees each
    section and each student section on its own. A part under the floor is re-asked alone (twice),
    then rebuilt from the project material; it is never left as a stub marked ready. */
-const INDIV_TARGET=300;              /* the length asked for in the prompt */
-const INDIV_FLOOR=220;               /* a student's own part is about a page, not two */
+const INDIV_TARGET=220;              /* the length asked for in the prompt */
+const INDIV_FLOOR=160;               /* under this a student's part is re-asked */
 function enforcePartFloor(job){
   const ar=LANG==="ar";
   /* attempts are remembered on the state, not on the job: every retry is a fresh job object, so a
@@ -3481,8 +3481,8 @@ function individualJob(idxs){
       +(ang?(ar?"\n   سؤاله الفرعي (زاويته من وثيقة المادة): "+ang:"\n   his sub-question (angle from the subject sheet): "+ang):"");
   }).join("\n");
   const ask=(ar
-    ? ctxBlock()+"\n\n"+heads+"\n\nلكل طالب زاوية واحدة من زوايا البحث الخمس، وهو المسؤول عنها. مفيش قائمة مصادر مسموح بها في المهمة دي، فاكتب من المادة اللي فوق مباشرة، ومترفضش الكتابة ومتطلبش مصادر. اكتب بحث كل طالب (٣٠٠ كلمة، حوالي صفحة) يجيب فيه على سؤال زاويته بالتحديد، بضمير المتكلم، ويشرح: إيه اللي عمله في الجزء ده، وإيه اللي جمعه أو حلله، وإيه اللي توصّل إليه، وإزاي هيعرضه في المناقشة. ممنوع تكرار كلام زميله أو الخروج عن زاويته، وممنوع أرقام أو نتائج مخترعة؛ أي بيانات يكتبها كفراغ [بيانات ميدانية: …].\n"+who
-    : ctxBlock()+"\n\n"+heads+"\n\nEach student owns one of the five research angles. There is no allowed-sources list in this task: write straight from the material above, and never refuse the task or ask for sources. Write each student's research (300 words, about one page) answering that student's own sub-question, in the first person: what they did, what they collected or analysed, what they concluded, and how they will present it in the discussion. No repeating a teammate's text and no leaving their own angle. No invented numbers or results; any data becomes a [field data: …] gap.\n"+who);
+    ? ctxBlock()+"\n\n"+heads+"\n\nلكل طالب زاوية واحدة من زوايا البحث الخمس، وهو المسؤول عنها. مفيش قائمة مصادر مسموح بها في المهمة دي، فاكتب من المادة اللي فوق مباشرة، ومترفضش الكتابة ومتطلبش مصادر. اكتب بحث كل طالب (٢٢٠ كلمة، حوالي نصف صفحة) يجيب فيه على سؤال زاويته بالتحديد، بضمير المتكلم، ويشرح: إيه اللي عمله في الجزء ده، وإيه اللي جمعه أو حلله، وإيه اللي توصّل إليه، وإزاي هيعرضه في المناقشة. ممنوع تكرار كلام زميله أو الخروج عن زاويته، وممنوع أرقام أو نتائج مخترعة؛ أي بيانات يكتبها كفراغ [بيانات ميدانية: …].\n"+who
+    : ctxBlock()+"\n\n"+heads+"\n\nEach student owns one of the five research angles. There is no allowed-sources list in this task: write straight from the material above, and never refuse the task or ask for sources. Write each student's research (220 words, about half a page) answering that student's own sub-question, in the first person: what they did, what they collected or analysed, what they concluded, and how they will present it in the discussion. No repeating a teammate's text and no leaving their own angle. No invented numbers or results; any data becomes a [field data: …] gap.\n"+who);
   /* headings are numbered, so they are matched by number — never by fuzzy text similarity */
   const parseByNumber=(txt)=>{
     const out={};
