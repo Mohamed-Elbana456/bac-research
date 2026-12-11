@@ -1786,14 +1786,6 @@ const AI = {
       if(waited+Math.min(wait,800) > WAIT_CAP) throw {code:"busy", wait:wait, provider:p.id};
       waited += Math.min(wait,800);
       this.emit({type:"wait", ms:wait, provider:p.id});
-      /* a parked lane can mean minutes of silence: say what is happening instead of leaving the
-         student staring at a progress bar that has not moved */
-      if(wait>25000 && Date.now()-(this.__lastWaitToast||0)>20000){
-        this.__lastWaitToast=Date.now();
-        try{ toast((LANG==="ar"
-          ? "الخدمة مشغولة دلوقتي — بنستنى الدور ("+Math.ceil(wait/1000)+" ثانية). شغلك كله محفوظ."
-          : "The service is busy right now — waiting our turn ("+Math.ceil(wait/1000)+"s). All your work is saved."),6000) }catch(_){}
-      }
       await new Promise(r=>setTimeout(r, Math.min(wait, 800)));
       if(this.stop) throw {code:"stopped"};
     }
