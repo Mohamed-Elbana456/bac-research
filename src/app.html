@@ -278,7 +278,7 @@ main{max-width:100%;overflow-x:clip}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 /* ============ print ============ */
-@page{size:A4;margin:25mm 25mm 25mm;
+@page{size:A4;margin:22mm 22mm 22mm;
   @bottom-center{content:counter(page);font-size:10pt;color:#555;font-family:'Segoe UI',Tahoma,sans-serif}}
 @media print{
   body{background:#fff}
@@ -286,7 +286,7 @@ main{max-width:100%;overflow-x:clip}
   main{display:none!important}
   .card,.sec{border:0;box-shadow:none;margin:0;padding:0}
   .paperwrap{background:#fff;padding:0;border:0}
-  .paper{box-shadow:none;max-width:none;padding:0;font-size:12.5pt;line-height:1.9}
+  .paper{box-shadow:none;max-width:none;padding:0;font-size:12pt;line-height:1.65}
   .paper h2{page-break-after:avoid;break-after:avoid}
   .paper table.tbl{font-size:9.4pt}
   .paper table.tbl th,.paper table.tbl td{padding:3.5px 7px}
@@ -5021,16 +5021,16 @@ function simNoteHtml(ar){
 /* The app used to call the length of buildPages() "the page count". That array is a list of page
    groups: one group can hold 1,500 words and print as five sheets, so a report could pass a 15-17
    check and print at 26 pages. This lays the same blocks out at the print typography and counts the
-   A4 sheets their height needs. A4 is 210x297mm with 25mm margins, so 160mm of text width and
-   247mm of usable height per sheet. */
+   A4 sheets their height needs. A4 is 210x297mm with 22mm margins, so 166mm of text width and
+   253mm of usable height per sheet, at the print typography of 12pt on 1.65 spacing. */
 function printPageCount(){
   try{
     const pages=buildPages();
     const wrap=document.createElement("div");
-    wrap.style.cssText="position:fixed;left:-10000px;top:0;width:160mm;visibility:hidden;"+
-      "font-size:12.5pt;line-height:1.9;font-family:'Segoe UI',Tahoma,Arial,sans-serif";
+    wrap.style.cssText="position:fixed;left:-10000px;top:0;width:166mm;visibility:hidden;"+
+      "font-size:12pt;line-height:1.65;font-family:'Segoe UI',Tahoma,Arial,sans-serif";
     document.body.appendChild(wrap);
-    const usable=247;                        /* 297mm minus two 25mm margins */
+    const usable=253;                        /* 297mm minus two 22mm margins */
     let total=0;
     pages.forEach(function(p){
       const d=document.createElement("div");
@@ -5110,7 +5110,7 @@ function buildPages(){
    the document. Now the paper is laid out as real page boxes under the print typography, each heading's
    page is read from that finished layout, and only then is the contents written. */
 const PXMM=96/25.4;
-function pageBoxPx(){ return Math.round((297-25-25)*PXMM) }   /* A4 height minus the @page margins */
+function pageBoxPx(){ return Math.round((297-22-22)*PXMM) }   /* A4 height minus the @page margins */
 function measureMode(on){
   const box=$("#printdoc"); if(!box) return;
   if(on){ box.classList.add("pmeas"); box.style.display="block"; box.style.visibility="hidden" }
@@ -5318,7 +5318,7 @@ function exportGuard(){
 /* real page numbers in the contents: measure each printed block against the A4 text area */
 function fillTocNumbers(){
   const root=$("#printdoc"); if(!root) return;
-  const mm=96/25.4, usable=Math.round((297-25-25)*mm);      /* A4 minus the @page margins */
+  const mm=96/25.4, usable=Math.round((297-22-22)*mm);      /* A4 minus the @page margins */
   const blocks=[...root.children].filter(el=>el.classList.contains("cover")||el.classList.contains("pbreak")||el.classList.contains("paper"));
   if(!blocks.length) return;
   let page=1; const starts={};
