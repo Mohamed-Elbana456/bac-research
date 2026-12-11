@@ -61,6 +61,8 @@ if (pages.length) {
     return t && html.indexOf(t.slice(0, 40).replace(/\s+/g, " ")) < 0;
   });
   rec("paper contains every section", "التاريخ الوطني", lost.length === 0, lost.length ? "missing: " + lost.map(function (s) { return s.id; }).join(", ") : pages.length + " A4 pages");
+  /* the user's length rule: the exported report must land between 15 and 17 A4 pages */
+  rec("paper inside 15-17 A4 pages", "التاريخ الوطني", pages.length >= 15 && pages.length <= 17, pages.length + " pages");
   /* bidi: any Latin letter sequence in a text node must sit inside an ltr isolate */
   const stray = html.split(/(<[^>]*>)/).filter(function (part) { return part && part.charAt(0) !== "<"; })
     .filter(function (part) { return /[A-Za-z]{3,}/.test(part); });
@@ -76,5 +78,17 @@ try {
   const lostS = need.filter(function (id) { const t = String((S.sections[id] || {}).text || "").trim(); return t && sl.indexOf(t.slice(0, 24).replace(/\s+/g, " ")) < 0; });
   rec("slide deck contains every section", "التاريخ الوطني", lostS.length === 0, lostS.length ? "missing: " + lostS.join(", ") : "all " + need.length);
 } catch (e) { rec("slide deck contains every section", "التاريخ الوطني", false, String(e && e.message || e)); }
+
+/* ---- 4: the physics paper carries the document's simulator note as its own part ---- */
+S.subject = "الفيزياء"; save(); pickBuilt(0);
+await new Promise(function (r) { setTimeout(r, 200); });
+try {
+  const phyPages = buildPages();
+  const annex = phyPages.filter(function (p) { return /ملحق: ملاحظة عمل أجهزة المحاكاة/.test(String(p.html || "")); });
+  const h = annex.length ? String(annex[0].html) : "";
+  const groups = (h.match(/\d\s*-/g) || []).length;
+  rec("physics paper prints the simulator annex", "الفيزياء", annex.length === 1, annex.length + " annex page");
+  rec("annex carries the note and its five groups", "الفيزياء", groups >= 5 && /الأقرب لفكرتك/.test(h), groups + " numbered groups");
+} catch (e) { rec("physics paper prints the simulator annex", "الفيزياء", false, String(e && e.message || e)); }
 
 return {passed: rows.filter(function (r) { return r.ok; }).length, failed: rows.filter(function (r) { return !r.ok; }).length, rows: rows};
