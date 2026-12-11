@@ -5261,7 +5261,7 @@ function setRunHead(){
 function paginateFooters(){
   const root=$("#printdoc"); if(!root) return 0;
   const ar=(typeof paperAr==="function"?paperAr():(typeof LANG!=="undefined"&&LANG==="ar"));
-  const mm=96/25.4, usable=Math.round((297-25-25)*mm);
+  const mm=96/25.4, usable=Math.round((297-22-22)*mm);
   const title=((S.topic||S.mainQuestion||"").trim())||(ar?"مشروع بحثي":"Research project");
   const short=title.length>70?title.slice(0,70)+"…":title;
   const blocks=[...root.children].filter(el=>el.classList.contains("cover")||el.classList.contains("pbreak")||el.classList.contains("paper"));
@@ -5286,7 +5286,7 @@ function paginateFooters(){
 function paginateFooters(){
   const root=$("#printdoc"); if(!root) return 0;
   const ar=(typeof paperAr==="function"?paperAr():(typeof LANG!=="undefined"&&LANG==="ar"));
-  const mm=96/25.4, usable=Math.round((297-25-25)*mm);
+  const mm=96/25.4, usable=Math.round((297-22-22)*mm);
   const title=(S.topic||S.mainQuestion||"").trim()||(ar?"مشروع بحثي — البكالوريا المصرية":"Research project — Egyptian Baccalaureate");
   const short=title.length>70?title.slice(0,70)+"…":title;
   const blocks=[...root.children].filter(el=>el.classList.contains("cover")||el.classList.contains("pbreak")||el.classList.contains("paper"));
@@ -5340,19 +5340,19 @@ function exportGuard(){
       if(btn){ btn.focus(); btn.classList.add("pulse"); setTimeout(()=>btn.classList.remove("pulse"),2600) }
     }
   }catch(e){}
-  return false;
-  /* the ministry page is 15-17 A4 pages: say it here, where the student is about to export,
-     instead of letting them discover it from a 21-page PDF */
+  /* The length check used to sit after this return, so it never ran and a 43-sheet paper exported
+     without a word of warning. It is checked here now, on what actually prints: printed sheets from
+     printPageCount() and printed words from printedWords(), and it names both numbers. */
   try{
-    const _p=buildPages().length, _w=(typeof reportWords==="function")?reportWords():0;
-    if(_p>17 || _p<15){
-      const _ar=paperAr();
-      toast((_ar? "التقرير طالع "+_p+" صفحة — المطلوب بين ١٥ و١٧ صفحة (عدد الكلمات "+_w+"). ظبّط الطول قبل التصدير."
-                : "The report comes out at "+_p+" pages; the ministry range is 15-17 (word count "+_w+"). Adjust the length before exporting."),9000);
+    const sheets=(typeof printPageCount==="function")? printPageCount() : buildPages().length;
+    const words=(typeof printedWords==="function")? printedWords() : reportWords();
+    if(sheets>17 || sheets<15 || words<3000 || words>5000){
+      toast((ar? "الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المطلوب بين ١٥ و١٧ ورقة وبين ٣٠٠٠ و٥٠٠٠ كلمة. ظبّط الطول قبل التصدير."
+              : "The printed file is "+sheets+" sheets and "+words+" words; the range is 15-17 sheets and 3,000-5,000 words. Adjust the length before exporting."),9000);
       return false;
     }
   }catch(e){}
-
+  return false;
 }
 /* real page numbers in the contents: measure each printed block against the A4 text area */
 function fillTocNumbers(){
