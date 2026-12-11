@@ -1878,7 +1878,17 @@ function projectMaterial(excludeId, target){
 /* The English format's parts are shorter than the framework report's: its conclusion is a brief
    wrap-up. A 90-word conclusion is complete there, so the floor that decides "too short" follows the
    subject instead of rejecting every good short part and asking again forever. */
-function partFloor(){ return (typeof isEnglishProject==="function" && isEnglishProject())? 80 : 120 }
+function partFloor(){
+  if(typeof isEnglishProject==="function" && isEnglishProject()) return 80;
+  /* Derived from the report budget, not a flat 120. A flat floor let every section pass at 120-300
+     words, so a run that "finished" could still land at nine A4 pages while the prompt asked for a
+     full report. The floor is the per-section share of the target, with a small tolerance. */
+  try{
+    const n=(SECTIONS||[]).filter(function(x){ return !x.auto }).length || 12;
+    const per=Math.round(wordBudget().target/n);
+    return Math.max(120, Math.round(per*0.9));
+  }catch(e){ return 120 }
+}
 const CORE_IDS=["question","objectives","conclusion"];
 const CORE_IDS_EN=["en_intro","en_concl"];   /* the parts a teacher reads first in the English format */
 function isCorePart(id){ return (isEnglishProject()?CORE_IDS_EN:CORE_IDS).indexOf(id)>=0 }
