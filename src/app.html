@@ -5323,6 +5323,18 @@ function emptyIndividualSections(){
 }
 function exportGuard(){
   const ar=(typeof paperAr==="function"?paperAr():(typeof LANG!=="undefined"&&LANG==="ar"));
+  /* Length first, before any early pass: the check used to sit below the "everything is filled"
+     return, so a complete paper exported at any length without a word of warning. */
+  try{
+    const sheets=(typeof printPageCount==="function")? printPageCount() : buildPages().length;
+    const words=(typeof printedWords==="function")? printedWords() : reportWords();
+    if(sheets>17 || sheets<15 || words<3000 || words>5000){
+      toast((ar? "الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المطلوب بين ١٥ و١٧ ورقة وبين ٣٠٠٠ و٥٠٠٠ كلمة. ظبّط الطول قبل التصدير."
+              : "The printed file is "+sheets+" sheets and "+words+" words; the range is 15-17 sheets and 3,000-5,000 words. Adjust the length before exporting."),9000);
+      return false;
+    }
+  }catch(e){}
+
   const miss=emptyRequiredSections();
   const missInd=emptyIndividualSections();
   /* A student section that failed must not lock the whole paper: the rest is exportable and the
@@ -5345,18 +5357,6 @@ function exportGuard(){
       box.scrollIntoView({behavior:"smooth",block:"center"});
       const btn=box.querySelector('[data-act="regen"],[data-indregen]');
       if(btn){ btn.focus(); btn.classList.add("pulse"); setTimeout(()=>btn.classList.remove("pulse"),2600) }
-    }
-  }catch(e){}
-  /* The length check used to sit after this return, so it never ran and a 43-sheet paper exported
-     without a word of warning. It is checked here now, on what actually prints: printed sheets from
-     printPageCount() and printed words from printedWords(), and it names both numbers. */
-  try{
-    const sheets=(typeof printPageCount==="function")? printPageCount() : buildPages().length;
-    const words=(typeof printedWords==="function")? printedWords() : reportWords();
-    if(sheets>17 || sheets<15 || words<3000 || words>5000){
-      toast((ar? "الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المطلوب بين ١٥ و١٧ ورقة وبين ٣٠٠٠ و٥٠٠٠ كلمة. ظبّط الطول قبل التصدير."
-              : "The printed file is "+sheets+" sheets and "+words+" words; the range is 15-17 sheets and 3,000-5,000 words. Adjust the length before exporting."),9000);
-      return false;
     }
   }catch(e){}
   return false;
