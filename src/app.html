@@ -2021,6 +2021,42 @@ function finalFloorSweep(){
   if(indivActive()) (S.individual||[]).forEach((m,i)=>{ if(!m || m.rebuilt || !String(m.text||"").trim()) return; if(words(m.text)<INDIV_FLOOR) shortInd.push(i) });
   shortInd.forEach(i=>{ try{ rebuildShortJob({indivIdx:[i]}) }catch(e){ console.warn("sweep",i,e) } });
 }
+/* A finished run is not the same as a full report: sections come back at 250-350 words whatever the
+   prompt asks, which lands a twelve-section paper near 3,500 words and ten A4 pages. This pass keeps
+   extending the shortest sections until the report reaches the budget, then stops. It is capped so a
+   run can never loop, and it leaves a part flagged as short or failed alone. */
+function topUpJob(id){
+  const ar=paperAr();
+  const sec=SECTIONS.find(function(x){ return x.id===id })||{id:id};
+  const cur=String((S.sections[id]||{}).text||"");
+  const ask=ctxBlock()+"\n\n"+sourceBlock()+"\n\n"+(ar
+    ? "القسم «"+L(sec)+"» من مشروع بحثي مدرسي مكتوب لحد دلوقتي كده:\n---\n"+cur.slice(-1400)+"\n---\nاكتب تكملة لهذا القسم فقط (٣٠٠–٤٠٠ كلمة): تفصيل إضافي وأمثلة مرتبطة بموضوع المشروع والسؤال الرئيسي، بنفس الأسلوب، بدون عنوان جديد وبدون أي مصدر أو رابط أو رقم مخترع. ابدأ مباشرة بالنص."
+    : "The section \u201c"+L(sec)+"\u201d currently reads:\n---\n"+cur.slice(-1400)+"\n---\nWrite only a continuation of this section (300-400 words): more detail and examples tied to the project topic and main question, same style, no new heading, no sources, links or invented numbers. Start straight with the text.");
+  return {label:(ar?"توسيع — ":"Expand — ")+L(sec),maxTokens:900,
+    messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
+    apply:function(text){ const prev=(S.sections[id]||{}).text||"";
+      S.sections[id]={text:(prev?prev+"\n\n":"")+clean(text),state:"ready"}; save(); renderSections() }};
+}
+function topUpPass(){
+  const ar=paperAr(), budget=wordBudget();
+  const shortOf=budget.target-reportWords();
+  if(shortOf<=60){ S.__topUp=0; save(); return }
+  const n=(S.__topUp=(S.__topUp||0)+1);
+  if(n>3){ S.__topUp=0; save(); return }
+  const ids=SECTIONS.filter(function(x){ return !x.auto }).map(function(x){ return x.id });
+  const per=Math.round(budget.target/(ids.length||12));
+  const cands=ids.filter(function(id){
+    const st=S.sections[id]; if(!st) return false;
+    const t=String(st.text||"").trim(); if(!t) return false;
+    if(st.state==="err"||st.state==="run"||st.rebuilt) return false;
+    return wordCount(t) < Math.round(per*1.25);
+  }).sort(function(a,b){ return wordCount(S.sections[a].text)-wordCount(S.sections[b].text) });
+  if(!cands.length){ S.__topUp=0; save(); return }
+  const pick=cands.slice(0,4);
+  save();
+  Q.reset(); pick.forEach(function(id){ Q.push(topUpJob(id)) }); Q.run();
+}
+
 /* The guide must exist after a real run. The retry inside presJob only fires if that job ran and
    applied; a run where the presentation never produced slide blocks, or never ran at all, lands
    here instead, and the guide is built from the project's own sections. */
@@ -2119,6 +2155,9 @@ const Q = {
     /* the floor is enforced once more over the finished state, so a short appendix cannot survive
        a run just because the job that wrote it never came back through enforcePartFloor */
     try{ finalFloorSweep() }catch(e){ console.warn("sweep",e) }
+    /* the report has to fill the 15-17 page window, and the model returns what it returns: once the
+       run is over, the sections that came back short are extended until the word budget is met */
+    try{ setTimeout(function(){ try{ topUpPass() }catch(e){ console.warn("topup",e) } }, 2500) }catch(e){}
     try{ nameUnfinishedParts() }catch(e){ console.warn("parts",e) }
     const bad = this.jobs.filter(j=>j.state==="bad").length;
     showGenBar(false);
