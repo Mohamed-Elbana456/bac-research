@@ -1879,18 +1879,13 @@ function projectMaterial(excludeId, target){
    wrap-up. A 90-word conclusion is complete there, so the floor that decides "too short" follows the
    subject instead of rejecting every good short part and asking again forever. */
 function partFloor(id){
+  /* The floor's job is to catch a reply that came back empty or near-empty, not to force length.
+     Raising it to the section's share of the budget made the model's own text fail the floor and be
+     replaced by a rebuilt stand-in, or, for the core parts, discarded outright: the main question
+     ended up empty on every run. Length is enforced after the run by topUpPass(), which extends the
+     short sections instead of throwing their text away. */
   if(typeof isEnglishProject==="function" && isEnglishProject()) return 80;
-  try{
-    const n=(SECTIONS||[]).filter(function(x){ return !x.auto }).length || 12;
-    const per=Math.round(wordBudget().target/n);
-    const sec=(SECTIONS||[]).filter(function(x){ return x.id===id })[0];
-    const sum=(SECTIONS||[]).reduce(function(a,x){ return a+(x.target||250) },0)||1;
-    const own=sec&&sec.target ? Math.round(sec.target*wordBudget().target/sum) : per;
-    /* A section whose own share of the report is small is not pushed to the average: forcing the
-       main question to the average length made the floor wipe it and re-ask it until it came back
-       empty. The floor is the smaller of the budget share and the section's own share. */
-    return Math.max(120, Math.min(Math.round(per*0.9), Math.round(own*0.8)));
-  }catch(e){ return 120 }
+  return 120;
 }
 const CORE_IDS=["question","objectives","conclusion"];
 const CORE_IDS_EN=["en_intro","en_concl"];   /* the parts a teacher reads first in the English format */
