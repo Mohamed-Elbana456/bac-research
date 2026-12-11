@@ -2038,7 +2038,9 @@ function topUpJob(id){
 function topUpPass(){
   const ar=paperAr(), budget=wordBudget();
   const shortOf=budget.target-reportWords();
-  if(shortOf<=60){ S.__topUp=0; save(); return }
+  const printed=(typeof printPageCount==="function")? printPageCount() : 0;
+  /* the window is what prints, so the pass stops on printed sheets as well as on words */
+  if(shortOf<=60 || printed>=17){ S.__topUp=0; save(); return }
   const n=(S.__topUp=(S.__topUp||0)+1);
   if(n>3){ S.__topUp=0; save(); return }
   const ids=SECTIONS.filter(function(x){ return !x.auto }).map(function(x){ return x.id });
@@ -4989,6 +4991,33 @@ function simNoteHtml(ar){
   rest.forEach(function(g){ html+='<p>'+esc(g)+'</p>' });
   return html;
 }
+/* The app used to call the length of buildPages() "the page count". That array is a list of page
+   groups: one group can hold 1,500 words and print as five sheets, so a report could pass a 15-17
+   check and print at 26 pages. This lays the same blocks out at the print typography and counts the
+   A4 sheets their height needs. A4 is 210x297mm with 25mm margins, so 160mm of text width and
+   247mm of usable height per sheet. */
+function printPageCount(){
+  try{
+    const pages=buildPages();
+    const wrap=document.createElement("div");
+    wrap.style.cssText="position:fixed;left:-10000px;top:0;width:160mm;visibility:hidden;"+
+      "font-size:12.5pt;line-height:1.9;font-family:'Segoe UI',Tahoma,Arial,sans-serif";
+    document.body.appendChild(wrap);
+    const usable=247;                        /* 297mm minus two 25mm margins */
+    let total=0;
+    pages.forEach(function(p){
+      const d=document.createElement("div");
+      d.innerHTML=String(p.html||"");
+      wrap.appendChild(d);
+      const mm=d.getBoundingClientRect().height/(96/25.4);
+      total+=Math.max(1, Math.ceil(mm/usable));
+      wrap.removeChild(d);
+    });
+    wrap.remove();
+    return total;
+  }catch(e){ return buildPages().length }
+}
+
 function buildPages(){
   if(isEnglishProject()) return buildEnPages();
   const ar=paperAr();
