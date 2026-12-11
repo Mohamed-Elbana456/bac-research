@@ -1878,15 +1878,18 @@ function projectMaterial(excludeId, target){
 /* The English format's parts are shorter than the framework report's: its conclusion is a brief
    wrap-up. A 90-word conclusion is complete there, so the floor that decides "too short" follows the
    subject instead of rejecting every good short part and asking again forever. */
-function partFloor(){
+function partFloor(id){
   if(typeof isEnglishProject==="function" && isEnglishProject()) return 80;
-  /* Derived from the report budget, not a flat 120. A flat floor let every section pass at 120-300
-     words, so a run that "finished" could still land at nine A4 pages while the prompt asked for a
-     full report. The floor is the per-section share of the target, with a small tolerance. */
   try{
     const n=(SECTIONS||[]).filter(function(x){ return !x.auto }).length || 12;
     const per=Math.round(wordBudget().target/n);
-    return Math.max(120, Math.round(per*0.9));
+    const sec=(SECTIONS||[]).filter(function(x){ return x.id===id })[0];
+    const sum=(SECTIONS||[]).reduce(function(a,x){ return a+(x.target||250) },0)||1;
+    const own=sec&&sec.target ? Math.round(sec.target*wordBudget().target/sum) : per;
+    /* A section whose own share of the report is small is not pushed to the average: forcing the
+       main question to the average length made the floor wipe it and re-ask it until it came back
+       empty. The floor is the smaller of the budget share and the section's own share. */
+    return Math.max(120, Math.min(Math.round(per*0.9), Math.round(own*0.8)));
   }catch(e){ return 120 }
 }
 const CORE_IDS=["question","objectives","conclusion"];
@@ -1982,7 +1985,7 @@ function enforcePartFloor(job){
   (job.ids||[]).forEach(id=>{
     const st=S.sections[id]; if(!st) return;
     if(st.state==="run") return;
-    if(words(st.text)>=partFloor()) return;
+    if(words(st.text)>=partFloor(id)) return;
     const core=isCorePart(id);
     const n=(tries[id]= (tries[id]||0)+1);
     if(n<=(core?5:2) && typeof batchJob==="function" && !Q.jobs.some(j=>j.state==="wait"&&j.ids&&j.ids.length===1&&j.ids[0]===id)){
@@ -2015,7 +2018,7 @@ function finalFloorSweep(){
     /* a part already built from the project material is left alone: rebuilding it again and again
        is what kept one appendix cycling forever. It is short by design, and the guide names it. */
     if(st.rebuilt) return;
-    if(words(st.text)<partFloor()){ if(isCorePart(s.id)){ S.sections[s.id]=Object.assign({},st,{state:"err",rebuilt:false}) } else shortSecs.push(s.id) } });
+    if(words(st.text)<partFloor(s.id)){ if(isCorePart(s.id)){ S.sections[s.id]=Object.assign({},st,{state:"err",rebuilt:false}) } else shortSecs.push(s.id) } });
   shortSecs.forEach(id=>{ try{ rebuildShortJob({ids:[id]}) }catch(e){ console.warn("sweep",id,e) } });
   const shortInd=[];
   if(indivActive()) (S.individual||[]).forEach((m,i)=>{ if(!m || m.rebuilt || !String(m.text||"").trim()) return; if(words(m.text)<INDIV_FLOOR) shortInd.push(i) });
