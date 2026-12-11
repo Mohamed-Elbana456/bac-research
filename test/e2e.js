@@ -12,6 +12,8 @@
       each carrying every section;
    4. the paper must contain no Latin run left outside an LTR isolate (the bidi bug).
 */
+let rowsOut = null;
+try {
 const SUBS = ["اللغة العربية","التاريخ الوطني","البرمجة والذكاء الاصطناعي","الرياضيات","الفيزياء","اللغة الإنجليزية"];
 const rows = [];
 function rec(check, subject, ok, detail) { rows.push({check: check, subject: subject, ok: !!ok, detail: detail}); }
@@ -61,8 +63,13 @@ if (pages.length) {
     return t && html.indexOf(t.slice(0, 40).replace(/\s+/g, " ")) < 0;
   });
   rec("paper contains every section", "التاريخ الوطني", lost.length === 0, lost.length ? "missing: " + lost.map(function (s) { return s.id; }).join(", ") : pages.length + " A4 pages");
-  /* the user's length rule: the exported report must land between 15 and 17 A4 pages */
-  rec("paper inside 15-17 A4 pages", "التاريخ الوطني", pages.length >= 15 && pages.length <= 17, pages.length + " pages");
+  /* the user's length rule: the whole printed file, 3,000-5,000 words and 15-17 A4 sheets.
+     buildPages().length counts page groups, so the sheet count comes from printPageCount(). */
+  let sheets = 0, printed = 0;
+  try { sheets = printPageCount(); printed = printedWords(); }
+  catch (e) { rec("printed length measured", "التاريخ الوطني", false, String(e && e.message || e)); }
+  rec("whole file inside 15-17 printed sheets", "التاريخ الوطني", sheets >= 15 && sheets <= 17, sheets + " sheets");
+  rec("whole file inside 3,000-5,000 printed words", "التاريخ الوطني", printed >= 3000 && printed <= 5000, printed + " words");
   /* bidi: any Latin letter sequence in a text node must sit inside an ltr isolate */
   const stray = html.split(/(<[^>]*>)/).filter(function (part) { return part && part.charAt(0) !== "<"; })
     .filter(function (part) { return /[A-Za-z]{3,}/.test(part); });
@@ -91,4 +98,6 @@ try {
   rec("annex carries the note and its five groups", "الفيزياء", groups >= 5 && /الأقرب لفكرتك/.test(h), groups + " numbered groups");
 } catch (e) { rec("physics paper prints the simulator annex", "الفيزياء", false, String(e && e.message || e)); }
 
-return {passed: rows.filter(function (r) { return r.ok; }).length, failed: rows.filter(function (r) { return !r.ok; }).length, rows: rows};
+rowsOut = {passed: rows.filter(function (r) { return r.ok; }).length, failed: rows.filter(function (r) { return !r.ok; }).length, rows: rows};
+} catch (e) { return {fatal: String((e && e.message) || e), stack: String((e && e.stack) || "").slice(0, 700), rows: rowsOut ? rowsOut.rows : null}; }
+return rowsOut;
