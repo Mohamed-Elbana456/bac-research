@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مُنجِز — مساعد المشروعات البحثية | البكالوريا المصرية</title>
+<script>try{if(localStorage.getItem("munjez.theme")==="dark"){document.documentElement.className+=" dark"}}catch(e){}</script>
+<meta name="description" content="أداة عربية لتجهيز المشروع البحثي لنظام البكالوريا المصرية: من اختيار الموضوع إلى تقرير كامل قابل للطباعة PDF.">
+<style>
+/* ============ tokens ============ */
+:root{
+  --navy:#0d1b2a; --navy2:#132b45; --ink:#16202e; --ink2:#3d4d61;
+  --gold:#c9a227; --gold2:#e8c65a; --teal:#0f7b6c; --teal2:#0a5d52;
+  --bg:#f4f1ea; --card:#fffdf9; --line:#e0d9c8; --line2:#cfc6b0;
+  --ok:#0f7b6c; --warn:#a8641b; --err:#a8321f;
+  --r:14px; --shadow:0 2px 4px rgba(13,27,42,.05),0 10px 30px rgba(13,27,42,.07);
+  --font-ui:'Segoe UI','Noto Naskh Arabic',Tahoma,system-ui,-apple-system,sans-serif;
+  --font-doc:'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--teal2)}
+h1,h2,h3,h4{margin:0;font-weight:700;line-height:1.35}
+[hidden]{display:none!important}
+
+/* ============ shell ============ */
+.top{position:sticky;top:0;z-index:40;background:linear-gradient(180deg,var(--navy) 0%,var(--navy2) 100%);color:#f3efe4;box-shadow:0 2px 14px rgba(0,0,0,.22)}
+.top-in{max-width:1180px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:14px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,var(--gold2),var(--gold));display:grid;place-items:center;color:#231a00;font-weight:800;font-size:19px;flex:0 0 auto;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.brand b{font-size:17px;letter-spacing:.2px;display:block;white-space:nowrap}
+.brand span{font-size:11.5px;opacity:.72;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-sp{flex:1}
+.tbtn{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);color:#f3efe4;border-radius:10px;padding:7px 12px;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:.15s}
+.tbtn:hover{background:rgba(255,255,255,.17)}
+.tbtn.on{background:var(--gold);color:#231a00;border-color:var(--gold);font-weight:700}
+.dots{display:flex;gap:5px;align-items:center;font-size:11.5px;opacity:.9}
+.dot{width:7px;height:7px;border-radius:50%;background:#6d7d8f}
+.dot.g{background:#3ddc97}.dot.y{background:var(--gold2)}.dot.r{background:#ff6b52}
+
+/* steps */
+.steps{background:var(--card);border-bottom:1px solid var(--line)}
+.steps-in{max-width:1180px;margin:0 auto;padding:0 12px;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.steps-in::-webkit-scrollbar{display:none}
+.stp{background:none;border:0;padding:12px 14px 10px;font-size:13.5px;color:var(--ink2);border-bottom:3px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:7px;font-weight:600}
+.stp .n{width:21px;height:21px;border-radius:50%;background:#e8e2d4;color:var(--ink2);display:grid;place-items:center;font-size:11.5px;font-weight:800}
+.stp[aria-current="true"]{color:var(--navy);border-bottom-color:var(--gold)}
+.stp[aria-current="true"] .n{background:var(--navy);color:var(--gold2)}
+.stp.done .n{background:var(--teal);color:#fff}
+
+main{max-width:1180px;margin:0 auto;padding:22px 18px 90px}
+.pane{animation:fade .22s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ============ cards ============ */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
+.card.tight{padding:16px}
+.ch{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.ch h2{font-size:17.5px}
+.ch h3{font-size:15px}
+.ch .sub{font-size:12.5px;color:var(--ink2);font-weight:400}
+.ch .sp{flex:1}
+.hero{background:linear-gradient(140deg,var(--navy) 0%,#1b3a5c 60%,#24506f 100%);color:#f3efe4;border:0;position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;inset:auto -60px -120px auto;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(201,162,39,.28),transparent 70%)}
+.hero h1{font-size:26px;margin-bottom:8px}
+.hero p{margin:0;opacity:.86;font-size:14.5px;max-width:62ch}
+.hero .pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.pill{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 11px;font-size:12px}
+.pill b{color:var(--gold2)}
+
+/* forms */
+label.f{display:block;font-size:13px;font-weight:700;color:var(--navy);margin-bottom:6px}
+label.f .hint{font-weight:400;color:var(--ink2);font-size:12px}
+.inp,select.inp,textarea.inp{width:100%;background:#fff;border:1.5px solid var(--line2);border-radius:10px;padding:10px 12px;transition:.15s;font-size:15px}
+.inp:focus,select.inp:focus,textarea.inp:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,123,108,.12)}
+textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:760px){.g2,.g3{grid-template-columns:1fr}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--navy);color:#fff;border:1.5px solid var(--navy);border-radius:10px;padding:10px 17px;font-weight:700;font-size:14.5px;display:inline-flex;align-items:center;gap:8px;transition:.15s}
+.btn:hover{background:var(--navy2)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.gold{background:linear-gradient(145deg,var(--gold2),var(--gold));color:#231a00;border-color:var(--gold)}
+.btn.gold:hover{filter:brightness(1.05)}
+.btn.ghost{background:#fff;color:var(--navy);border-color:var(--line2)}
+.btn.ghost:hover{background:#f7f4ec;border-color:var(--navy)}
+.btn.sm{padding:6px 11px;font-size:12.5px;border-radius:8px;font-weight:600}
+.btn.tiny{padding:4px 8px;font-size:11.5px;border-radius:7px;font-weight:600}
+.btn.danger{background:#fff;color:var(--err);border-color:#e6c3ba}
+.btn.teal{background:var(--teal);border-color:var(--teal)}
+
+/* ============ notices ============ */
+.note{border-radius:11px;padding:11px 14px;font-size:13.5px;display:flex;gap:10px;align-items:flex-start;border:1px solid}
+.note .ic{flex:0 0 auto;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;line-height:1;margin-top:2px}
+.note.warn .ic{background:#a8641b;color:#fff}.note.warn .ic:before{content:"!"}
+.note.info .ic{background:#0f7b6c;color:#fff}.note.info .ic:before{content:"i"}
+.note.ok .ic{background:#14512f;color:#fff}.note.ok .ic:before{content:"✓"}
+.note.err .ic{background:#a8321f;color:#fff}.note.err .ic:before{content:"!"}
+.note.info{background:#eef6f4;border-color:#bfe0d8;color:#0b4a41}
+.note.warn{background:#fdf4e3;border-color:#ecd6a8;color:#6b4410}
+.note.err{background:#fdeeea;border-color:#f0c8bd;color:#7d2415}
+.note.ok{background:#edf7f1;border-color:#bfe2cd;color:#14512f}
+.note b{font-weight:800}
+.note a{color:inherit;text-decoration:underline}
+
+/* narrow screens: short step labels so all six tabs read fully, no clipping */
+.stp .shrt{display:none}
+.steps-in.compact .lbl{display:none !important}
+.steps-in.compact .shrt{display:inline !important}
+.steps-in.compact{overflow-x:visible !important}
+@media(max-width:430px){
+  .steps-in{overflow-x:visible !important;justify-content:space-between !important;gap:0 !important}
+  .stp{padding:8px 3px !important;flex:1 1 0 !important;min-width:0 !important}
+  .stp .lbl{display:none !important}
+  .stp .shrt{display:inline !important}
+  .stp span{white-space:nowrap !important;font-size:10.5px;letter-spacing:-.15px}
+  .stp .n{display:none !important}
+}
+
+/* speaker guide: one block per slide, readable on screen and in print */
+.guide{margin-bottom:14px}
+.gtitle{font-weight:700;color:var(--ink);margin-bottom:8px}
+.gslide{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.gh{font-weight:700;color:#1b3a5c}
+.gm{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:4px 0}
+.gs{font-size:14px;line-height:1.7;margin:6px 0}
+.gp{background:#f6f7f9;border-radius:8px;padding:8px 10px;font-size:13px}
+.gp ul{margin:4px 0 0;padding-inline-start:18px}
+@media print{.guide{page-break-inside:auto}.gslide{page-break-inside:avoid}}
+
+/* speaker guide on screen: thumbnail of our own slide beside each entry */
+.gslide .gtop{display:flex;gap:12px;align-items:flex-start}
+.gthumb2{width:190px;flex:none}
+.gtext{flex:1;min-width:0}
+.scard{position:relative;background:#0B1730;border-radius:6px;overflow:hidden;min-height:108px;display:flex;flex-direction:column}
+.sc-edge{position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:#C9A227}
+.sc-band{background:#12203C;color:#C9D2E3;font-size:9px;display:flex;justify-content:space-between;padding:3px 7px;gap:6px}
+.sc-band b{color:#C9A227}
+.sc-title{color:#fff;font-weight:700;font-size:11px;line-height:1.35;padding:8px 9px 4px}
+.sc-rule{height:2px;width:40px;background:#C9A227;margin:auto 9px 8px}
+.sc-num{position:absolute;inset-inline-end:8px;bottom:5px;color:#8FA0BD;font-size:9px}
+@media(max-width:640px){.gthumb2{width:120px}}
+/* ============ knowledge base ============ */
+.kbgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.kb{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.kb h4{font-size:14px;color:var(--navy);margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.kb h4 .em{font-size:15px}
+.kb ul{margin:0;padding-inline-start:18px;font-size:13.5px;color:var(--ink2)}
+.kb li{margin-bottom:4px}
+.kb li b{color:var(--ink)}
+.src{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--teal2);background:#eef6f4;border:1px solid #cfe6df;border-radius:6px;padding:1px 6px;text-decoration:none;margin-inline-start:4px;vertical-align:middle;white-space:nowrap}
+.src:hover{background:#dff0eb}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{background:#f3efe4;text-align:start;padding:8px 10px;font-size:12.5px;color:var(--navy);border-bottom:1.5px solid var(--line2);font-weight:800}
+.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .pct{font-weight:800;color:var(--teal);white-space:nowrap}
+.tbl .now{background:#fdf7e6}
+
+/* topics */
+.topics{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.topic{background:#fff;border:1.5px solid var(--line2);border-radius:11px;padding:12px 13px;text-align:start;transition:.15s;display:flex;gap:10px;align-items:flex-start;width:100%}
+.topic:hover{border-color:var(--teal);background:#fbfdfc;transform:translateY(-1px)}
+.topic.on{border-color:var(--teal);background:#eef6f4;box-shadow:0 0 0 3px rgba(15,123,108,.12)}
+.topic .no{flex:0 0 auto;width:22px;height:22px;border-radius:6px;background:#f3efe4;color:var(--navy);display:grid;place-items:center;font-size:11.5px;font-weight:800}
+.topic.on .no{background:var(--teal);color:#fff}
+.topic .tx{font-size:13.5px;font-weight:600;line-height:1.45}
+.topic .mt{font-size:11.5px;color:var(--ink2);margin-top:3px;font-weight:400}
+
+/* ============ generator ============ */
+.gen{position:fixed;left:0;right:0;bottom:var(--navh,65px);z-index:44;max-width:1080px;margin:0 auto;background:var(--navy);color:#f3efe4;border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(13,27,42,.25);padding:12px 16px}
+.gen-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gen.fold .bar,.gen.fold .queue,.gen.fold .cd{display:none}
+.gen.fold{padding:8px 14px}
+#genFold{min-height:32px;padding:4px 10px;font-size:12px}
+.queue{max-height:96px;overflow:auto;-webkit-overflow-scrolling:touch}
+.queue .chip,.queue span{font-size:11.5px}
+
+/* v20: header and toast safe at 320px, both languages */
+.top-in{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto}
+.brand b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:1.15}
+.brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:42vw}
+.top-in .tbtn,.top-in .btn{white-space:nowrap;flex:0 0 auto}
+@media (max-width:400px){
+  .top-in{gap:6px}
+  .brand b{font-size:14px;max-width:34vw}
+  .brand span{display:none}
+  .top-in .tbtn{padding:5px 7px;font-size:11.5px}
+  .toast{bottom:96px;font-size:12.5px;max-width:94vw}
+}
+
+/* v20: long mixed-direction labels wrap cleanly instead of colliding at 320px */
+#topicNote{unicode-bidi:plaintext;overflow-wrap:anywhere;line-height:1.8;display:block!important}
+#topicNote b,#topicNote span{display:inline!important}
+#topicNote span{unicode-bidi:plaintext;overflow-wrap:anywhere;line-height:1.7}
+#p2 .note{overflow-wrap:anywhere}
+
+/* v20: no page-level horizontal scrollbar; the step strip hides its own track and shows a fade edge */
+html,body{overflow-x:hidden;max-width:100%}
+.steps-in{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;scroll-behavior:smooth}
+.steps-in::-webkit-scrollbar{height:0;display:none}
+.steps{position:relative}
+@media (max-width:400px){
+  .steps-in .stp{flex:0 0 auto}
+  .steps::after{content:"";position:absolute;inset-inline-end:0;top:0;bottom:0;width:18px;pointer-events:none;
+    background:linear-gradient(to var(--fade-dir,left),rgba(255,255,255,.95),rgba(255,255,255,0))}
+  .toast{top:58px;font-size:12.5px;max-width:94vw}
+}
+
+main{max-width:100%;overflow-x:clip}
+.pane,.card{max-width:100%}
+
+/* v20: a visible toast pushes the page down instead of covering it */
+#toastBox{position:relative;z-index:5}
+#toastBox:empty{display:none}
+@media (max-width:560px){
+  .queue{max-height:64px}
+  .gen-row{gap:8px}
+  .gen-st{font-size:12.5px}
+}
+.gen-st{font-size:13.5px;display:flex;align-items:center;gap:8px;min-width:0}
+.gen-st b{color:var(--gold2)}
+.bar{height:6px;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden;flex:1;min-width:110px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:99px;transition:width .4s}
+.queue{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.qi{font-size:11px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:3px 7px;opacity:.65}
+.qi.run{background:var(--gold);color:#231a00;opacity:1;font-weight:800;border-color:var(--gold)}
+.qi.ok{background:rgba(61,220,151,.2);border-color:rgba(61,220,151,.45);opacity:1}
+.qi.bad{background:rgba(255,107,82,.22);border-color:rgba(255,107,82,.5);opacity:1}
+.cd{font-variant-numeric:tabular-nums;font-weight:800;color:var(--gold2)}
+
+/* ============ sections editor ============ */
+.sec{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.sec-h{display:flex;align-items:center;gap:9px;padding:10px 14px;background:#faf7f0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.sec-h .t{font-weight:800;font-size:14px;color:var(--navy)}
+.sec-h .wc{font-size:11.5px;color:var(--ink2)}
+.sec-h .sp{flex:1}
+.sec-b{padding:16px 18px;font-family:var(--font-doc);font-size:16.5px;line-height:1.95;min-height:64px;white-space:pre-wrap;color:var(--ink)}
+.sec-b:focus{outline:none;background:#fffdf7}
+.sec-b:empty:before{content:attr(data-ph);color:#a9a294}
+.sec-b ul{margin:6px 0;padding-inline-start:22px}
+.sec.stale .sec-b{opacity:.55}
+.sec-h .state{font-size:11px;padding:2px 7px;border-radius:6px;font-weight:700}
+.state.empty{background:#eee8da;color:#7a6d55}
+.state.run{background:#fdf0cf;color:#7a5a10}
+.state.ready{background:#e2f3ea;color:#14603c}
+.state.err{background:#fbe4de;color:#8a2b1a}
+
+/* preview paper */
+.paperwrap{background:#e9e5db;padding:22px 10px;border-radius:12px;border:1px solid var(--line)}
+.paper{background:#fff;max-width:820px;margin:0 auto;padding:46px 52px;box-shadow:0 4px 22px rgba(13,27,42,.13);border-radius:3px;font-family:var(--font-doc);font-size:16px;line-height:2;color:#1a1a1a}
+.paper h1{font-size:25px;text-align:center;margin:0 0 6px}
+.paper h2{font-size:18.5px;margin:22px 0 8px;color:var(--navy);border-bottom:1.5px solid var(--gold);padding-bottom:4px}
+.paper h3{font-size:16px;margin:16px 0 6px}
+.paper p{margin:0 0 10px;text-align:justify}
+.paper .meta{text-align:center;color:#555;font-size:14px;margin-bottom:18px}
+.paper .cover{text-align:center;padding:40px 0}
+.paper .cover .logo2{width:74px;height:74px;border-radius:16px;background:linear-gradient(145deg,var(--gold2),var(--gold));display:grid;place-items:center;margin:0 auto 18px;font-size:34px}
+.paper .cover .t1{font-size:15px;color:#444;margin-bottom:26px;letter-spacing:.3px}
+.paper .cover h1{font-size:29px;line-height:1.5;margin-bottom:22px}
+.paper .cover .kv{font-size:15.5px;margin:6px 0}
+.paper .cover .kv b{color:var(--navy)}
+.paper table.tbl{font-family:var(--font-ui);font-size:13px}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(13,27,42,.62);z-index:60;display:grid;place-items:center;padding:18px}
+.modal-in{background:var(--card);border-radius:16px;max-width:660px;width:100%;max-height:88vh;overflow:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.modal-in h3{margin-bottom:10px;font-size:19px}
+.toast{position:static;display:block;margin:8px auto;width:auto;max-width:96vw;background:var(--navy);color:#fff;padding:11px 18px;border-radius:11px;font-size:13.5px;z-index:70;box-shadow:0 8px 30px rgba(0,0,0,.3);animation:up .25s}
+@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ============ print ============ */
+@page{size:A4;margin:20mm 18mm 18mm;
+  @bottom-center{content:counter(page);font-size:10pt;color:#555;font-family:'Segoe UI',Tahoma,sans-serif}}
+@media print{
+  body{background:#fff}
+  .top,.steps,.gen,.noprint,.toast,.modal{display:none!important}
+  main{display:none!important}
+  .card,.sec{border:0;box-shadow:none;margin:0;padding:0}
+  .paperwrap{background:#fff;padding:0;border:0}
+  .paper{box-shadow:none;max-width:none;padding:0;font-size:11.6pt;line-height:1.85}
+  .paper h2{page-break-after:avoid;break-after:avoid}
+  .paper table.tbl{font-size:9.4pt}
+  .paper table.tbl th,.paper table.tbl td{padding:3.5px 7px}
+  .paper table.tbl{break-inside:auto;page-break-inside:auto}
+  .paper table.tbl tr{break-inside:avoid;page-break-inside:avoid}
+  .paper table.tbl thead{display:table-header-group}
+  .paper table.tbl.keep{break-inside:avoid;page-break-inside:avoid}
+  .paper .keepblock{break-inside:avoid;page-break-inside:avoid}
+  .paper .keepblock h3{break-after:avoid;page-break-after:avoid}
+  .paper h3{break-after:avoid;page-break-after:avoid}
+  .paper p{margin-bottom:7px}
+  .paper .tocline{margin:1px 0!important}
+  .paper .pbreak{page-break-before:always;break-before:page}
+  /* every measured page box is one printed page */
+  .paper .pg{break-after:page;page-break-after:always}
+  .paper .pg:last-child{break-after:auto;page-break-after:auto}
+  .paper .avoid{page-break-inside:avoid;break-inside:avoid}
+  .paper .cover{page-break-after:always;break-after:page;padding-top:6mm}
+  .sec,.sec-h{display:none!important}
+  #printdoc{display:block!important}
+}
+@media(max-width:640px){
+  .hero h1{font-size:21px}
+  .paper{padding:24px 18px;font-size:15px}
+  main{padding:14px 12px 80px}
+  .card{padding:15px}
+  .gen{padding:10px 12px}
+}
+
+/* ================= v2: accuracy chips, data table, readiness ================= */
+.chips{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{display:inline-block;font-size:11.5px;line-height:1.6;padding:1px 9px;border-radius:999px;
+  border:1px solid var(--line);background:#fff;color:var(--ink2);white-space:nowrap}
+.chip.ok{background:#e2f3ea;border-color:#b6ddc8;color:var(--teal2)}
+.chip.warn{background:#fbf3dc;border-color:#e6d49a;color:#7a5b12}
+.chip.bad{background:#fbe6e2;border-color:#e7bdb3;color:var(--err)}
+.chip.mute{background:#f3efe4;color:#7a7566}
+sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;padding:0 1px}
+.datatbl th,.datatbl td{padding:4px 6px;vertical-align:middle}
+.cellin{width:100%;min-width:66px;border:1px solid var(--line);border-radius:7px;padding:5px 7px;
+  font-family:inherit;font-size:13px;background:#fff;color:var(--ink)}
+.cellin:focus{outline:2px solid var(--teal);outline-offset:0}
+.chartwrap{margin-top:12px;overflow:auto;background:#fff;border:1px solid var(--line);
+  border-radius:10px;padding:6px}
+.scorebox{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:var(--r);
+  padding:16px 18px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.scorebox .score{font-size:40px;font-weight:800;line-height:1;letter-spacing:-1px}
+.scorebox .score span{font-size:18px;font-weight:600;opacity:.7;margin-inline-start:2px}
+.scorebox div:last-child{font-size:12.5px;opacity:.8}
+.statbox{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.statbox>div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px;
+  font-size:12px;color:var(--ink2)}
+.statbox b{display:block;font-size:19px;color:var(--ink);font-weight:800;line-height:1.2}
+#auditBox .tbl{margin-top:4px}
+@media print{ .chartwrap{break-inside:avoid} sup.cite{color:#000} }
+.auditbox{border:1px solid var(--line);background:#fbf9f3;border-radius:10px;padding:10px 12px;
+  margin:10px 0 0;font-size:13px;color:var(--ink2)}
+.auditbox b{color:var(--ink)}
+.auditbox ul{margin:6px 0 0;padding-inline-start:18px}
+.auditbox li{margin:2px 0}
+
+/* ---- project photos ---- */
+.imglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.imgcard{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.imgcard img{width:100%;height:130px;object-fit:cover;display:block;background:#f3efe4}
+.imgmeta{padding:8px 9px;display:grid;gap:6px}
+.imgcap{font-size:12.5px;padding:5px 7px}
+.figbox{break-inside:avoid;page-break-inside:avoid;margin:0 0 14px;text-align:center}
+.figbox img{max-width:100%;max-height:11.5cm;border:1px solid #ddd}
+.figcap{font-size:12px;color:#333;margin-top:5px;font-family:var(--font-doc)}
+@media print{ .figbox{break-inside:avoid} .figbox img{max-height:11cm} }
+
+.projcard{border:1px solid var(--gold);background:linear-gradient(180deg,#fffdf6,#fffdf9)}
+.projcard .btn{min-width:170px}
+
+.reqcard{border:1px solid var(--navy2);background:#fdfcf8}
+.reqlist{margin:0;padding-inline-start:0;list-style:none;display:grid;gap:9px;counter-reset:rq}
+.reqlist li{counter-increment:rq;display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:start;
+  font-size:13.5px;color:var(--ink2);line-height:1.65}
+.reqlist li::before{content:counter(rq);background:var(--navy);color:#fff;border-radius:50%;width:22px;height:22px;
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;margin-top:2px}
+.reqlist li::before{grid-column:1;grid-row:1 / span 2}
+.reqlist b{grid-column:2;grid-row:1;display:block;color:var(--ink);font-size:14px}
+.reqlist span{grid-column:2;grid-row:2;display:block}
+
+.sessbox{margin-top:10px;background:#fff;border:1px solid var(--line);border-inline-start:4px solid var(--gold);
+  border-radius:8px;padding:9px 12px;font-size:13px;color:var(--ink2)}
+.sessbox b{color:var(--ink)}
+
+.mqitem{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);
+  border-radius:9px;padding:8px 11px;margin-bottom:7px;background:#fff;font-size:13.5px;color:var(--ink)}
+.mqitem.on{border-color:var(--gold);background:#fffdf3}
+.mqtext{flex:1;line-height:1.6}
+/* ============ v12: guided flow ============ */
+#statusDots{display:none}
+#btnToReport,#btnNext1,#btnPlan,#btnGenPlan{display:none}
+/* v15: optional controls live inside one collapsed "خيارات إضافية" per step */
+@media (max-width:560px){
+  .brand span{display:none}
+  .brand b{font-size:15px}
+  .tbtn{padding:5px 8px;font-size:12px;line-height:1.2}
+  .top-in{gap:6px}
+  .startwrap{margin:2vh auto;padding:24px 18px}
+  #start h1{font-size:20px}
+  .btn.big{font-size:15px;padding:12px 18px}
+  .prog span{font-size:13px}
+  .navbar{padding:8px 10px}
+  .navbar-in{gap:8px}
+  .navbar .btn{padding:9px 12px;font-size:13px}
+  .startfoot{flex-direction:column;align-items:center;gap:8px}
+  .steps-in{overflow-x:auto}
+}
+.startwrap{max-width:620px;margin:5vh auto;text-align:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:32px 24px}
+.startlogo{width:54px;height:54px;border-radius:15px;background:var(--gold);color:#0d1b2a;font-weight:900;font-size:24px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+#start h1{font-size:24px;margin:0 0 8px;color:var(--navy);line-height:1.4}
+.startlead{font-size:14.5px;color:var(--ink2);margin:0 0 20px;line-height:1.8}
+.startsteps{display:grid;gap:9px;margin:0 0 22px;text-align:start}
+.startsteps>div{display:flex;gap:10px;align-items:center;background:#faf7f0;border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:14px}
+.startsteps b{flex:0 0 24px;height:24px;border-radius:50%;background:var(--navy);color:#fff;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.btn.big{font-size:16px;padding:14px 28px;width:100%}
+.startfoot{display:flex;gap:10px 22px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.lnk{background:none;border:0;color:var(--teal2);font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit;padding:2px}
+.startnote{font-size:12px;color:var(--ink2);margin:14px 0 0}
+.navbar{position:fixed;inset-inline:0;bottom:0;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(13,27,42,.08);z-index:45;padding:9px 14px}
+.navbar-in{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.prog{flex:1;display:flex;flex-direction:column;align-items:center;line-height:1.35}
+.prog b{font-size:12px;color:var(--ink2);font-weight:700}
+.prog span{font-size:14px;color:var(--navy);font-weight:800}
+details.adv{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#faf7f0}
+details.adv>summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--navy)}
+details.adv[open]>summary{margin-bottom:4px}
+.hintline{font-size:12px;color:var(--ink2);margin-top:6px}
+.subjgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;align-items:stretch;gap:12px;margin-top:6px}
+.subjcard{height:100%;justify-content:flex-start}
+@media (max-width:900px){.subjgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.subjgrid{grid-template-columns:1fr}}
+.subjcard{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:start;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:15px 16px;cursor:pointer;font-family:inherit;transition:border-color .15s,box-shadow .15s,transform .12s}
+.subjcard:hover{border-color:var(--gold);box-shadow:0 6px 18px rgba(13,27,42,.07);transform:translateY(-1px)}
+.subjcard.on{border-color:var(--navy);background:#f7f9fc;box-shadow:0 0 0 2px rgba(13,27,42,.08) inset}
+.subjcard .sn{font-size:15.5px;font-weight:800;color:var(--navy);line-height:1.4}
+.subjcard .sc{font-size:13px;color:var(--teal2);font-weight:700}
+.subjcard .ss{font-size:11.5px;color:var(--ink2)}
+.otherbox{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.coverform{width:100%;border-collapse:collapse;margin:12px 0 6px;font-size:13px;page-break-inside:avoid;break-inside:avoid}
+.coverform tr{page-break-inside:avoid;break-inside:avoid}
+@media print{
+  .paper .cover{font-size:10.8pt;padding-top:2mm}
+  .paper .cover table.coverform td,.paper .cover table.coverform th{padding:2.5px 7px;font-size:10.2pt}
+  .paper .cover h1{font-size:20pt;margin-bottom:8px}
+  .paper .cover .kv{font-size:9.4pt;margin-top:6px}
+  .paper h2{break-after:avoid-page;page-break-after:avoid}
+  .paper h3{break-after:avoid-page;page-break-after:avoid}
+  .paper table.tbl{max-width:100%;table-layout:fixed;word-break:break-word}
+  .paper table.tbl td,.paper table.tbl th{overflow-wrap:anywhere}
+}
+@media print{.coverform{font-size:11.5px}.coverform td{padding:4px 8px}.paper .cover .logo2{width:52px;height:52px;font-size:24px;margin-bottom:10px}.paper .cover .t1{margin-bottom:14px}.paper .cover h1{font-size:22px;margin-bottom:12px}}
+.coverform td{border:1px solid #b9b0a0;padding:7px 10px;vertical-align:middle}
+.coverform td.lbl{background:#f3efe4;font-weight:700;width:42%;white-space:nowrap}
+.coverform td.val{min-height:22px}
+@media print{.stagebar,#stageBar,#steps,#navBar{display:none!important}}
+.stagebar{max-width:1080px;margin:10px auto 0;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:#f7f3e8;font-size:12.5px;line-height:1.7;color:#4a4536}
+.stagebar b{color:var(--navy)}
+/* ============ v13: readable empty states ============ */
+.gencta{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#faf7f0;border:1px solid var(--line);border-radius:14px;padding:12px}
+.gencta .btn.big{flex:0 0 auto;width:auto;min-width:230px}
+.genprog{flex:1;min-width:200px;display:flex;flex-direction:column;gap:6px}
+.genprog-t{font-size:13px;color:var(--ink2);font-weight:700}
+.genprog-bar{height:8px;border-radius:6px;background:#e6e0d2;overflow:hidden}
+.genprog-bar i{display:block;height:100%;background:var(--teal);transition:width .3s}
+.genprog .lnk{align-self:flex-start}
+.sec-empty{background:#faf7f0;border:1.5px dashed #d9d0bb;border-radius:12px;padding:14px 16px;margin-top:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.sec-empty p{margin:0;font-size:13.5px;color:var(--ink2);flex:1;min-width:220px;line-height:1.7}
+.sec-empty p b{color:var(--navy)}
+.sec-empty .btn{flex:0 0 auto}
+
+/* ============ v19: visual polish (typography, rhythm, hierarchy) ============ */
+body{line-height:1.72;letter-spacing:0}
+h1,h2,h3,h4{letter-spacing:-.2px}
+.card{border-radius:16px;border-color:#e6dfcf;box-shadow:0 1px 2px rgba(13,27,42,.04),0 12px 32px rgba(13,27,42,.06);padding:22px}
+.card>h2,.card>h3,.card .ch h3{letter-spacing:-.3px}
+.card>h2{font-size:20px;margin:0 0 6px}
+.ch h3{font-weight:800}
+.hintline,.hint{line-height:1.75}
+.btn{min-height:44px;border-radius:12px;padding:11px 18px;font-size:15px;box-shadow:0 1px 2px rgba(13,27,42,.06)}
+.btn.gold{box-shadow:0 2px 10px rgba(201,162,39,.28),inset 0 1px 0 rgba(255,255,255,.45)}
+.btn.big{min-height:52px;border-radius:14px;font-size:16px}
+.inp,select.inp,textarea.inp{min-height:46px;border-radius:12px;border-color:#d8cfba}
+.inp:hover,select.inp:hover,textarea.inp:hover{border-color:#bfb49a}
+select.inp{background-image:linear-gradient(45deg,transparent 50%,#8b8064 50%),linear-gradient(135deg,#8b8064 50%,transparent 50%);background-position:calc(0% + 16px) 21px,calc(0% + 21px) 21px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-inline-start:34px}
+.subjcard{border-radius:14px;transition:transform .16s,border-color .16s,box-shadow .16s}
+.subjcard.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,.16),0 8px 22px rgba(13,27,42,.07)}
+@media (hover:hover){.subjcard:hover{transform:translateY(-1px);border-color:#c9bfa6}.card:hover{box-shadow:0 2px 4px rgba(13,27,42,.05),0 16px 38px rgba(13,27,42,.08)}}
+.kb{border-radius:14px;border-color:#e8e0cd;background:linear-gradient(180deg,#fffdf8,#fbf7ec)}
+.kb h4{letter-spacing:-.4px}
+.stp{border-radius:10px 10px 0 0;transition:background .15s}
+.stp:hover{background:#f0ebdd}
+.pill{border-radius:999px}
+.top{box-shadow:0 2px 16px rgba(0,0,0,.26)}
+.logo{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 2px 8px rgba(0,0,0,.18)}
+.stagebar{border-radius:12px;background:linear-gradient(180deg,#f9f5ea,#f4efe1)}
+.sec-empty{border-radius:14px}
+#btnPrimary,.bottom .btn{letter-spacing:0}
+@media (max-width:560px){
+  body{font-size:15.5px}
+  .card{padding:16px;border-radius:14px}
+  .card>h2{font-size:18px}
+  .btn{min-height:46px}
+  .inp,select.inp,textarea.inp{min-height:48px;font-size:16px}
+  .kb{padding:12px}
+}
+
+/* ============ v20: paper palette (PDF + Word) — white with pale green ============ */
+.paper{--pg:#2f4a3a;--pg2:#4a6b57;--pline:#cfe0d2;--ptint:#f2f8f3;--ptint2:#eaf3ec}
+.paper h2{color:var(--pg);border-bottom:1.5px solid var(--pline);padding-bottom:6px;margin-bottom:12px}
+.paper h3{color:var(--pg2)}
+.paper h4{color:var(--pg2)}
+.paper .cover{border:1px solid var(--pline);border-radius:6px;background:#fff}
+.paper .cover .logo2{background:var(--ptint);color:var(--pg);border:1px solid var(--pline)}
+.paper .cover .t1{color:var(--pg2)}
+.paper .cover h1{color:var(--pg)}
+.paper table.tbl th{background:var(--ptint);color:var(--pg);border:1px solid var(--pline);font-weight:700}
+.paper table.tbl td{border:1px solid var(--pline)}
+.paper table.coverform th,.paper table.coverform td{border:1px solid var(--pline)}
+.paper table.coverform th{background:var(--ptint);color:var(--pg)}
+.paper .kv{color:var(--pg2)}
+.paper sup.cite{color:var(--pg2)}
+.paper .tocline{border-bottom:1px dotted var(--pline);padding-bottom:2px;display:flex;justify-content:space-between;gap:10px}
+.paper .tocnum{color:var(--pg2);font-weight:700;min-width:22px;text-align:end}
+/* the cover is never split, so it is compacted until it fits one page: a cover that spills onto a
+   second page shifts every number in the contents by one */
+.paper .pg.coverfit1{font-size:10.4pt;line-height:1.62}
+.paper .pg.coverfit1 .cover{padding:10px 0!important}
+.paper .pg.coverfit1 h1{font-size:22px!important;margin-bottom:12px!important}
+.paper .pg.coverfit1 .logo2{width:54px!important;height:54px!important;font-size:26px!important;margin-bottom:10px!important}
+.paper .pg.coverfit1 .t1{margin-bottom:12px!important}
+.paper .pg.coverfit1 .coverform td{padding:2px 6px!important}
+.paper .pg.coverfit2{font-size:9.6pt;line-height:1.5}
+.paper .pg.coverfit2 .cover{padding:4px 0!important}
+.paper .pg.coverfit2 h1{font-size:19px!important;margin-bottom:8px!important}
+.paper .pg.coverfit2 .coverform td{padding:1px 5px!important}
+.paper .pg.coverfit3{font-size:8.8pt;line-height:1.4}
+.paper .pg.coverfit3 h1{font-size:17px!important}
+.paper .pg.coverfit3 .coverform td{padding:0 4px!important}
+/* measurement mode: the paper is laid out off-screen with the same typography the print stylesheet
+   uses, so a page measured here is a page in the PDF. Only on while the contents is being built. */
+#printdoc.pmeas{display:block!important;position:absolute;left:-20000px;top:0;width:174mm;max-width:174mm;
+  padding:0;background:#fff;font-size:11.6pt;line-height:1.85;box-shadow:none;border-radius:0}
+#printdoc.pmeas p{margin-bottom:7px}
+#printdoc.pmeas table.tbl{font-size:9.4pt}
+#printdoc.pmeas table.tbl th,#printdoc.pmeas table.tbl td{padding:3.5px 7px}
+#printdoc.pmeas .tocline{margin:1px 0!important}
+#printdoc.pmeas h2{break-after:avoid}
+#printdoc.pmeas .keepblock{break-inside:avoid}
+.paper .pbreak h2{page-break-before:avoid}
+.paper .seclabel{color:var(--pg2)}
+/* ============ v21: English subject — the school's official format ============ */
+.paper .entitle{font-size:15.5pt;line-height:1.35;color:var(--pg);margin:0 0 16px;font-weight:800}
+.paper h2.enpart{background:var(--ptint);border:0;border-inline-start:3px solid var(--pline);
+  border-radius:3px;padding:5px 10px;margin:18px 0 10px;color:var(--pg);font-size:13.5pt;font-weight:800}
+.paper h2.enpart:first-of-type{margin-top:8px}
+.paper h3.ensub{color:var(--pg2);font-size:12pt;margin:14px 0 6px}
+.paper table.enTbl{width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:9.4pt}
+.paper table.enTbl th{text-align:start;vertical-align:top}
+.paper table.enTbl td{vertical-align:top}
+.paper table.enTbl td:first-child{font-weight:700}
+.paper .enNote{margin-top:16px}
+.paper .enfoot{margin-top:30px;text-align:end;font-size:11pt;line-height:1.95;color:var(--pg)}
+.paper .enfoot .k{font-weight:700}
+.paper .enfoot .blank{display:inline-block;min-width:150px;border-bottom:1px solid var(--pg2)}
+.paper ol{margin:6px 0 10px;padding-inline-start:22px}
+.paper ol li{margin-bottom:6px}
+#printdoc.pmeas h2.enpart{font-size:13.5pt}
+#printdoc.pmeas .enfoot{font-size:11pt}
+.paperfoot{position:fixed;bottom:0;left:0;right:0;text-align:center;font-size:9pt;color:#6b7a6f;font-family:'Segoe UI',Tahoma,sans-serif;padding-top:4px;border-top:1px solid var(--pline)}
+@media print{ .paperfoot{display:block} }
+@media screen{ .paperfoot{position:static;border-top:1px solid var(--pline);margin-top:10px} }
+
+/* ============ v20: premium dark interface (opt-in: html.dark) ============ */
+html.dark body{background:#0e1317;color:#e9e6df}
+html.dark main{background:#0e1317}
+html.dark .card{background:#161c21;border-color:#242d34;box-shadow:0 1px 2px rgba(0,0,0,.4),0 14px 34px rgba(0,0,0,.35)}
+html.dark .card h2, html.dark .card h3, html.dark .card h4, html.dark .ch h3{color:#f4f1ea}
+html.dark .hintline, html.dark .hint, html.dark .card p, html.dark .card li{color:#c3bdb0}
+html.dark .kb{background:linear-gradient(180deg,#1a2228,#151b20);border-color:#28323a}
+html.dark .kb h4{color:#f4f1ea}
+html.dark .kb p{color:#b9b3a6}
+html.dark .note{background:#1a2228;border-color:#28323a;color:#cfc9bb}
+html.dark .note.info{background:#16242a;border-color:#2a4450}
+html.dark .note.ok{background:#15251f;border-color:#2c4a3a}
+html.dark .note.warn{background:#241f14;border-color:#4a3d1e}
+html.dark .sec-empty{background:#141a1f;border-color:#2a343c}
+html.dark .sec-empty p{color:#b9b3a6}
+html.dark .gencta{background:#141a1f;border-color:#242d34}
+html.dark .inp, html.dark select.inp, html.dark textarea.inp{background:#10161a;border-color:#2a343c;color:#f0ede6}
+html.dark .inp::placeholder{color:#7e857f}
+html.dark .inp:hover, html.dark select.inp:hover, html.dark textarea.inp:hover{border-color:#3a464f}
+html.dark .inp:focus, html.dark select.inp:focus, html.dark textarea.inp:focus{border-color:#7fae90;box-shadow:0 0 0 3px rgba(127,174,144,.16)}
+html.dark label.f{color:#cfc9bb}
+html.dark .btn{background:#111820;border-color:#2b353d;color:#f0ede6}
+html.dark .btn:hover{background:#18222b}
+html.dark .btn.ghost{background:#151c22;color:#e6e2d8;border-color:#2b353d}
+html.dark .btn.ghost:hover{background:#1c252d;border-color:#3a464f}
+html.dark .btn.gold{background:linear-gradient(145deg,#e8c65a,#c9a227);color:#231a00;border-color:#c9a227}
+html.dark .tbtn{background:#151c22;color:#e6e2d8;border-color:#2b353d}
+html.dark .tbtn.on{background:var(--gold);color:#231a00}
+html.dark .stp{color:#a9a396}
+html.dark .stp[aria-current="true"]{color:#f4f1ea;border-bottom-color:var(--gold)}
+html.dark .stp[aria-current="true"] .n{background:var(--gold);color:#231a00}
+html.dark .stagebar{background:#141a1f;border-color:#242d34;color:#b9b3a6}
+html.dark .stagebar b{color:#f0ede6}
+html.dark .subjcard{background:#161c21;border-color:#242d34;color:#e9e6df}
+html.dark .subjcard .sn{color:#f4f1ea}
+html.dark .subjcard .sc, html.dark .subjcard .ss{color:#a9a396}
+html.dark .subjcard.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,.18)}
+html.dark table.tbl th{background:#1a2228;color:#f0ede6;border-color:#2a343c}
+html.dark table.tbl td{border-color:#242d34;color:#dcd7cb}
+html.dark .coverform th{background:#1a2228;color:#f0ede6;border-color:#2a343c}
+html.dark .coverform td{border-color:#242d34;color:#dcd7cb}
+html.dark .chip{background:#1a2228;border-color:#2b353d;color:#dcd7cb}
+html.dark .modal .mbox{background:#161c21;border-color:#242d34}
+</style>
+</head>
+<body>
+
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <div class="logo">م</div>
+      <div>
+        <b data-i18n="brand">مُنجِز</b>
+        <span data-i18n="brandSub">مساعد المشروعات البحثية — البكالوريا المصرية</span>
+      </div>
+    </div>
+    <div class="top-sp"></div>
+    <div class="dots" id="statusDots" title="حالة المسودة والاتصال">
+      <span class="dot" id="dotSave"></span><span class="dot" id="dotNet"></span><span class="dot" id="dotAi"></span>
+    </div>
+    <button class="tbtn" id="btnRefs" data-i18n="refsBtn">قواعد الوزارة</button>
+    <button class="tbtn" id="btnHelp" data-i18n="help">؟ كيف تستخدمها</button>
+    <button class="tbtn" id="themeBtn" title="الوضع الليلي / النهاري">ليلي</button>
+    <button class="tbtn" id="btnLang" title="Switch language">EN</button>
+  </div>
+</header>
+
+  <div class="stagebar" id="stageBar"></div>
+<nav class="steps" id="steps">
+  <div class="steps-in">
+    <button class="stp" data-step="1" aria-current="true"><span class="n">١</span><span class="lbl" data-i18n="step1">مادتك</span><span class="shrt" data-i18n="step1s">المادة</span></button>
+    <button class="stp" data-step="2"><span class="n">٢</span><span class="lbl" data-i18n="step2">الموضوع</span><span class="shrt" data-i18n="step2s">الموضوع</span></button>
+    <button class="stp" data-step="3"><span class="n">٣</span><span class="lbl" data-i18n="step3">الخطة والفريق</span><span class="shrt" data-i18n="step3s">الخطة</span></button>
+    <button class="stp" data-step="4"><span class="n">٤</span><span class="lbl" data-i18n="step4">التقرير</span><span class="shrt" data-i18n="step4s">التقرير</span></button>
+    <button class="stp" data-step="5"><span class="n">٥</span><span class="lbl" data-i18n="step5">العرض</span><span class="shrt" data-i18n="step5s">العرض</span></button>
+    <button class="stp" data-step="6"><span class="n">٦</span><span class="lbl" data-i18n="step6">الفحص والتسليم</span><span class="shrt" data-i18n="step6s">التسليم</span></button>
+  </div>
+</nav>
+
+<main>
+  <!-- ============ STEP 1 ============ -->
+  <section class="pane" id="start">
+    <div class="startwrap">
+      <div class="startlogo">م</div>
+      <h1 data-i18n="startT">مشروعك البحثي هنعمله مع بعض</h1>
+      <p class="startlead" data-i18n="startP">من «مش عارف أبدأ منين» لتقرير كامل وعرض جاهز للتسليم. مش محتاج تسجيل، ومجاني بالكامل.</p>
+      <div class="startsteps">
+        <div><b>١</b><span data-i18n="start1">اختار مادتك من ست مواد</span></div>
+        <div><b>٢</b><span data-i18n="start2">اختار موضوع من أسئلة الوزارة</span></div>
+        <div><b>٣</b><span data-i18n="start3">نطلّع التقرير والعرض وتنزّلهم PDF أو Word</span></div>
+      </div>
+      <button class="btn gold big" id="btnStart" data-i18n="startBtn">يلا نبدأ</button>
+      <div class="startfoot">
+        <button class="lnk" id="btnStartOpen" data-i18n="startOpen">عندي مشروع محفوظ — افتحه</button>
+        <button class="lnk" id="btnStartRefs" data-i18n="startRefs">قواعد الوزارة والتقييم</button>
+      </div>
+      <p class="startnote" data-i18n="startNote">شغلك بيتحفظ أوتوماتيك على جهازك، وتقدر تنزّله ملف في أي وقت.</p>
+    </div>
+  </section>
+
+  <!-- ============ STEP 1: SUBJECT ============ -->
+  <section class="pane" id="p1" hidden>
+    <div class="card">
+      <div class="ch"><h2 data-i18n="pickT">اختار مادتك</h2>
+        <span class="sub" data-i18n="pickS">كل مادة ليها مشروعها وقايمة أسئلتها. دوس على المادة اللي هتعمل فيها المشروع.</span></div>
+      <div class="subjgrid" id="subjectCards"></div>
+      <div class="otherbox">
+        <label class="f" for="fSubjectOther" data-i18n="otherT">مادتك مش في الستة؟ اكتب اسمها هنا</label>
+        <div class="row">
+          <input class="inp" id="fSubjectOther" placeholder="مثال: الكيمياء" style="flex:1;min-width:160px">
+          <button class="btn ghost" id="btnOtherSubject" data-i18n="otherGo">كمّل بيها</button>
+        </div>
+      </div>
+      <div class="note info" style="margin-top:14px"><span class="ic"></span><div id="subjNote"></div></div>
+    </div>
+    <div style="display:none"><select id="fSubject"></select></div>
+  </section>
+
+  <!-- ============ STEP 2 ============ -->
+  <section class="pane" id="p2" hidden>
+    <div class="card">
+      <div class="ch">
+        <h2 data-i18n="topicT">٢ — اختيار الموضوع والسؤال البحثي</h2>
+        <div class="sp"></div>
+        <span class="state" id="topicState" style="font-size:11.5px;padding:3px 9px;border-radius:7px;background:#eee8da;color:#7a6d55">—</span>
+      </div>
+      <details class="adv" id="mqWrap"><summary data-i18n="mqFold">عندك ورقة أسئلة من الوزارة؟ الصقها هنا (اختياري)</summary>
+      <div class="card" id="mqCard" style="border-color:var(--navy2);background:#fdfcf8;margin:12px 0 14px">
+        <div class="ch"><h3 data-i18n="mqT">أسئلة الوزارة</h3>
+          <span class="sub" data-i18n="mqS">الصق الأسئلة اللي مدرستك سلّمتها، واختار سؤال واحد تبني عليه</span></div>
+        <div class="note info" style="margin-bottom:12px"><span class="ic"></span>
+          <div data-i18n="mqWhere">الأداة فيها قوايم جاهزة للمواد اللي وصلت: اللغة العربية والتاريخ الوطني والبرمجة والذكاء الاصطناعي والرياضيات من وثائق وزارة التربية والتعليم، والإنجليزية من الوثيقة الرسمية لمشروعات اللغة الإنجليزية، والفيزياء من وثيقة «مجتمع طلاب الجمهورية». أي مادة تانية: الوزارة بتسلّم قايمتها للإدارات والمدارس، فالمعلم هو مصدرك — أو الصق القايمة هنا، أو كمّل بسؤال مقترح من الأداة.</div>
+        </div>
+        <p class="sub" style="font-size:12px;color:var(--ink2);margin:0 0 12px">
+          <span data-i18n="mqSrc">المصدر: </span>
+          <span data-i18n="mqSrcMin">وثائق وزارة التربية والتعليم اللي معاك، والوثيقة الرسمية لمشروعات اللغة الإنجليزية، ووثيقة مجتمع الطلاب للفيزياء. مفيش أي رابط خارجي في الأداة.</span>
+        </p>
+        <label class="f" for="mqInput" data-i18n="mqPaste">الصق الأسئلة هنا — سؤال في كل سطر</label>
+        <textarea class="inp" id="mqInput" rows="5" placeholder="١) …&#10;٢) …&#10;٣) …"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn ghost sm" id="btnMqParse" data-i18n="mqUse">رتّب الأسئلة</button>
+          <span class="sub" id="mqCount" style="font-size:12.5px;color:var(--ink2)"></span>
+        </div>
+        <div id="mqList" style="margin-top:10px"></div>
+      </div>
+      </details>
+      <div class="note info" id="topicNote" style="margin-bottom:14px"></div>
+      <div id="officialTopics" hidden>
+        <label class="f" data-i18n="officialT">الأسئلة الرسمية المنشورة لهذه المادة</label>
+        <div class="topics" id="topicList"></div>
+      </div>
+      <details class="adv" id="officialCard" style="margin-top:14px">
+        <summary>من مادة الوزارة — الأرقام وطريقة التفكير والمنهجيات والتقييم</summary>
+        <div class="hintline">الجزء الأول منقوش من صفحات مادة الطالب (٢١ صفحة) اللي سلّمتها المدرسة، وبعده بيانات الوزارة المنشورة. مفيش حاجة من عندي.</div>
+
+        <div class="grid g3" style="margin-top:12px;gap:10px">
+          <div class="kb" style="padding:10px 12px"><h4 style="margin:0;font-size:13px">٤–٥</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">طلاب في كل فريق في ملف المدرسة · الوزارة: ٥ كحد أقصى</p></div>
+          <div class="kb" style="padding:10px 12px"><h4 style="margin:0;font-size:13px">٦</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">مراحل متابعة</p></div>
+          <div class="kb" style="padding:10px 12px"><h4 style="margin:0;font-size:13px">٦</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">جلسات إشرافية</p></div>
+          <div class="kb" style="padding:10px 12px"><h4 style="margin:0;font-size:13px">٣٠٠٠–٥٠٠٠</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">كلمة للتقرير النهائي</p></div>
+          <div class="kb" style="padding:10px 12px"><h4 style="margin:0;font-size:13px">ديسمبر – مارس</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">الخطوات الأولى تبدأ ديسمبر، والعرض الختامي في مارس (بيان الوزارة)</p></div>
+          <div class="kb" style="padding:10px 12px"><h4 style="margin:0;font-size:13px">١٥</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">معيار تقييم</p></div>
+        </div>
+        <div class="hintline" style="margin-top:6px">المصدر: «المشروع في أرقام» — صفحة ٧ من ٢١ (ملف المدرسة). الملف بيقول «٥ أشهر نوفمبر–مارس» و«٤–٥ طلاب»، والوزارة بتقول ديسمبر–مارس و«لا يزيد على خمسة»، فالأداة ماشية على كلام الوزارة ومعلّمة كلام الملف.</div>
+
+        <div class="ch" style="margin-top:16px"><h3 style="font-size:14px">من بيانات الوزارة (٦ و٨ ديسمبر ٢٠٢٦) — اللي بيتطبّق فعليًا</h3></div>
+        <table class="coverform" style="margin-top:6px;font-size:12.5px">
+          <tr><td class="lbl">المجموعة</td><td class="val">لا يزيد عدد أفرادها على خمسة طلاب، ولكل مجموعة اسم، وتُوزّع زوايا البحث والأسئلة الفرعية بين الأعضاء.</td></tr>
+          <tr><td class="lbl">الجلسات</td><td class="val">ست جلسات إشرافية، بين الجلسة والتالية أسبوعان إلى شهر على الأقل.</td></tr>
+          <tr><td class="lbl">الأسئلة</td><td class="val">عشر أسئلة بحثية مقترحة لكل مادة، والطلاب يختارون منها.</td></tr>
+          <tr><td class="lbl">التقييم</td><td class="val">يمتد على كل مراحل التنفيذ، مش على المنتج النهائي وحده. العمل جماعي والتقييم فردي.</td></tr>
+          <tr><td class="lbl">درجة المشروع</td><td class="val">١٥ درجة من ١٠٠ لكل مادة: المشروع ١٥، التقييم الأسبوعي ٢٠، الأداء المنزلي والحصة ١٥، السلوك والمواظبة ١٠، التقييم الشهري ٢٠ + ٢٠.</td></tr>
+          <tr><td class="lbl">شرط الفرصة الأولى</td><td class="val">للدخول امتحان الفرصة الأولى: إنجاز ٦٠٪ من الأداءات والتقييمات الأسبوعية والشهرية في كل مادة، من ٢٠٢٦/٢٠٢٧.</td></tr>
+          <tr><td class="lbl">طلاب الدمج والمكفوفين</td><td class="val">لا تُحتسب لهم درجة المشروع، وتُوزّع على بقية سجل الأداءات والتقييمات الأسبوعية والشهرية.</td></tr>
+          <tr><td class="lbl">مواعيد الجلسات</td><td class="val">المدرسة هي اللي بتعلن المواعيد. التواريخ اللي في ملف المدرسة (٨ ديسمبر، ٢٢ ديسمبر، ١١ يناير، ١٠ فبراير، ٢٢ فبراير، ١٦ مارس، وعرض ٢٩ مارس) مش منشورة على أي صفحة وزارية — استرشادية بس.</td></tr>
+        </table>
+        <div class="hintline" style="margin-top:6px">المصادر (في الأداة بس، مش في التقرير): بيان الوزارة ٦ ديسمبر ٢٠٢٦، بيان ٨ ديسمبر ٢٠٢٦، الأسئلة الشائعة ١٢ نوفمبر ٢٠٢٦، والجريدة الرسمية (قرار ١٥٠ لسنة ٢٠٢٦) في ١٥ أكتوبر ٢٠٢٦.</div>
+
+        <div class="ch" style="margin-top:16px"><h3 style="font-size:14px">المسارات والمواد (الصف الثاني)</h3></div>
+        <table class="coverform" style="margin-top:6px;font-size:12.5px">
+          <tr><td class="lbl">إجباري لكل المسارات</td><td class="val">اللغة العربية — اللغة الأجنبية الأولى — التاريخ</td></tr>
+          <tr><td class="lbl">مسار الطب وعلوم الحياة</td><td class="val">الفيزياء أو الرياضيات</td></tr>
+          <tr><td class="lbl">مسار الهندسة وعلوم الحاسب</td><td class="val">الكيمياء أو البرمجة والذكاء الاصطناعي</td></tr>
+          <tr><td class="lbl">مسار الأعمال</td><td class="val">المحاسبة أو إدارة الأعمال</td></tr>
+          <tr><td class="lbl">مسار الآداب والفنون</td><td class="val">علم النفس أو اللغة الأجنبية الثانية</td></tr>
+        </table>
+        <div class="hintline" style="margin-top:6px">الكتب المدرسية لكل مادة بتوصل من مدرستك — الأداة مش بتنزّل كتب ولا بتفتح مواقع.</div>
+
+        <div class="ch" style="margin-top:14px"><h3 style="font-size:14px">ابدأ بالمشكلة قبل السؤال — ست خطوات</h3></div>
+        <ol style="margin:6px 0 0;padding-inline-start:22px;font-size:13px;line-height:1.9">
+          <li><b>افهم السياق:</b> من المتأثر؟ وأين؟</li>
+          <li><b>أدرك الأهمية:</b> لماذا تستحق الاهتمام؟</li>
+          <li><b>حدد ما تحتاجه:</b> ما الذي ينقصني؟</li>
+          <li><b>ضع سؤالًا:</b> هل يُجاب عنه بالأدلة؟</li>
+          <li><b>حلّل الأدلة:</b> ماذا تقول الأدلة؟</li>
+          <li><b>استنتج واقترح:</b> ما الذي سيتغير؟</li>
+        </ol>
+        <div class="hintline" style="margin-top:6px">المصدر: صفحة ٩ من ٢١.</div>
+
+        <div class="ch" style="margin-top:14px"><h3 style="font-size:14px">دليل الطالب: مصطلح / إضاءة / تحقق قبل الانتقال</h3></div>
+        <div class="grid g3" style="gap:10px;margin-top:6px">
+          <div class="kb" style="padding:10px 12px"><h4 style="margin:0;font-size:13px">مصطلح</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">تعريف مختصر لمفهوم بحثي</p></div>
+          <div class="kb" style="padding:10px 12px"><h4 style="margin:0;font-size:13px">إضاءة</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">شرح أو مثال يساعد على التطبيق</p></div>
+          <div class="kb" style="padding:10px 12px"><h4 style="margin:0;font-size:13px">تحقق قبل الانتقال</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">ما يتأكد منه قبل المرحلة التالية</p></div>
+        </div>
+        <table class="coverform" style="margin-top:10px;font-size:12.5px">
+          <tr><td class="lbl">سؤال ضعيف</td><td class="val">لماذا هو ضعيف؟</td><td class="val">سؤال أفضل</td></tr>
+          <tr><td class="lbl">هل التلوث مضر؟</td><td class="val">عام جدًا وإجابته «نعم»</td><td class="val">ما مستوى الوعي بمخاطر حرق المخلفات لدى طلاب مدرستي؟</td></tr>
+          <tr><td class="lbl">ما هي وسائل التواصل الاجتماعي؟</td><td class="val">يُجاب عنه بالتعريف</td><td class="val">ما العلاقة بين ساعات استخدامها وساعات النوم لدى طلاب مدرستي؟</td></tr>
+          <tr><td class="lbl">كيف نحل مشكلة المياه في مصر؟</td><td class="val">واسع ولا يناسب الوقت</td><td class="val">ما أبرز أسباب هدر المياه داخل مدرستنا، وكيف يمكن تقليله؟</td></tr>
+        </table>
+        <div class="hintline" style="margin-top:6px">المصدر: صفحة ١٣ من ٢١.</div>
+
+        <div class="ch" style="margin-top:14px"><h3 style="font-size:14px">منهجيات البحث: الأنسب لسؤالك</h3></div>
+        <div class="row" style="gap:10px;margin-top:6px;align-items:stretch">
+          <div class="kb" style="padding:10px 12px;flex:1"><h4 style="margin:0;font-size:13px">البحث الكمي</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">كم؟ ما النسبة؟ استبيان مغلق، اختبارات، نسب ورسوم بيانية.</p></div>
+          <div class="kb" style="padding:10px 12px;flex:1"><h4 style="margin:0;font-size:13px">البحث النوعي</h4><p style="margin:2px 0 0;font-size:12px;color:var(--ink2)">لماذا؟ كيف؟ مقابلة، ملاحظة، موضوعات واقتباسات.</p></div>
+        </div>
+        <table class="coverform" style="margin-top:10px;font-size:12.5px">
+          <tr><td class="lbl">المنهجية</td><td class="val">متى تُستخدم؟</td><td class="val">مثال</td></tr>
+          <tr><td class="lbl">الوصفي (المسحي)</td><td class="val">وصف ظاهرة كما هي</td><td class="val">عادات القراءة لدى طلاب مدرستي</td></tr>
+          <tr><td class="lbl">الارتباطي</td><td class="val">علاقة بين متغيرين</td><td class="val">النوم ومستوى التركيز</td></tr>
+          <tr><td class="lbl">التجريبي</td><td class="val">اختبار أثر عامل</td><td class="val">أثر الضوء على نمو نبات الفول</td></tr>
+          <tr><td class="lbl">دراسة الحالة</td><td class="val">حالة واحدة بعمق</td><td class="val">نجاح مكتبة الحي في جذب الشباب</td></tr>
+          <tr><td class="lbl">التاريخي / الوثائقي</td><td class="val">تطور عبر الزمن</td><td class="val">تطور وسائل النقل في مدينتي</td></tr>
+          <tr><td class="lbl">تحليل المحتوى</td><td class="val">أنماط في نصوص ووسائط</td><td class="val">قيم إعلانات الأطعمة للأطفال</td></tr>
+        </table>
+        <div class="hintline" style="margin-top:6px">المصدر: صفحة ١٤ من ٢١.</div>
+
+        <div class="ch" style="margin-top:14px"><h3 style="font-size:14px">التقييم: ١٥ معيارًا في ستة محاور</h3></div>
+        <table class="coverform" style="margin-top:6px;font-size:12.5px">
+          <tr><td class="lbl">المحور</td><td class="val">عدد المعايير</td><td class="val">الوزن</td></tr>
+          <tr><td class="lbl">خطة البحث</td><td class="val">٢</td><td class="val">١٣.٣٪</td></tr>
+          <tr><td class="lbl">جمع المادة والمنهجية</td><td class="val">٣</td><td class="val">١٣.٣٪</td></tr>
+          <tr><td class="lbl">التنفيذ والتعاون</td><td class="val">٢</td><td class="val">١٣.٣٪</td></tr>
+          <tr><td class="lbl">التحليل والنتائج</td><td class="val">٣</td><td class="val">٢٠٪</td></tr>
+          <tr><td class="lbl">المنتج النهائي</td><td class="val">٢</td><td class="val">٢٠٪</td></tr>
+          <tr><td class="lbl">العرض والتأمل</td><td class="val">٣</td><td class="val">٢٠٪</td></tr>
+        </table>
+        <div class="hintline" style="margin-top:6px">المصدر: صفحة ١٥ من ٢١ (أوزان المحاور). وفي الإطار التشغيلي صفحة ٢١ أوزان المراحل الست: ١٥/١٥/٢٠/١٥/٢٠/١٥٪. الاتنين رسميين ومختلفين — واحد للمحاور وواحد للمراحل.</div>
+      </details>
+      <div style="margin-top:14px">
+        <label class="f" for="fTopic" data-i18n="fTopic">السؤال الرئيسي للتقرير</label>
+        <textarea class="inp" id="fTopic" rows="2" placeholder="بيتعبى لوحده لما تختار مشروع من فوق — أو اكتبه بإيدك."></textarea>
+        <div class="hintline">ده السؤال اللي التقرير كله هيدور حواليه. تقدر تعدّله براحتك قبل ما تبني الخطة.</div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn gold" id="btnPlan">ابنِ الخطة البحثية</button>
+        <span class="sub" style="font-size:12.5px;color:var(--ink2)" id="planHint"></span>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ============ STEP 3: PLAN + TEAM ============ -->
+  <section class="pane" id="p2b" hidden>
+    <div class="card" id="planCard" hidden>
+      <div class="ch"><h2 data-i18n="planT">الخطة البحثية</h2><div class="sp"></div><span class="sub" id="planMeta"></span></div>
+      <div id="planBody"></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn gold" id="btnToReport" data-i18n="toReport">التالي: بناء التقرير ←</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ch"><h3 data-i18n="rolesT">توزيع الأدوار على أعضاء المجموعة</h3><div class="sp"></div>
+        <button class="btn ghost sm" id="btnAddMember" data-i18n="addMember">+ عضو</button>
+      </div>
+      <div id="membersBox"></div>
+      <div class="note info" style="margin-top:12px"><span class="ic"></span><div data-i18n="rolesNote">التقييم فردي داخل المجموعة: كل طالب يُقيّم على دوره ومشاركته، ولذلك لكل عضو بحث فردي في التقرير. التوزيع المقترح هنا مبني على مراحل التقييم الخمس.</div></div>
+    </div>
+
+    <div class="card">
+      <div class="ch"><h2 data-i18n="teamT">الفريق وبيانات المدرسة</h2>
+        <span class="sub" data-i18n="teamS">دي بتتطبع على الغلاف. تقدر تسيبها فاضية وتكتبها بالإيد.</span></div>
+      <div class="grid g2">
+        <div><label class="f" for="fSchool" data-i18n="fSchool">اسم المدرسة</label>
+          <input class="inp" id="fSchool" placeholder="مدرسة … الثانوية"></div>
+        <div><label class="f" for="fTeacher" data-i18n="fTeacher">اسم المعلم المشرف</label>
+          <input class="inp" id="fTeacher" placeholder="أ. …"></div>
+      </div>
+      <details class="adv">
+        <summary data-i18n="advT">حاجات إضافية (اختيارية)</summary>
+        <div class="grid g2" style="margin-top:12px">
+          <div><label class="f" for="fTrack" data-i18n="fTrack">المسار الدراسي</label><select class="inp" id="fTrack"></select></div>
+          <div><label class="f" for="fYear" data-i18n="fYear">العام الدراسي</label><input class="inp" id="fYear" value="2026 / 2027"></div>
+        </div>
+        <div class="grid g2" style="margin-top:12px">
+          <div><label class="f" for="fAdmin" data-i18n="fAdmin">الإدارة التعليمية</label><input class="inp" id="fAdmin" placeholder="إدارة … التعليمية"></div>
+          <div><label class="f" for="fGroupName" data-i18n="fGroupName">اسم المجموعة</label><input class="inp" id="fGroupName" placeholder="مجموعة …"></div>
+          <div><label class="f" for="fStart" data-i18n="fStart">تاريخ بدء المشروع</label><input class="inp" id="fStart" type="date"></div>
+        </div>
+        <div style="margin-top:12px">
+          <label class="f" for="fReq" data-i18n="fReq">في حاجة معلمك طالبها؟ (اختياري)</label>
+          <textarea class="inp" id="fReq" rows="3" placeholder="مثال: ركّز على الواقع في محافظتي، وأضف استبيان لـ٢٠ طالب."></textarea>
+        </div>
+        <label style="display:flex;gap:9px;margin-top:12px;cursor:pointer">
+          <input type="checkbox" id="fBlankNames" style="margin-top:4px">
+          <span data-i18n="fBlankNames">سيب أسماء الطلاب فاضية — هتتكتب بالإيد على النسخة المطبوعة</span>
+        </label>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ STEP 3 ============ -->
+  <section class="pane" id="p3" hidden>
+    <div class="card">
+      <div class="ch">
+        <h2 data-i18n="reportT">٣ — التقرير البحثي</h2>
+        <span class="sub" data-i18n="reportS">كل قسم تلقائياً أول ما يخلص، وتقدر تعدّل أو تعيد توليده</span>
+        <div class="sp"></div>
+        <span class="sub" id="wcTotal"></span>
+      </div>
+      <div class="gencta">
+        <button class="btn gold big" id="btnGenAll" data-i18n="genAll">ولّد كل الأقسام</button>
+        <div class="genprog">
+          <div class="genprog-t" id="genProg">لسه مفيش حاجة اتكتبت</div>
+          <div class="genprog-bar"><i id="genProgBar" style="width:0%"></i></div>
+          <button class="lnk" id="btnGenStop2" data-i18n="stopGen">إيقاف</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost sm" id="btnGenPlan">ولّد الأقسام المشتركة بس</button>
+        <button class="btn ghost sm" id="btnPreview">معاينة الورقة</button>
+        <button class="btn ghost sm" id="btnPrint">تصدير PDF</button>
+      </div>
+      <div class="note warn" style="margin-top:14px" id="aiNotice">
+        <span class="ic"></span>
+        <div data-i18n="aiNotice">الوزارة تسمح باستخدام أدوات الذكاء الاصطناعي للوصول لمعلومات موثقة ومساعدة البحث، بشرط عدم النسخ المباشر. النص المولّد مسودة تنطلق منها: أضف بياناتك الميدانية، وراجع كل مرجع بنفسك قبل التسليم.</div>
+      </div>
+    </div>
+    <div id="secList"></div>
+
+    <div class="card" id="enCard" hidden>
+      <div class="ch">
+        <h2 id="enCardT">جدولا المقارنة الرسميان</h2>
+        <span class="sub" id="enCardS"></span>
+        <div class="sp"></div>
+        <span class="state" id="enCardState"></span>
+      </div>
+      <div id="enTablesBox"></div>
+      <div class="grid g2" style="margin-top:14px" id="enFootBox"></div>
+      <div class="hintline" id="enCardHint"></div>
+    </div>
+
+    <details class="adv" id="dataWrap"><summary data-i18n="dataFold">عندك استبيان أو قياسات؟ سجّلها هنا (اختياري — الأداة بترسمها لوحدها)</summary>
+    <div class="card" id="dataCard">
+      <div class="ch">
+        <h2 data-i18n="dataT">بياناتك الميدانية</h2>
+        <span class="sub" data-i18n="dataS">الجدول اللي إنت ملاياه هو مصدر كل رقم في البحث</span>
+      </div>
+      <div class="note info" style="margin-bottom:12px"><span class="ic"></span>
+        <div data-i18n="dataNote">اكتب قراءاتك أو نتائج الاستبيان هنا. الأداة بترسمها وتحلّلها، والذكاء الاصطناعي بيشير للجدول من غير ما يخترع أرقام. سيب الخلية فاضية لو مش عندك قيمة.</div>
+      </div>
+      <div id="dataBox"></div>
+    </div>
+    <div class="card" id="imgCard">
+      <div class="ch">
+        <h2 data-i18n="imgT">صور المشروع</h2>
+        <span class="sub" data-i18n="imgS">صور من عملكم تظهر في البحث المطبوع وملف Word</span>
+        <div class="sp"></div>
+        <button class="btn ghost sm" id="btnAddImages" data-i18n="imgAdd">إضافة صور</button>
+        <input type="file" id="imgFile" accept="image/*" multiple hidden>
+      </div>
+      <div id="imgList"></div>
+    </div>
+    </details>
+  </section>
+
+  <!-- ============ STEP 4 ============ -->
+  <section class="pane" id="p4" hidden>
+    <div class="card">
+      <div class="ch"><h2 data-i18n="presT">٤ — العرض والمناقشة أمام الفصل</h2><div class="sp"></div>
+        <button class="btn gold sm" id="btnGenPres">ولّد العرض</button>
+      </div>
+      <p class="hintline" style="margin:0 0 10px" data-i18n="presHint">دي السلايدات ونص كلام كل عضو في المناقشة. الأداة بتكتبها من التقرير اللي عملته.</p>
+      <div class="note info" style="margin-bottom:14px"><span class="ic"></span><div data-i18n="presNote">المرحلة الخامسة من التقييم (20%) هي تقديم المنتج النهائي وعرضه أمام الفصل. هنا سلايدات العرض ونص كلام كل عضو والأسئلة المتوقعة وإجاباتها.</div></div>
+      <div id="presBody"><div class="note warn"><span class="ic"></span><div>لسه مفيش عرض. اضغط «ولّد العرض» بعد ما يخلص التقرير.</div></div></div>
+    </div>
+  </section>
+
+  <!-- ============ STEP 5 ============ -->
+  <section class="pane" id="p5" hidden>
+    <div class="card">
+      <div class="ch"><h2 data-i18n="expT">الفحص والتسليم</h2></div>
+      <p class="hintline" style="margin:0 0 12px" data-i18n="expHint">نزّل التقرير PDF أو Word، وشوف الأداة لسه شايفة إيه ناقص قبل ما تسلّم.</p>
+      <div id="rebuiltNotice" hidden></div>
+      <div class="grid g2">
+        <div class="kb"><h4><span class="em">▤</span> PDF جاهز للطباعة</h4>
+          <p style="font-size:13.5px;color:var(--ink2);margin:0 0 10px">غلاف + فهرس + أقسام + جداول + مراجع، بمقاس A4 وترقيم صفحات.</p>
+          <button class="btn gold sm" id="btnPrint2">تصدير PDF / طباعة</button>
+        </div>
+        <div class="kb"><h4><span class="em">▤</span> <span data-i18n="wordT">ملف Word للتعديل</span></h4>
+          <p style="font-size:13.5px;color:var(--ink2);margin:0 0 10px" data-i18n="wordS">ينزل .docx حقيقي — تعدّل عليه في Word أو Google Docs قبل التسليم.</p>
+          <button class="btn gold sm" id="btnWord" data-i18n="exportWord">تصدير Word</button>
+        </div>
+      </div>
+      <details class="adv" id="backupWrap">
+        <summary data-i18n="optT2">خيارات إضافية</summary>
+        <div class="hintline" data-i18n="backupExpl">نسخة احتياطية من المشروع كملف (JSON): نزّلها تحتفظ بشغلك، أو استوردها على جهاز تاني وتكمّل من نفس النقطة.</div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost sm" id="btnExportJson">تنزيل ملف المشروع</button>
+          <button class="btn ghost sm" id="btnImportJson">استيراد ملف مشروع</button>
+        </div>
+        <div class="hintline" data-i18n="verifyExpl">فحص دقة بالذكاء الاصطناعي بعد كل قسم: بيقرا النص تاني ويصلّح أي رقم أو ادعاء بلا مصدر. بيدي جودة أعلى بس بيطوّل التوليد لحوالي الضعف.</div>
+        <label class="row" style="margin-top:6px;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="chkAutoVerify">
+          <span data-i18n="verifyT2">شغّل فحص الدقة التلقائي (أبطأ)</span>
+        </label>
+      </details>
+      <div class="ch" style="margin-top:18px"><h3 data-i18n="auditT">فحص ما قبل التسليم</h3>
+        <span class="sub" data-i18n="auditS">المسودة مقابل مراحل التقييم الخمس والطول المطلوب</span></div>
+      <div id="auditBox"></div>
+      <div class="ch" style="margin-top:18px"><h3>قائمة تسليم نهائية</h3></div>
+      <div id="checklist"></div>
+      <div class="card projcard" style="margin-top:16px">
+        <div class="ch"><h3 data-i18n="projT">ملف المشروع</h3>
+          <span class="sub" data-i18n="projS">احفظ شغلك في ملف وافتحه على أي جهاز</span></div>
+        <p style="font-size:13.5px;color:var(--ink2);margin:0 0 10px" data-i18n="projP">شغلك محفوظ تلقائياً على الجهاز ده، لكن الملف هو نسختك الآمنة: نزّله على فلاشة أو Google Drive، وافتحه على أي جهاز تاني وكمّل من نفس النقطة.</p>
+        <div class="row">
+          <button class="btn gold sm" id="btnSaveFile" data-i18n="projSave">حفظ ملف المشروع</button>
+          <button class="btn ghost sm" id="btnOpenFile" data-i18n="projOpen">فتح ملف مشروع</button>
+          <span class="sub" id="projState" style="font-size:12.5px;color:var(--ink2)">—</span>
+        </div>
+      </div>
+      <div class="note warn" style="margin-top:14px"><span class="ic"></span><div id="finalWarn">راجع المراجع واحداً واحداً، وتأكد أن اسمك واسم مدرستك صحيحان، وأن بيانات الاستبيان/التجربة حقيقية من عندك لا مولّدة.</div></div>
+    </div>
+  </section>
+  <!-- ============ REFERENCE (behind "اعرف أكتر") ============ -->
+  <section class="pane" id="refs" hidden>
+    <div class="card">
+      <div class="ch"><h2 data-i18n="refsT">قواعد الوزارة والتقييم</h2><div class="sp"></div>
+        <button class="btn ghost sm" id="btnRefsBack" data-i18n="backFlow">رجوع للخطوات</button></div>
+      <p class="sub" data-i18n="refsS">ده المرجع اللي الأداة ماشية عليه، ومصدر كل رقم مكتوب جنبه. مش لازم تقراه عشان تستخدم الأداة.</p>
+      <div class="kbgrid" id="kbGrid"></div>
+      <div id="refTables" style="margin-top:16px"></div>
+    </div>
+    <div class="card reqcard" id="reqCard">
+      <div class="ch">
+        <h2 data-i18n="reqT">متطلبات الوزارة</h2>
+        <span class="sub" data-i18n="reqS">دي اللي هتتقيّم عليها</span>
+      </div>
+      <div id="reqBox"></div>
+      <div class="note info" style="margin-top:12px">
+        <span class="ic"></span>
+        <div>
+          <span data-i18n="reqSrc2">الأرقام دي من وثائق الوزارة اللي معاك. أي رقم مش منها بيتشال، واللي فيه خلاف بيتأكد مع معلمك.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="navbar" id="navBar" hidden>
+  <div class="navbar-in">
+    <button class="btn ghost sm" id="btnBack" data-i18n="back">رجوع</button>
+    <div class="prog"><b id="progTxt">خطوة ١ من ٦</b><span id="progName">مادتك</span></div>
+    <button class="btn gold" id="btnPrimary">التالي</button>
+  </div>
+</div>
+
+<div class="gen" id="genbar" hidden>
+  <div class="gen-row">
+    <div class="gen-st"><span class="spin" id="genSpin"></span><span id="genText">…</span></div>
+    <div class="bar"><i id="genBar" style="width:0%"></i></div>
+    <span class="cd" id="genCd"></span>
+    <button class="btn tiny ghost" id="genFold" aria-label="تصغير شريط التوليد">تصغير</button>
+    <button class="btn tiny ghost" id="btnGenStop">إيقاف</button>
+  </div>
+  <div class="queue" id="genQueue"></div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-in">
+    <div class="ch"><h3 id="modalT">…</h3><div class="sp"></div><button class="tbtn" id="modalX" style="background:#eee8da;color:#16202e;border-color:#cfc6b0">×</button></div>
+    <div id="modalB"></div>
+  </div>
+</div>
+<div id="toastBox"></div>
+<div class="paper" id="printdoc" style="display:none"></div>
+<input type="file" id="fileImport" accept="application/json" hidden>
+<script>
+"use strict";
+/* =========================================================
+   مُنجِز — Baccalaureate research-project tool
+   Single file, no dependencies. AI: Pollinations (no key).
+   ========================================================= */
+
+/* ---------- 1. SOURCES ---------- */
+const SRC = {
+  stages:{ ar:"إطار الوزارة التشغيلي (PBL): ٦ مراحل متابعة و٦ جلسات إشرافية، والتقييم ١٥ معياراً في ٦ محاور بأوزان ١٣.٣٪/١٣.٣٪/١٣.٣٪/٢٠٪/٢٠٪/٢٠٪ (صفحة ١٣)، وكمان ٦ أوزان للمراحل مطبوعة في صفحة ١٨: ١٥٪/١٥٪/٢٠٪/١٥٪/٢٠٪/١٥٪ = ١٠٠٪ — مش على المنتج النهائي وحده. الوزارة بتقول الخطوات الأولى تبدأ ديسمبر والعرض الختامي في مارس (بيان ٨ ديسمبر ٢٠٢٦)، وملف المدرسة بيقول نوفمبر–مارس. بعض أوراق المواد بتحط مراحل أو نسب تانية، فاتأكد من معلمك.", en:"The ministry PBL framework: six follow-up stages and six supervisory sessions, assessed through 15 criteria in six axes weighted 13.3/13.3/13.3/20/20/20 (page 13), and separately through six stage weights printed on page 18: 15/15/20/15/20/15 = 100% — not the final product alone. The ministry says work starts in December and the final presentation is in March (8 Dec 2026 statement); the school's deck prints November-March. Some subject sheets print different stages or weights, so confirm with your teacher.", u:"" },
+  dates:{ ar:"جدول الجلسات الست وموعد التسليم النهائي", en:"Six-session schedule and final deadline", u:"" },
+  marks:{ ar:"توزيع درجات المادة وشرط ٦٠٪", en:"Subject mark split and the 60% rule", u:"" },
+  format:{ ar:"مواصفات التقرير: ٣٠٠٠–٥٠٠٠ كلمة، ١٥–١٦ صفحة، ورق A4", en:"Report spec: 3000–5000 words, 15–16 pages, A4", u:"" },
+  groups:{ ar:"ضوابط المجموعات واستخدام الذكاء الاصطناعي", en:"Group rules and AI-use rules", u:"" },
+  tenq:{ ar:"١٠ أسئلة بحثية لكل مادة داخل حقيبة المشروعات", en:"10 research questions per subject in the ministry pack", u:"" },
+  subjects:{ ar:"مواد الصف الثاني الثانوي والمسارات (قرار وزاري ٢١٣ لسنة ٢٠٢٥)", en:"Grade 11 subjects and tracks (ministerial decree 213/2025)", u:"" }
+};
+
+/* ---------- 2. KNOWLEDGE BASE ---------- */
+const KB = {
+  stages:[
+    {ar:"التهيئة وإعداد الخطة (١–١٠ ديسمبر): إقرار المقترح والمنهجية", en:"Set-up and plan (1-10 December): approve the proposal and the method", d:"2026-12-01/2026-12-10"},
+    {ar:"جمع المادة العلمية (١٣–٣١ ديسمبر): اكتمال جمع البيانات والتدقيق", en:"Gather the material (13-31 December): data collection and checking complete", d:"2026-12-13/2026-12-31"},
+    {ar:"التغذية الراجعة والتطبيق (١–١٥ يناير): التعديلات والدروس المستفادة", en:"Feedback and application (1-15 January): revisions and lessons learned", d:"2027-01-01/2027-01-15"},
+    {ar:"التحليل والنتائج (١٦ يناير – ١٥ فبراير): إتمام التحليل والتوصيات", en:"Analysis and results (16 January-15 February): finish the analysis and recommendations", d:"2027-01-16/2027-02-15"},
+    {ar:"المنتج النهائي (١٦ فبراير – ١٥ مارس): تقرير موثق وتسليم", en:"Final product (16 February-15 March): documented report and submission", d:"2027-02-16/2027-03-15"},
+    {ar:"العرض التقديمي (١٦–٣١ مارس): المناقشة والتأمل", en:"Presentation (16-31 March): discussion and reflection", d:"2027-03-16/2027-03-31"}
+  ],
+  sessions:[
+    {d:"2026-12-08", ar:"تشكيل المجموعات واختيار الموضوع وشرح خطوات العمل", en:"Form groups, choose the topic, explain the steps"},
+    {d:"2026-12-22", ar:"متابعة الخطة البحثية وتوزيع الأدوار وجمع المصادر", en:"Review the research plan, roles and sources"},
+    {d:"2027-01-11", ar:"مراجعة التقدم البحثي وتقييم مشاركة كل طالب", en:"Review progress and assess each student's participation"},
+    {d:"2027-02-10", ar:"ربط الجانب النظري بالتطبيق العملي وتحليل النتائج", en:"Link theory to practice and analyse results"},
+    {d:"2027-02-22", ar:"مراجعة المسودة شبه النهائية ومعالجة الملاحظات", en:"Review the near-final draft and fix feedback"},
+    {d:"2027-03-16", ar:"التجهيز للعرض التقديمي الختامي ومراجعة التوثيق", en:"Prepare the final presentation and check citations"},
+    {d:"2027-03-29", ar:"آخر موعد لتسليم المشروع البحثي والعرض الختامي", en:"Final submission deadline and closing presentation"}
+  ],
+  marks:[
+    {ar:"المشروع البحثي", en:"Research project", v:15},
+    {ar:"التقييم الأسبوعي", en:"Weekly assessment", v:20},
+    {ar:"التقييم الشهري الأول", en:"First monthly assessment", v:20},
+    {ar:"التقييم الشهري الثاني", en:"Second monthly assessment", v:20},
+    {ar:"الأداء المنزلي وأداء الحصة", en:"Homework and in-class performance", v:15},
+    {ar:"السلوك والمواظبة", en:"Behaviour and attendance", v:10}
+  ],
+  layout:[
+    {ar:"غلاف البحث", en:"Cover page", p:1},
+    {ar:"الفهرس", en:"Table of contents", p:1},
+    {ar:"المقدمة المشتركة", en:"Shared introduction", p:1},
+    {ar:"الأبحاث الفردية للطلاب الخمسة (صفحتان لكل طالب)", en:"Five individual student sections (2 pages each)", p:10},
+    {ar:"الخلاصة المشتركة (النتائج والتوصيات)", en:"Shared conclusion (results and recommendations)", p:1},
+    {ar:"المراجع والمصادر", en:"References and sources", p:2}
+  ],
+  tracks:[
+    {id:"core", ar:"مواد أساسية (لكل الطلاب)", en:"Core subjects (all students)",
+     subs:[{ar:"اللغة العربية",en:"Arabic language"},{ar:"اللغة الأجنبية الأولى",en:"First foreign language"},{ar:"التاريخ",en:"History"}]},
+    {id:"med", ar:"مسار الطب وعلوم الحياة", en:"Medicine and life sciences track",
+     subs:[{ar:"الفيزياء",en:"Physics"},{ar:"الرياضيات",en:"Mathematics"}]},
+    {id:"eng", ar:"مسار الهندسة وعلوم الحاسب", en:"Engineering and computer science track",
+     subs:[{ar:"الكيمياء",en:"Chemistry"},{ar:"البرمجة والذكاء الاصطناعي",en:"Programming and artificial intelligence"}]},
+    {id:"biz", ar:"مسار الأعمال", en:"Business track",
+     subs:[{ar:"المحاسبة",en:"Accounting"},{ar:"إدارة الأعمال",en:"Business administration"}]},
+    {id:"arts", ar:"مسار الآداب والفنون", en:"Arts and humanities track",
+     subs:[{ar:"علم النفس",en:"Psychology"},{ar:"اللغة الأجنبية الثانية",en:"Second foreign language"}]}
+  ],
+  /* Published official question lists, per subject.
+     Filled from the MQ bank below (read from the ministry / community PDFs). */
+  officialQuestions:{}
+};
+
+/* ---------- 2b. VERIFIED SOURCE LIBRARY ----------
+   Every URL below was fetched live and returned a real page on 2026-12-10.
+   The model may ONLY cite from this list, by id, and may never write a URL. */
+/* No external source library: the user's rule is ministry-only content. The array that held
+   S1-S54 (Britannica, Khan Academy, Wolfram, PubChem, APA, Purdue OWL, Google Scholar, Cambridge,
+   British Council, TV5MONDE, DW, OpenStax and news sites) was removed here, so nothing in the tool
+   can cite, link or suggest an outside source. */
+const LIB=[];
+/* ---------- 2b. QUESTION BANKS (restored from the ministry / community documents) ---------- */
+const MQ = {"ar": {"subject": "اللغة العربية", "src": "من حقيبة المشروعات البحثية الرسمية — وزارة التربية والتعليم", "file": "file-b768ffa1.pdf", "items": [{"n": 1, "t": "التحول الرقمي والهوية", "q": "ما أثر تطبيق اساليب التحول الرقمي على تعزيز الهوية الثقافية واللغوية لدى طلاب المرحلة الثانوية في المدارس المصرية ؟", "a": ["أثر المنصات والمحتوى الرقمي العربي في تشكيل الوعي اللغوي لدى الشباب.", "مدى انعكاس استخدام وسائل التواصل الاجتماعي على تمسك الشباب بالتراث الثقافي.", "دور أدوات التعليم الإلكتروني في تعزيز الشغف باللغة العربية والهوية الوطنية.", "التحديات اللغوية والثقافية الناتجة عن الانغماس في الفضاء الرقمي العالمي.", "آليات ومقترحات رقمية مبتكرة لاستثمار التقنية في ترسيخ الهوية واللفة الوطنية لدى النشء."]}, {"n": 2, "t": "الذكاء الاصطناعي واللغة", "q": "كيف تؤثر ادوات وتطبيقات الذكاء الاصطناعي التوليدي على مهارات التعبير والكتابة الإبداعية باللغة العربية لدى شباب الوطن ؟", "a": ["مدى دقة أدوات التدقيق الأملائي والنحوي بالذكاء الاصطناعي مقارنة بالقواعد الأصلية.", "أثر الاعتماد على تطبيقات الذكاء الاصطناعي في إضعاف أو تطوير الثروة اللغوية للطالب.", "التحديات البلاغية والأسلوبية في النصوص التوليدية الآلية مقارنة بالنص البشري الإبداعي.", "الأخلاقيات العلمية والأكاديمية لاستخدام الذكاء الاصطناعي في كتابة البحوث والأدب.", "الرؤى المستقبلية الممكنة لاستغلال الذكاء الاصطناعي في تطوير طرق تعليم اللغة العربية."]}, {"n": 3, "t": "العامية والفصحى في الإعلانات", "q": "ما مدى تأثير استخدام اللغة الفصحى مقابل العامية في الإعلانات التجارية على سلوك المستهلك وزيادة القبول الاجتماعي لدى الشباب المصري؟", "a": ["أسباب انتشار واستخدام العامية المفرط في المحتوى الإعلاني المرئي والمكتوب.", "أثر الاعتماد على الإعلانات العامية في زيادة الأخطاء اللغوية وتراجع استخدام الفصحى.", "دراسة أسلوبية تحليلية للإعلانات المبتكرة التي دمجت بين الفصحى الميسرة والعامية الراقية.", "انطباعات وتفضيلات الجمهور المستهدف ومدى استجابتهم للإعلانات الصائغة بلغة فصيحة.", "دور التشريعات والقوانين والمؤسسات الإعلامية في صون وحماية اللغة الفصحى في الإعلانات."]}, {"n": 4, "t": "الأدب وصورة المجتمع المصري", "q": "كيف يعكس الأدب الروائي والقصصي الحديث التحولات الاجتماعية والاقتصادية في المجتمع المصري لدى القراء في العصر الحديث ؟", "a": ["صورة الطبقة المتوسطة والتغيرات المعيشية في الرواية والقصة المصرية المعاصرة.", "التناقض والتفاعل بين تمثيل حياة الريف وحياة المدينة في الأعمال الأدبية الحديثة.", "معالجة قضايا المرأة والشباب ومشكلاتهم النفسية والاجتماعية في مرآة الأدب المصري.", "دور السرد الأدبي والروائي كوثيقة تاريخية واجتماعية تسجل واقع المجتمع المصري.", "مدى تأثر القيم والنماذج الأخلاقية المجتمعية بالأنماط الشخصية المعروضة أدبيا."]}, {"n": 5, "t": "القراءة الناقدة", "q": "ما دور استراتيجيات القراءة الناقدة في تنمية التفكير التحليلي وتمييز الأخبار الزائفة لدى طلاب المرحلة الثانوية ؟", "a": ["المعايير والمؤشرات المستعملة لتمييز الحقائق العلمية عن الآراء الشخصية في النصوص القرائية.", "كيفية كشف المغالطات المنطقية والانحيازات الفكرية والأيديولوجية في المقالات الصحفية.", "أثر التفكير النقدي والتفتيش النقدي في كبح انتشار الشائعات والمعلومات المغلوطة عبر الإنترنت.", "استراتيجيات تحليل الخطاب والنصوص الأدبية والإعلامية للوقوف على المقاصد الخفية.", "الأساليب والأنشطة المقترحة لتطوير مهارة القراءة الناقدة ضمن المناهج والكتب الدراسية."]}, {"n": 6, "t": "الخطأ اللغوي والفكر العلمي", "q": "كيف يوثر الشائع من الأخطاء اللغوية والنحوية على سلامة الصياغة والدقة المفاهيمية بالفكر العلمي على الشباب؟", "a": ["تصنيف الأخطاء اللغوية والإملائية الأكثر شيوعاً في الكتابة.", "أثر الدقة اللغوية والتعبيرية في صياغة التعريفات بوضوح دون غموض. في كتابة", "العلاقة بين الضوابط والقواعد النحوية والسلامة المنطقية في الصياغة للكتابة .", "دور التدقيق والمراجعة اللغوية الواعية في رفع جودة الكتابة", "البرامج والمقترحات العلاجية لتجاوز الضعف اللغوي لدى الكاتب."]}, {"n": 7, "t": "البلاغة والخطاب الإعلامي التفاعلي", "q": "يف يؤثر استثمار الأساليب البلاغية والبيانية في الخطاب الإعلامي الرقمي على توجيه الرأي العام وبناء الوعي النقدي لدى طلاب المرحلة الثانوية؟", "note": "السؤال مطبوع بالشكل ده في ملف الوزارة، واتساب زي ما هو.", "a": ["أثر الاستعارة والرمزية في صناعة المحتوى الإعلامي المرئي والتأثير في اتجاهات الجمهور.", "دور الأساليب الإنشائية (كالاستفهام الاستنكاري والنداء) في إثارة تفاعل المتابعين عبر منصات التواصل.", "أثر الإيجاز والإطناب في صياغة العناوين الإخبارية والتودد اللغوي للجمهور المستهدف.", "التحديات البلاغية في كشف أساليب التضليل اللغوي والخداع البلاغي في الإعلانات والخطابات السياسية", "مقترحات لتطوير مهارات البلاغة الرقمية لدى الشباب لتمكينهم من تحليل النشرات والمحتوى التفاعلي."]}, {"n": 8, "t": "الحوار والتناظر والتسامح", "q": "كيف تساهم ممارسة المناظرات والحوار المنهجي في ترسيخ قيم التسامح وتقبل الأخر لدى طلاب المرحلة الثانوية ؟", "a": ["أصول وآداب الحوار وأخلاقيات المناظرة في التراث العربي الفكري وفي الممارسات الحديثة.", "دور قدرة الطالب على تفنيد الحجج والآراء المغايرة في الحد من التعصب والتحيز الفكري.", "مهارات الاستماع الفعال والإقناع الهادئ القائم على الدليل أثناء جلسات المناظرة.", "أثر الحوار الفكري المستمر في بناء شخصية متسامحة ومنفتحة ثقافياً مع الآخرين.", "الآليات والأنشطة الناجحة لغرس ثقافة المناظرة والحوار البناء داخل المؤسسات التعليمية."]}, {"n": 9, "t": "صورة الوطن في الشعر والنثر", "q": "كيف أثرت التغيرات التاريخية والسياسية على تنوع وتطور اساليب تجسيد صورة الوطن في النصوص الشعرية والنثرية لدى الأدباء المصريين ؟", "a": ["تنوع دلالات ورموز وإسقاطات كلمة الوطن بين الأدباء.", "تجليات مفهوم الغربة والحنين للوطن في أدب الشعر والنثر المصري المعاصر.", "أثر الأزمات والحروب والأحداث الوطنية المفصلية في إثراء التجربة الشعرية لدى الأديب.", "الموازنة الفنية بين التعبير المباشر والرمزية والأسطورة في رسم المعالم الجغرافية والإنسانية للوطن.", "دور النصوص الأدبية الوطنية المدرسية في تعزيز الوعي القومي والانتماء لدى الأجيال الجديدة."]}, {"n": 10, "t": "رحلة البطل في الرواية", "q": "كيف تؤثر البنية الأسلوبية لنمط رحلة البطل على تشكيل الوعي والنضج الذاتي لشخصيات الرواية في الروايات العربية المعاصرة الموجهة للشباب العربي ؟", "a": ["مراحل نموذج رحلة البطل (الدعوة، العتبة، التحديات، العودة) وتطبيقها في السرد العربي.", "التحول والتطور الفكري والنفسي لشخصية البطل من بداية السفر والتجربة حتى نهايتها.", "دور الشخصيات المساعدة (المرشد) والشخصيات المضادة (الخصم) في إعاقة أو دعم رحلة البطل.", "دلالات المعاناة والرموز والصعاب التي يواجهها البطل في الرواية المصرية والعربية الحديثة.", "مدى انعكاس نموذج رحلة البطل الأدبي على واقع الشباب المستهدف وتحدياتهم الحياتية اليومية."]}]}, "hist": {"subject": "التاريخ الوطني", "src": "من حقيبة المشروعات البحثية الرسمية — وزارة التربية والتعليم", "file": "file-1268f699.pdf", "items": [{"n": 1, "t": "دور مصر في مساندة دول المغرب العربي واليمن", "q": "الى أي مدى كان دور مصر أقوى في مساندة الدول التالية (ليبيا – تونس – الجزائر – المغرب – اليمن) ؟", "a": ["الطالب الأول: دور مصر في تحرير (ليبيا).", "الطالب الثاني: دور مصر في تحرير (تونس).", "الطالب الثالث: دور مصر في تحرير (الجزائر).", "الطالب الرابع: دور مصر في تحرير (المغرب).", "الطالب الخامس: دور مصر في مساندة (اليمن)."]}, {"n": 2, "t": "العامل الأقوى في خروج العدوان الثلاثي", "q": "أي مما يلي كان العامل الأقوى في خروج العدوان الثلاثي من مصر: المقاومة الشعبية أم التوازنات الدولية؟", "a": ["الطالب الأول: المقاومة الشعبية الميدانية والمسلحة (مدينة بورسعيد).", "الطالب الثاني: المقاومة في الإسماعيلية والسويس.", "الطالب الثالث: أثر التوازنات الدولية في انسحاب العدوان الثلاثي.", "الطالب الرابع: سلاح الإعلام، الثقافة، والمقاومة المعنوية.", "الطالب الخامس: التلاحم بين الشعب والجيش المصري في مقاومة العدوان الثلاثي."]}, {"n": 3, "t": "موقف بريطانيا وفرنسا من جلاء قواتهم عن مصر", "q": "الى أي مدى كانت بريطانيا وفرنسا ستقوم بإعادة قناة السويس إلى مصر بعد انتهاء فترة امتياز قناة السويس ١٩٥٦ م بناءً على مواقفهم في البالد التالية: الهند وغانا وكينيا والجزائر وفيتنام؟", "note": "كلمة (البالد) مطبوعة كده في ملف الوزارة. وكل طالب يلتزم بتحليل: الدوافع، الأساليب المتبعة، التقييم والاستنتاج.", "a": ["الطالب الأول: (الهند).", "الطالب الثاني: (غانا).", "الطالب الثالث: (كينيا).", "الطالب الرابع: (الجزائر).", "الطالب الخامس: (فيتنام)."]}, {"n": 4, "t": "أحمس الأول وطرد الهكسوس", "q": "الى أي مدى كان أحمس الأول هو صاحب الدور الرئيسي في طرد الهكسوس من مصر؟", "a": ["الطالب الأول: دخول الهكسوس مصر، التمهيد واختيار العاصمة أواريس.", "الطالب الثاني: البدايات: دور الأجداد والآباء (سقن رع).", "الطالب الثالث: دور (كامس).", "الطالب الرابع: دور المرأة (إياح حتب وأحمس نفرتاري).", "الطالب الخامس: معارك أحمس الحاسمة وتأمين الجبهة الجنوبية."]}, {"n": 5, "t": "دور مصر في مواجهة المغول", "q": "الى أي مدى كان لمصر دور رئيسي في مواجهة المغول؟", "a": ["الطالب الأول: تداعيات سقوط بغداد والاستعداد المصري للمواجهة.", "الطالب الثاني: معركة عين جالوت (١٢٦٠م): العبقرية العسكرية والتكتيك الحربي.", "الطالب الثالث: التعبئة الاقتصادية والشعبية ودعم الجبهة الداخلية.", "الطالب الرابع: كيف أثرت الانقسامات داخل الإمبراطورية المغولية في قدرتها على مواصلة التوسع؟", "الطالب الخامس: تأمين حدود الشام وتصفية الخطر المغولي (عهد بيبرس وما بعده)."]}, {"n": 6, "t": "أثر ثورة ١٩١٩ على المجتمع المصري", "q": "الى أي مدى أثرت ثورة ١٩١٩ م على النواحي الاجتماعية في المجتمع المصري؟", "a": ["الطالب الأول: أوضاع المجتمع المصري قبل ثورة ١٩١٩م.", "الطالب الثاني: المرأة المصرية والتغير في مكانتها مجتمعياً.", "الطالب الثالث: مشاركة مختلف فئات المجتمع المصري في الثورة في تعزيز روح الوحدة الوطنية.", "الطالب الرابع: الثورة الثقافية والفنية ودورها في تغير السلوك والمفاهيم.", "الطالب الخامس: أثر الثورة في الوحدة الوطنية والمواطنة والهوية المصرية."]}, {"n": 7, "t": "أثر ثورة ١٩٥٢ على المجتمع المصري", "q": "الى أي مدى أثرت ثورة ١٩٥٢ م على النواحي الاجتماعية في المجتمع المصري؟", "a": ["الطالب الأول: دراسة الأوضاع الاجتماعية في الريف المصري قبل ١٩٥٢م.", "الطالب الثاني: مجانية التعليم وتكافؤ الفرص.", "الطالب الثالث: الطبقة العاملة والحقوق العمالية.", "الطالب الرابع: تمكين المرأة والخدمات الرعاية الصحية الاجتماعية.", "الطالب الخامس: قوانين الإصلاح الزراعي وأثرها على تغيير الأوضاع الاجتماعية للفلاحين."]}, {"n": 8, "t": "الإرادة الشعبية في مواجهة الاحتلال البريطاني", "q": "الى أي مدى كان للإرادة الشعبية دور في مواجهة الاحتلال البريطاني؟", "a": ["الطالب الأول: أحوال مصر قبيل الاحتلال البريطاني.", "الطالب الثاني: المقاومة الشعبية المبكرة والوعي القومي (١٨٨٢م – ١٩١٤م).", "الطالب الثالث: الوحدة الوطنية وثورة ١٩١٩م.", "الطالب الرابع: المقاومة الاقتصادية.", "الطالب الخامس: الكفاح المسلح وكتائب الفدائيين في القناة (١٩٤٥م – ١٩٥٦م)."]}, {"n": 9, "t": "أثر الحرب العالمية الأولى على مصر", "q": "الى أي مدى أثرت الحرب العالمية الأولى على مصر؟", "a": ["الطالب الأول: أحوال المجتمع المصري الاجتماعية قبيل الحرب العالمية الأولى.", "الطالب الثاني: التحولات السياسية وإعلان الحماية البريطانية (١٩١٤م).", "الطالب الثالث: التأثيرات على الحياة الاقتصادية في مصر.", "الطالب الرابع: التأثيرات العسكرية.", "الطالب الخامس: إلى أي مدى ساهمت أشكال المقاومة الشعبية ضد الإنجليز في تغيير السياسة البريطانية تجاه مصر بعد الحرب العالمية الأولى؟"]}, {"n": 10, "t": "تلاحم الشعب والجيش لاسترداد الأراضي المصرية", "q": "الى أي مدى تلاحم الشعب والجيش لاسترداد الأراضي المصرية من عام ١٩٦٧ م وحتى ١٩٨٩ م؟", "a": ["الطالب الأول: إعادة البناء وصمود الجبهة الداخلية وحرب الاستنزاف (١٩٦٧ – ١٩٧٠م).", "الطالب الثاني: المقاومة الشعبية في حرب أكتوبر (١٩٧٣م).", "الطالب الثالث: دور وسائل الإعلام في التعبئة المعنوية للشعب (١٩٦٧ – ١٩٧٣م).", "الطالب الرابع: الدور الدبلوماسي: مفاوضات السلام وعودة طابا لمصر (١٩٨٩م).", "الطالب الخامس: الدروس المستفادة من تجربة الـ ٢٢ عامًا (١٩٦٧ – ١٩٨٩م) في تأمين الأمن القومي للوطن."]}]}, "cs": {"subject": "البرمجة والذكاء الاصطناعي", "src": "الإطار التشغيلي والتنفيذي الشامل للمشروعات البحثية (PBL) — وزارة التربية والتعليم والتعليم الفني، الصف الثاني بكالوريا ٢٠٢٦/٢٠٢٧", "file": "file-0db60e6e.pdf", "items": [{"n": 1, "t": "قانون مور وطاقة الخوادم: بين كفاءة المعالجات والطلب المتزايد على الحوسبة", "q": "ما أثر استمرار تصغير حجم معالجات الحواسيب (تطبيقاً لقانون مور) على خفض استهلاك الطاقة الكهربائية في أجهزة الخوادم \"Servers\"؟", "a": ["اشرح المراحل الرئيسة في تطور المعالجات والحواسيب منذ الأربعينيات حتى اليوم (الصمامات المفرغة، الترانزستور، الدوائر المتكاملة، المعالجات الدقيقة)، موضحاً كيف ارتبط كل جيل بتغير في استهلاك الطاقة لكل عملية حسابية؟", "حلّل (Analyze) التحديات الفيزيائية التي تحدد استمراره (تيارات التسرب، الحرارة) وأثر كل منها على استهلاك الطاقة؟", "قيّم إلى أي مدى أدى النمو في الطلب على الخدمات الرقمية (السحابة، الذكاء الاصطناعي، الهواتف الذكية) إلى ارتفاع الاستهلاك الكلي للطاقة في مراكز البيانات Data centers.", "قارن بين خوادم عام 2010 والخوادم حديثة من حيث الأداء (عدد العمليات في الثانية) وسعة الذاكرة واستهلاك الطاقة.", "قيّم إلى أي مدى ساعدت المعالجات المتخصصة (GPU/TPU) في تحسين كفاءة استهلاك الطاقة في الحوادم بعد تباطؤ قانون مور، مبيناً أبرز حدودها."]}, {"n": 2, "t": "الحوسبة الطرفية والمدن الذكية: نحو كفاءة أعلى في استهلاك الطاقة", "q": "إلى أي مدى تسهم الحوسبة الطرفية (Edge Computing) في تقليل استهلاك الطاقة في أنظمة المدن الذكية مقارنةً بالاعتماد الكلي على الحوسبة السحابية (Cloud Computing)؟", "a": ["اشرح (Explain) المقصود بالحوسبة السحابية والحوسبة الطرفية، وكيف تعالج كل منهما البيانات في نظام المدينة الذكية.", "صف (Describe) أبرز تطبيقات المدن الذكية (كالإشارات الذكية والحافلات ذاتية القيادة) وكيف تولّد البيانات وتحتاج معالجتها.", "قارن (Compare) بين الحوسبة الطرفية والسحابية من حيث زمن الاستجابة وحجم البيانات المنقولة واستهلاك الطاقة.", "حلّل (Analyze) كيف يمكن للحوسبة الطرفية تقليل نقل البيانات إلى مراكز البيانات (Data Centers)، وأثر ذلك على الطاقة.", "قيّم (Evaluate) إلى أي مدى تكفي الحوسبة الطرفية وحدها، وما حدودها (تكلفة الأجهزة، الصيانة، الأمن، الحاجة للسحابة)."]}, {"n": 3, "t": "التمييز بين AI و ML و DL و GenAI", "q": "إلى أي مدى يختلف دور المبرمج في كتابة القواعد صراحةً (البرمجة التقليدية) عن دوره في تدريب نموذج تعلم آلي عند حل المشكلة نفسها، مثل تصنيف رسائل البريد الإلكتروني المرجعة؟", "a": ["وضّح كيف يحل المبرمج مشكلة تصنيف البريد المرجح بالبرمجة التقليدية (قواعد مكتوبة صراحة)، وما مهامه في ذلك.", "اشرح دور المبرمج في تدريب نموذج تعلم آلي بإشراف لتصنيف رسائل البريد المرجعة (جمع البيانات، تسميتها، التدريب، الاختبار)، ثم وضّح (Describe) كيف تؤثر جودة البيانات المسمّاة في دقة التصنيف.", "قارن بين دور المبرمج في كتابة القواعد صراحةً ودوره في تدريب نموذج تعلم آلي عند حل مشكلة تصنيف البريد المرجح، من حيث ثلاثة معايير: المهام الرئيسية التي يقوم بها، ونوع المدخلات التي يعتمد عليها (قواعد أم بيانات).", "قيّم إلى أي مدى يتغير دور المبرمج في عصر الذكاء الاصطناعي التوليدي (GenAI)، مع بيان مشكلة \"الهلوسة\" وكيف يتحقق المبرمج من صحة المخرجات."]}, {"n": 4, "t": "المراجعة البشرية وأخطاء الذكاء الاصطناعي التوليدي: تقييم أثر التحقق من المعلومات في الأبحاث المدرسية", "q": "إلى أي مدى تقلل المراجعة البشرية (التحقق من المصادر والمعلومات) من الأخطاء \"الهلوسة\" في المعلومات التي يولّدها أداة ذكاء اصطناعي توليدي عند استخدامها في كتابة بحث مدرسي؟", "a": ["اشرح كيف تولّد أدوات الذكاء الاصطناعي التوليدي النصوص، ولماذا قد تنتج معلومات خاطئة (\"الهلوسة\").", "صنّف أنواع الأخطاء الشائعة في المعلومات المولّدة (معلومة خاطئة، مصدر مختلف، رقم غير صحيح) مع أمثلة من بحث مدرسي.", "اشرح طرق المراجعة البشرية للتحقق من المعلومات (مقارنة بمصدرين موثوقين، فحص وجود المصدر، تقييم موثوقيته).", "حلّل نتائج تجربة بسيطة: ما نسبة الأخطاء قبل المراجعة وبعدها في نص مولّد عن موضوع مدرسي؟", "قيّم إلى أي مدى تكفي المراجعة البشرية، وما حدودها (الوقت، قلة خبرة الطالب، صعوبة اكتشاف أخطاء مقنعة)."]}, {"n": 5, "t": "تنوع البيانات والتحيز في الذكاء الاصطناعي التوليدي: تقييم أثره في المحتوى المولّد", "q": "إلى أي مدى يؤثر ضعف تنوع البيانات التي تعلّم منها أدوات الذكاء الاصطناعي التوليدي في ظهور التحيز في المحتوى الذي تولّده؟", "a": ["اشرح كيف تعلم أدوات الذكاء الاصطناعي التوليدي من البيانات، وكيف يؤدي ضعف التنوع فيها إلى نشوء التحيز.", "صنّف أنواعًا من التحيز في المحتوى المولّد مع أمثلة من مصادر موثوقة، وأثرها على العدالة.", "حلّل نتائج تجربة بسيطة: ما نمط التحيز في مخرجات الأداة عند إعطائها طلبات متشابهة تختلف في الجنس أو الثقافة؟", "اشرح المبادئ الأخلاقية للذكاء الاصطناعي المسؤول (العدالة، الشفافية، المساءلة) وصلتها بالتحيز.", "قيّم إلى أي مدى تحد الحلول المقترحة (تنويع البيانات، مراجعة المخرجات، ميثاق الاستخدام) من التحيز، مع بيان حدودها."]}, {"n": 6, "t": "آليات التشفير والمصادقة وتأمين الاتصال عبر الإنترنت (HTTPS/TLS)", "q": "إلى أي مدى تربط ثقة طلاب المرحلة الثانوية عند إدخال بياناتهم الشخصية في المواقع الإلكترونية بوجود مؤشرات التشفير المرئية (HTTPS وعلامة القفل)؟", "a": ["اشرح كيف يعمل اتصال HTTPS ودور TLS والتشفير (متماثل وغير متماثل) في حماية البيانات أثناء نقلها.", "اشرح دور الشهادات الرقمية وسلطات التصديق (CA) في إثبات هوية الموقع، وماذا تعني علامة القفل.", "حلّل نتائج استبيان إلكتروني قصير: ما مستوى ثقة الطلاب بمواقع تحمل علامة القفل مقارنة بمواقع لا تحملها؟", "اشرح إلى أي مدى تطابق تصورات الطلاب عن دلالة علامة القفل في شريط عنوان المتصفح، كما كشف عنها استبيان ميداني، مع ما تضمنه هذه العلامة فعليًا من حماية وفق مصادر تقنية موثوقة؟", "قيّم إلى أي مدى تكفي علامة القفل (HTTPS) في شريط عنوان المتصفح وحدها لحماية بيانات الطالب أثناء التصفح، وما مدى فعالية الإجراءات الإضافية (التحقق من عنوان الموقع والمصادقة الثنائية)."]}, {"n": 7, "t": "الصلاحيات الأقل وحماية الملفات المدرسية: تقييم أثر تقييد الوصول في الحد من الحذف الخطأ", "q": "إلى أي مدى يمكن أن يحد تطبيق مبدأ \"الصلاحيات الأقل\" (Least Privilege) من مخاطر الحذف الخطأ للملفات المدرسية المشتركة، مقارنةً بمنح جميع المستخدمين صلاحيات كاملة؟", "a": ["اشرح مفهوم \"الصلاحيات الأقل\" ومفهوم \"انعدام الثقة\"، وكيف تدار الصلاحيات (قراءة، تعديل، حذف) في الأنظمة المدرسية.", "صف أسباب الحذف الخطأ للملفات المشتركة وأمثلة موثقة على حوادث فقدان بيانات بسبب صلاحيات واسعة.", "حلّل نتائج تجربة محاكاة: كم مرة أمكن حذف ملف أو تعديله بخطأ في مجلد بصلاحيات كاملة مقارنةً بمجلد بصلاحيات محدودة؟", "اشرح كيف تكمل الإجراءات الأخرى (جدار الحماية، المصادقة الثنائية، النسخ الاحتياطي، الدفاع في العمق) مبدأ الصلاحيات الأقل، وأين لا تستطيع حماية الملفات من الحذف الداخلي.", "قيّم إلى أي مدى يكفي مبدأ الصلاحيات الأقل، وما حدوده (إعاقة العمل، الجهد الإداري، تأخير المهام)."]}, {"n": 8, "t": "الحوادث الأمنية والاستجابة لها وعزل الأجهزة المصابة", "q": "إلى أي مدى تؤثر سرعة عزل الجهاز المصاب عن الشبكة في عدد الأجهزة الإضافية التي تصلها العدوى في شبكة مدرسية؟", "a": ["اشرح المقصود بالحادث الأمني (مثل انتشار برمجية خبيثة أو هجوم فدية)، وكيف تنتقل العدوى بين أجهزة الشبكة الداخلية.", "اشرح مراحل الاستجابة للحوادث مع التركيز على مرحلة الاحتواء والعزل.", "صف حادثين موثقين على الأقل (مثل WannaCry من مصادر موثوقة) مبينًا سرعة الاكتشاف والعزل وحجم الانتشار.", "حلّل نتائج محاكاة بسيطة لشبكة افتراضية: كم جهازًا تصله العدوى عند العزل بعد دقيقة، أو 5 دقائق، أو 15 دقيقة؟", "قيّم إلى أي مدى تكفي سرعة العزل وحدها للحد من الانتشار، وما حدودها (تقسيم الشبكة، النسخ الاحتياطي، سرعة اكتشاف الإصابة)."]}, {"n": 9, "t": "هيكلية ثلاثية الطبقات وآليات الاتصال في تطبيقات الويب", "q": "إلى أي مدى تحمي تشفير الاتصال (HTTPS) وفصل قاعدة البيانات في طبقة مستقلة البيانات الحساسة في تطبيق ويب ثلاثي الطبقات، وما الذي يحمي كل منهما منه؟", "a": ["اشرح الطبقات الثلاث لتطبيق الويب (الواجهة الأمامية، الواجهة الخلفية، قاعدة البيانات) ودور كل منها.", "اشرح دورة الطلب والاستجابة بين العميل Client والخادم Server، ومراحل انتقال البيانات (بما فيها طريقتا GET و POST وأين تظهر البيانات في كل منهما).", "صف كيف تحمي HTTPS البيانات أثناء الانتقال، وكيف تحمي واجهات API وفصل قاعدة البيانات من الوصول المباشر.", "صف إلى أي مدى يؤثر استخدام بروتوكول HTTPS بدلاً من HTTP في حماية البيانات المرسلة عبر الشبكة من الالتقاط والاطلاع عليها؟", "قيّم إلى أي مدى يكفي التشفير وفصل قاعدة البيانات لحماية البيانات الحساسة، وما حدودها (كلمات مرور ضعيفة، ثغرات في التطبيق، حقن SQL)."]}, {"n": 10, "t": "تصميم تجربة المستخدم (UX/UI)، وتقنيات الواجهة الأمامية، والتحسين التكراري للمواقع", "q": "إلى أي مدى يساعد تطبيق دورة التحسين المستمر (PDCA) على تحسين رضا المستخدمين عن واجهة ويب بسيطة مبنية بـ HTML وCSS وJavaScript؟", "a": ["صف وظيفة كل من HTML (البنية) و CSS (المظهر) و JavaScript (السلوك) في بناء صفحة الويب.", "اشرح كيف يساعد كل من شخصية المستخدم (User Persona) والمخطط الهيكلي (Wireframe) في تخطيط واجهة تناسب الفئة المستهدفة.", "قيّم أثر تطبيق مبادئ CRAP (التباين، التكرار، المحاذاة، التقارب) في الشكل البصري وسهولة استخدام الصفحة.", "حلّل كيف يمكن استخدام مقياس كمي واحد (مثل زمن التحميل) ومقياس نوعي واحد (مثل استبيان إلكتروني قصير) للحكم على نجاح الموقع.", "ناقش إلى أي مدى تساعد مراحل PDCA الأربع (خطّط، نفّذ، تحقّق، طوّر) في تحسين الصفحة بشكل تكرارى ورفع رضا المستخدمين."]}]}, "en": {"subject": "English (Year Two)", "src": "English Projects for Year Two — الوثيقة الرسمية لمشروعات اللغة الإنجليزية للصف الثاني بكالوريا. المشروعات العشرة وعناوينها وأسئلتها منقولة بنصها من الوثيقة، وليست منشورة من مجتمع طلاب الجمهورية.", "items": [{"n": 1, "t": "History Told Through School Life", "u": "Unit 1 – Echoes of the Past (Education Across Generations)", "q": "What would a school museum need to show to explain changes in Egyptian students' lives since their grandparents' generation?", "a": ["How have learning materials used by Egyptian students changed across generations?", "How have teaching methods developed since their grandparents' school days?", "How has access to schooling changed for different groups of students?", "How have school activities changed?", "How have examinations and methods of assessing learning changed over time?"], "o": "Students will be able to compare school experiences across generations; gather historical and oral evidence; identify continuity and change; interpret differing experiences; and design an informative school museum display."}, {"n": 2, "t": "Food as a Historical Archive", "u": "Unit 1 – Echoes of the Past (Food, Heritage and Historical Evidence)", "q": "What can the history of one familiar Egyptian dish change family life?", "note": "The driving question is printed without a verb in the original file; kept exactly as printed.", "a": ["How have the dish's main ingredients changed over time?", "What evidence connects the dish's ingredients or preparation to trade and migration?", "How and why has the recipe changed across generations?", "How does sharing the dish reflect changing family practices?", "How reliable are the different stories about the dish's origin?"], "o": "Students will be able to investigate a dish's history; trace cultural influences; compare family accounts and historical sources; evaluate competing origin claims; and communicate how food reflects social change."}, {"n": 3, "t": "A School Day That Supports Sleep", "u": "Unit 2 – Living Well in a Complex World (Sleep and Healthy Routines)", "q": "Which two realistic changes to a teenager's school-day routine could best protect time for sleep?", "a": ["What does reliable research suggest about teenagers' sleep needs?", "How does travel time to and from school affect opportunities for sleep?", "How does homework demand influence students' evening routines?", "How do family responsibilities and other evening commitments affect bedtime?", "Which two routine changes are most feasible for students, and why?"], "o": "Students will be able to interpret sleep research; examine competing time demands; compare proposed changes; assess feasibility; and justify two evidence-informed adjustments to a school-day routine."}, {"n": 4, "t": "A Calmer Examination Week", "u": "Unit 2 – Living Well in a Complex World (Examination Preparation and Well-being)", "q": "What changes to an examination-week plan would reduce pressure while preserving effective preparation?", "a": ["Which revision methods support effective learning during examination week?", "How do the amount and timing of revision affect students' workload?", "How can short breaks be included without reducing useful study time?", "What kinds of support can students access when preparing for examinations?", "How could a revision plan respond to unexpected disruptions?"], "o": "Students will be able to evaluate study methods; analyze workload and well-being; compare support options; plan manageable breaks; and create a flexible, evidence-informed examination-week schedule."}, {"n": 5, "t": "Movement Within a Crowded School", "u": "Unit 2 – Living Well in a Complex World (Physical Activity and Inclusion)", "q": "What practical design would allow students to include short movement breaks without disrupting lessons?", "a": ["What evidence supports the use of short movement breaks during the school day?", "How does classroom layout affect the types of movement breaks students can do safely?", "When could short activity breaks fit into the timetable without interrupting learning?", "How could movement activities be adapted for students with different physical abilities?", "How could students move into and out of activity breaks quickly and calmly?"], "o": "Students will be able to interpret evidence on movement; assess classroom constraints; design inclusive activity options; evaluate timing and transitions; and propose a practical movement-break plan."}, {"n": 6, "t": "The Reading Escape Room", "u": "Unit 3 – Leisure Time (Reading for Enjoyment and Problem-solving)", "q": "Which puzzle sequence could encourage teenagers to read closely rather than guess answers?", "a": ["How can clues about characters test careful understanding of a text?", "How can events and sequence clues encourage students to follow a text closely?", "How can vocabulary clues require readers to use context?", "How can inference puzzles encourage students to support answers with evidence?", "How can testing the puzzles reveal whether they reward close reading rather than guessing?"], "o": "Students will be able to analyze texts for relevant clues; create character, sequence, vocabulary and inference puzzles; test question quality; revise unclear tasks; and design an engaging reading experience."}, {"n": 7, "t": "The Mini Arts Festival", "u": "Unit 3 – Leisure Time (Creative Arts and Expression)", "q": "How could a small school festival give equal visibility to five different creative interests?", "note": "The first letter of \"How\" is clipped in the printed card; kept as \"How\".", "a": ["How could visual art be displayed so that visitors engage with it?", "How could spoken-word performances be included in the festival?", "How could short drama performances be organized fairly?", "How could music or rhythm activities be presented within available school resources?", "How could crafts be showcased alongside the other creative interests?"], "o": "Students will be able to plan diverse creative activities; compare presentation needs; allocate space and time fairly; justify inclusive festival choices; and develop a balanced program for a school audience."}, {"n": 8, "t": "Choosing What to Share", "u": "Unit 4 – The Power of Choice (Digital Responsibility and Ethical Decisions)", "q": "What checking process should a student use before forwarding a claim that could affect another person's reputation?", "note": "Research question 4 is printed “could share” in the document (not “sharing”); kept exactly as printed.", "a": ["How can a student check whether the original source of a claim is credible?", "How can missing context change the meaning of a statement, image or message?", "When should a student seek consent before sharing information about another person?", "What consequences could share an inaccurate or private claim have?", "What should a student do to correct a claim already shared in error?"], "o": "Students will be able to evaluate source credibility and context; recognize privacy and consent issues; anticipate consequences; compare response choices; and develop a responsible online-sharing checklist."}, {"n": 9, "t": "Where a School's Electricity Goes", "u": "Unit 5 – The Greenhouse Effect (Energy Use and Environmental Action)", "q": "Which three school electricity uses offer the most realistic opportunities for reducing avoidable consumption?", "a": ["How much electricity is used for lighting, and when might use be unnecessary?", "How do cooling systems contribute to electricity consumption during the school day?", "When are computers and other digital devices using electricity unnecessarily?", "How much avoidable use may come from devices left on standby?", "How could changes to schedules reduce electricity use without affecting learning?"], "o": "Students will be able to identify major electricity uses; collect and interpret usage evidence; compare practical reduction measures; assess effects on learning; and recommend three measurable energy-saving actions."}, {"n": 10, "t": "Trees or Shade Structures", "u": "Unit 5 – The Greenhouse Effect (Adaptation and Sustainable School Design)", "q": "When would trees, shade structures or a combination offer the best response to a hot school courtyard?", "a": ["How do sunlight and existing shade patterns change across the school courtyard?", "What growing conditions, water and maintenance would suitable trees require?", "Which shade-structure designs could fit the courtyard safely and effectively?", "How do the costs and upkeep of trees and shade structures compare?", "How would each option affect students' ability to access and use shaded spaces?"], "o": "Students will be able to investigate courtyard conditions; compare natural and built shade options; evaluate costs, maintenance and accessibility; and justify an appropriate school shading proposal."}]}, "math": {"subject": "الرياضيات", "src": "ورقة المادة الرسمية — وزارة التربية والتعليم (الرياضيات). جدول المراحل في أول الورقة فيه عمود نسبة مئوية فاضي (٪ فقط) لكل مرحلة، يعني الورقة نفسها مش مطبوعة فيها النسب — راجع معلمك في التوزيع.", "file": "file-7eb1959d.pdf", "items": [{"n": 1, "t": "توظيف كثيرات الحدود والمقادير الكسرية في نمذجة وتحسين كفاءة نقل البيانات في الشبكات الرقمية", "u": "قسمة كثيرات الحدود — المقادير الكسرية", "q": "كيف يمكن استخدام المقادير الكسرية وكثيرات الحدود لبناء نموذج رياضي وتحليل أثر حجم البيانات الإضافية على كفاءة نقل البيانات في الشبكات الرقمية؟", "v": "المتغير المستقل: حجم البيانات الإضافية المرسلة. المتغير التابع: كفاءة نقل البيانات، محسوبة كنسبة مئوية من إجمالي البتات المرسلة.", "a": ["كيف يمكن استخدام المقادير الكسرية لحساب كفاءة نقل البيانات في الشبكات الرقمية؟", "كيف يمكن توظيف كثيرات الحدود في تمثيل العلاقة بين حجم البيانات المفيدة وإجمالي البيانات المرسلة؟", "ما أثر زيادة حجم البيانات الإضافية على كفاءة نقل البيانات في الشبكات الرقمية؟", "كيف تختلف كفاءة نقل البيانات عند استخدام أحجام مختلفة من البيانات الإضافية؟", "كيف يمكن بناء نموذج رياضي يوضح العلاقة بين حجم البيانات الإضافية وكفاءة نقل البيانات الرقمية؟"]}, {"n": 2, "t": "توظيف المتتابعات والمتسلسلات في نمذجة استهلاك الكهرباء وترشيد الطاقة", "u": "المتتابعة الحسابية — المتتابعة الهندسية — المتسلسلات", "q": "كيف يمكن استخدام المتتابعات والمتسلسلات الرياضية لبناء نموذج رياضي لتحليل التغير في استهلاك الكهرباء خلال فترة زمنية محددة، ودراسة أثر تطبيق إجراءات ترشيد الطاقة على تقليل الاستهلاك؟", "v": "المتغير المستقل: مستوى تطبيق إجراءات ترشيد الطاقة. المتغير التابع: كمية استهلاك الكهرباء خلال فترة زمنية محددة.", "a": ["كيف يمكن استخدام المتتابعات الرياضية في نمذجة التغير في استهلاك الكهرباء خلال فترة زمنية محددة؟", "كيف يمكن حساب الحد العام للمتتابعة التي تمثل استهلاك الكهرباء والتنبؤ بالاستهلاك في الفترات التالية؟", "كيف يمكن استخدام المتسلسلات الرياضية لحساب إجمالي استهلاك الكهرباء خلال فترة زمنية محددة؟", "ما أثر تطبيق إجراءات ترشيد الطاقة على كمية استهلاك الكهرباء مقارنةً بعدم تطبيقها؟", "كيف يمكن بناء النموذج الرياضي في تمثيل التغير في استهلاك الكهرباء وتقدير الوفر الناتج عن إجراءات الترشيد؟"]}, {"n": 3, "t": "توظيف الأعداد المركبة والمعادلات التربيعية في نمذجة وتحليل تغير الجهد الكهربائي وتلف الأجهزة المنزلية والإلكترونية", "u": "الأعداد المركبة — حلول المعادلات التربيعية", "q": "كيف يمكن استخدام الأعداد المركبة والمعادلات التربيعية في بناء نموذج رياضي لتحليل تغير الجهد الكهربائي وتحديد الظروف التي قد تؤدي إلى تلف الأجهزة المنزلية والإلكترونية؟", "v": "المتغير المستقل: الجهد الكهربائي (V). المتغير التابع: التيار الكهربائي (I) الناتج عن تغير الجهد، أو مقدار التيار الذي قد يؤدي إلى تجاوز حدود التشغيل الآمن للجهاز.", "a": ["كيف يمكن توظيف الأعداد المركبة في تمثيل الجهد والتيار المتردد وتحليل العلاقة بينهما؟", "كيف يمكن استخدام المعادلات التربيعية في نمذجة العلاقة بين الجهد والتيار الكهربائي؟", "ما تأثير تغير الجهد الكهربائي على شدة التيار في الدوائر الكهربائية؟", "كيف يمكن تحديد حدود الجهد والتيار التي قد تؤدي إلى تجاوز ظروف التشغيل الآمن للأجهزة المنزلية والإلكترونية؟", "كيف يمكن بناء النموذج الرياضي في التنبؤ بمخاطر ارتفاع الجهد والمساهمة في حماية الأجهزة الإلكترونية؟"]}, {"n": 4, "t": "توظيف معادلات المستقيمات والدوائر في النمذجة الرياضية لتحديد المواقع المثلى لأبراج الاتصالات وتحسين التغطية الجغرافية", "u": "معادلة الخط المستقيم — معادلة الدائرة", "q": "كيف يمكن توظيف معادلات المستقيمات والدوائر في بناء نموذج رياضي لتحديد المواقع المثلى لأبراج الاتصالات، بهدف زيادة نسبة التغطية الهندسية لمنطقة محددة وتقليل المناطق غير المغطاة؟", "v": "المتغير المستقل: مواقع أبراج الاتصالات والمسافات بينها. المتغير التابع: نسبة التغطية الهندسية للمنطقة، أي نسبة المساحة التي تغطيها الأبراج من إجمالي مساحة المنطقة.", "a": ["كيف يمكن توظيف معادلات الدوائر في تحديد نطاق التغطية الجغرافي لكل برج اتصالات؟", "كيف يمكن استخدام معادلات المستقيمات لحساب المسافات بين أبراج الاتصالات وتحليل توزيعها الجغرافي؟", "ما أثر مواقع أبراج الاتصالات والمسافات بينها على نسبة التغطية الجغرافية للمنطقة؟", "كيف يمكن استخدام الهندسة الإحداثية لتحديد مناطق التداخل بين أبراج الاتصالات والمناطق غير المغطاة؟", "كيف يمكن بناء نموذج رياضي لتحديد التوزيع الأمثل لأبراج الاتصالات بهدف زيادة التغطية الجغرافية وتقليل المناطق غير المغطاة؟"]}, {"n": 5, "t": "توظيف الدوال المثلثية في النمذجة الرياضية لحركة أمواج البحر وتحليل ارتفاعاتها وسعتها وعلاقتها بتآكل السواحل", "u": "الدوال المثلثية", "q": "كيف يمكن استخدام الدوال المثلثية في نمذجة حركة أمواج البحر، وحساب ارتفاعاتها وسعتها، ودراسة تأثيرها في تآكل السواحل؟", "v": "المتغير المستقل: الزمن منذ بداية رصد حركة الموجة (بالثواني). المتغير التابع: ارتفاع سطح مياه البحر عند كل لحظة زمنية (بالمتر).", "a": ["كيف يمكن تمثيل حركة أمواج البحر باستخدام الدوال المثلثية؟", "ما العلاقة بين الزمن وارتفاع سطح مياه البحر أثناء حركة الأمواج؟", "كيف يمكن بناء واستخدام النموذج الرياضي لحساب سعة الموجة وزمن دورتها؟", "ما تأثير التغير في سعة أمواج البحر على احتمالية تآكل السواحل؟", "كيف يمكن توظيف الرسوم البيانية للدوال المثلثية في تحليل حركة الأمواج وتقدير مخاطرها على السواحل؟"]}, {"n": 6, "t": "توظيف الدوال الأسية واللوغاريتمات في النمذجة الرياضية لتناقص تركيز الدواء في جسم المريض بمرور الزمن", "u": "الدوال الأسية — الدوال اللوغاريتمية", "q": "كيف يمكن توظيف الدوال الأسية واللوغاريتمات في بناء نموذج رياضي لتناقص تركيز دواء محدد في جسم المريض بمرور الزمن، وتقدير الزمن اللازم لانخفاض تركيزه إلى مستوى محدد؟", "v": "المتغير المستقل: الزمن المنقضي منذ إعطاء الجرعة الدوائية، ويقاس بالساعات. المتغير التابع: تركيز الدواء في جسم المريض، ويقاس بوحدة مناسبة مثل مليجرام/لتر.", "a": ["كيف يمكن توظيف الدوال الأسية في بناء نموذج رياضي يوضح تناقص تركيز الدواء في جسم المريض بمرور الزمن؟", "ما العلاقة بين الزمن وتركيز الدواء في جسم المريض، وكيف يمكن تمثيلها باستخدام الجداول والرسوم البيانية؟", "كيف يمكن استخدام قوانين الأسس والجذور في تحليل نموذج تناقص تركيز الدواء؟", "كيف يمكن توظيف اللوغاريتمات لحساب الزمن اللازم لوصول تركيز الدواء في الجسم إلى قيمة محددة؟", "ما تأثير معدل تناقص تركيز الدواء وتوصيف عمره على تقدير مدة بقائه في الجسم؟"]}, {"n": 7, "t": "توظيف التكامل المحدد في النمذجة الرياضية لحساب الطاقة الكهربائية الناتجة عن الألواح الشمسية وتحديد الفترات الزمنية الأعلى إنتاجًا وتحليل تغيّر القدرة بمرور الزمن", "u": "التكامل المحدد — القيم العظمى والصغرى", "q": "كيف يمكن توظيف التكامل المحدد في حساب الطاقة الكهربائية الناتجة عن الألواح الشمسية خلال ساعات النهار، وتحديد الفترات الزمنية الأعلى إنتاجًا للطاقة من خلال تحليل تغيّر القدرة الكهربائية بمرور الزمن؟", "v": "المتغير المستقل: الزمن خلال ساعات النهار. المتغير التابع: القدرة الكهربائية الناتجة عن الألواح الشمسية.", "a": ["كيف يمكن بناء نموذج رياضي يوضح التغير في القدرة الكهربائية الناتجة عن الألواح الشمسية بمرور الزمن؟", "ما العلاقة بين الزمن والقدرة الكهربائية الناتجة عن الألواح الشمسية، وكيف يمكن تمثيلها بيانيًا؟", "كيف يمكن توظيف التكامل المحدد لحساب الطاقة الكهربائية الناتجة عن الألواح الشمسية خلال فترة زمنية معينة؟", "كيف يمكن مقارنة الطاقة الكهربائية الناتجة خلال فترات زمنية مختلفة لتحديد الفترات الأعلى إنتاجًا؟", "ما أثر تغيّر القدرة الكهربائية الناتجة عن الألواح الشمسية على إجمالي الطاقة الكهربائية المنتجة خلال فترة زمنية محددة؟"]}, {"n": 8, "t": "توظيف المتغيرات العشوائية والاحتمالات والقيمة المتوقعة والتباين في تحليل العلاقة بين عمر المريض واحتمالية نجاح نوع محدد من العمليات الجراحية أو حدوث مضاعفات خلال فترة زمنية محددة، باستخدام نموذج رياضي مبسط", "u": "المتغيرات العشوائية — التباين للمتغير العشوائي", "q": "كيف يمكن استخدام المتغيرات العشوائية والاحتمالات والقيمة المتوقعة والتباين لتحليل العلاقة بين عمر المريض واحتمالية نجاح نوع محدد من العمليات الجراحية أو حدوث مضاعفات خلال فترة زمنية محددة، باستخدام نموذج رياضي مبسط؟", "v": "المتغير المستقل: عمر المريض. المتغير التابع: نتيجة العملية الجراحية، وتتمثل في احتمالية النجاح أو حدوث مضاعفات.", "a": ["كيف يمكن تمثيل نتائج العمليات الجراحية باستخدام المتغيرات العشوائية؟", "كيف يمكن حساب احتمالية نجاح العمليات الجراحية واحتمالية حدوث المضاعفات وفقًا للفئات العمرية؟", "كيف يمكن توظيف القيمة المتوقعة لتقدير عدد العمليات الجراحية الناجحة ضمن مجموعة محددة من المرضى؟", "كيف يمكن استخدام التباين لقياس مدى تشتت نتائج العمليات الجراحية حول القيمة المتوقعة؟", "ما العلاقة بين عمر المريض واحتمالية نجاح العملية الجراحية، وكيف يمكن تحليلها باستخدام نموذج رياضي مبسط؟"]}, {"n": 9, "t": "توظيف التفاضل والتكامل في النمذجة الرياضية لتحسين كفاءة الري بالتنقيط وترشيد استهلاك المياه", "u": "التكامل المحدد — القيم العظمى والصغرى", "q": "كيف يمكن توظيف مفاهيم التفاضل والتكامل في نمذجة العلاقة بين مدة الري وكمية المياه المستخدمة في نظام الري بالتنقيط، بهدف تحديد مدة الري المناسبة وتقليل استهلاك المياه مع تلبية احتياجات المحصول؟", "v": "المتغير المستقل: مدة الري. المتغير التابع: كمية المياه المستخدمة.", "a": ["كيف يمكن بناء نموذج رياضي يوضح العلاقة بين مدة الري وكمية المياه المستهلكة؟", "كيف يمكن استخدام المشتقة لحساب معدل تدفق المياه اللحظي أثناء عملية الري؟", "كيف يمكن توظيف التكامل المحدد لحساب إجمالي كمية المياه المستخدمة خلال فترة الري؟", "كيف يمكن تحديد مدة الري المثلى التي تلبي احتياجات المحصول وتقلل الفاقد من المياه؟", "ما أثر تغيير مدة الري ومعدل تدفق المياه على كفاءة الري وترشيد استهلاك المياه؟"]}, {"n": 10, "t": "توظيف كثيرات الحدود والمعادلات التربيعية في النمذجة الرياضية لتحليل انتظام ضربات القلب باستخدام إشارات تخطيط القلب (ECG)", "u": "حلول المعادلات التربيعية — المعادلات عالية الدرجة", "q": "كيف يمكن توظيف كثيرات الحدود والمعادلات التربيعية في النمذجة الرياضية في إشارات تخطيط القلب (ECG)، بهدف تحليل مدى انتظام ضربات القلب ومقارنة الأنماط المنتظمة وغير المنتظمة باستخدام نموذج رياضي مبسط؟", "v": "المتغير المستقل: رقم النبضة المتتابعة أو الزمن الذي تظهر عنده قمم النبضات في إشارة تخطيط القلب. المتغير التابع: الفاصل الزمني بين قمم النبضات المتتالية، ويقاس بالثواني.", "a": ["كيف يمكن استخدام الجداول والبيانات الرياضية لتمثيل الفواصل الزمنية بين ضربات القلب وتحليل تغيرها؟", "كيف يمكن توظيف كثيرات الحدود في بناء نموذج رياضي يوضح التغير في الفواصل الزمنية بين النبضات المتتالية؟", "ما دور المعادلات التربيعية في تحليل المنحنيات الرياضية المرتبطة بانتظام ضربات القلب؟", "ما مدى إمكانية استخدام المتوسط الحسابي والتباين لتقييم انتظام الفواصل الزمنية بين ضربات القلب؟", "كيف يمكن توظيف النماذج الرياضية المبسطة في مقارنة الأنماط المنتظمة وغير المنتظمة لإشارات تخطيط القلب؟"]}]}, "phy": {"subject": "الفيزياء", "src": "أبحاث الفيزياء — الصف الثاني بكالوريا — مجتمع طلاب الجمهورية (REPUBLIC STUDENTS COMMUNITY)، وليست من الوزارة. الأفكار الست الرئيسية من صفحات ٢–٨، وأفكار المعامل والمحاكاة المساندة في صفحات ٩–١٠ من نفس الملف.", "file": "file-7c5af118.pdf", "items": [{"n": 1, "t": "المشية الاصطناعية", "u": "عزم القوة", "q": "ما هو دور تطبيق مبادئ القوة وعزم القوة (الرافعات) في تعزيز كفاءة المشي والحفاظ على التوازن الديناميكي لمستخدمي الأطراف الاصطناعية للساق؟", "a": ["موضع محور الدوران (Pivot position): كيف تؤثر المسافة بين محور الدوران d ومركز الكتلة لساق اصطناعية نموذجية على زمن دورة تأرجحها؟", "موضع كتلة القدم (Foot mass position): كيف يؤثر موضع كتلة «قدم» مقدارها ١٠٠ جم على طول ساق نموذجية (من 0.10 م إلى 0.70 م من الركبة) على زمن دورة التأرجح؟", "ذراع قوة الاستقرار (Stability lever arm): كيف يؤثر طول ذراع قوة القدم لنموذج ساق قائمة (٢–١٢ سم أمام محور الدوران) على قوة الأفقيّة اللازمة لإسقاطها؟", "ارتفاع مركز الكتلة (Centre of mass height): كيف يؤثر ارتفاع مركز الكتلة لنموذج جسم يتكون من ساق وجذع على أقصى زاوية ميل قبل الانقلاب؟", "احتكاك المفصل (Joint friction): كيف تؤثر قوة الضغط على مفصل ركبة نموذجي (عدد الحلقات/الوردات) على عدد الاهتزازات اللازمة لإقفاص السعة إلى النصف؟"]}, {"n": 2, "t": "الطول المحوري للعين والعدسات المصححة", "u": "العدسات", "q": "كيف يؤثر تغير الطول المحوري للعين على موضع بؤرة الصورة بالنسبة للشبكية، وما هي الصيغة الرياضية للبعد البؤري للعدسة المصححة المطلوبة لإعادة تجميع الصورة عليها؟", "a": ["الطول المحوري وقوة العدسة المصححة: كيف تؤثر المسافة بين العدسة والشاشة في نموذج العين على قوة العدسة المصححة المطلوبة؟", "حجم حدقة العين (Pupil size): كيف يؤثر قطر الفتحة لنموذج العين (٢–١٢ ملم) على عرض الضبابية (التشويش) (Blur width) للصورة القادمة من مصدر نقطي بعيد على شاشة غير بؤرية؟", "طول النظر (Hyperopia): كيف يؤثر تقصير الطول المحوري لنموذج العين (7.0–10.0 سم، مع f = 10 سم) على قوة العدسة المجمعة المطلوبة؟", "التكيف البصري (Accommodation): كيف يؤثر بعد الجسم (0.25 م – 3.0 م) على موضع الشاشة للحصول على صورة حادة في نموذج عين بعدسة ثابتة؟", "المسافة بين العدستين (Spectacle distance): كيف تؤثر المسافة الفاصلة بين العدسة المصححة وعدسة نموذج العين (٥–٠ سم) على قوة العدسة المصححة المطلوبة؟"]}, {"n": 3, "t": "المجالات الكهرومغناطيسية للأجهزة وأداء الـ Wi-Fi", "u": "—", "q": "كيف تؤثر شدة المجالات الكهرومغناطيسية المتولدة من الأجهزة الكهربائية المنزلية (مثل الميكروويف أو المحركات) على سرعة وجودة نقل البيانات في الشبكات اللاسلكية (Wi-Fi) عند مسافات مختلفة؟", "a": ["المسافة وحالة الميكروويف (Throughput): كيف تؤثر المسافة بين الراوتر والكمبيوتر المحمول على معدل تدفق البيانات (Throughput) في شبكة 2.4 جيجاهرتز أثناء إيقاف وتشغيل فرن الميكروويف؟", "نطاق التردد (Frequency band): كيف يؤثر نطاق تردد الـ Wi-Fi (2.4 جيجاهرتز و 5 جيجاهرتز) على معدل فقد في معدل تدفق البيانات الناتج عن تشغيل الميكروويف على مسافة ٣ أمتار؟", "طبقات الحجب (Shielding layers): كيف يؤثر عدد طبقات رقائق الألومنيوم الملفوفة حول هوائي (إيريال) الراوتر (٦–٠) على شدة الإشارة المستقبلة على مسافة ٣ أمتار؟", "مادة العائق (Obstacle material): كيف يؤثر نوع وسمك العائق (كتب، زجاجات مياه، لوح خشبي) بين الراوتر والكمبيوتر المحمول على شدة الإشارة؟", "موقع فرن الميكروويف: كيف تؤثر المسافة بين الميكروويف والراوتر/الإنترنت (0.5–4.0 م) على معدل تدفق البيانات عند موضع ثابت للكمبيوتر؟"]}, {"n": 4, "t": "زاوية ميل شفرات توربينات الرياح والقوة الدافعة الكهربية المستحثة (emf)", "u": "—", "q": "كيف يؤثر زاوية ميل الشفرة والتركيب الهندسي الديناميكي الهوائي لتوربينات الرياح على سرعة الدوران ومقدار القوة الدافعة الكهربية المستحثة (emf) عند سرعات رياح مختلفة؟", "a": ["زاوية الميل (Pitch angle): كيف تؤثر زاوية ميل شفرة توربين رياح نموذجي على القوة الدافعة الكهربية (emf) المتولدة عند سرعة رياح ثابتة؟", "سرعة الرياح (Wind speed): كيف تؤثر سرعة الرياح (1.5–5.0 م/ث) على القوة الدافعة الكهربية المتولدة عند زاوية الميل المثلى؟", "عدد الشفرات (Number of blades): كيف يؤثر عدد الشفرات (٢–٦) في توربين نموذجي على القوة الدافعة الكهربية (فولت) عند زاوية ميل ثابتة؟", "طول الشفرة (Blade length): كيف يؤثر طول الشفرة (٨–١٦ سم) على القدرة الكهربية الواصلة لمحاولة حمل قدرها ١٠ أوم؟", "مقاومة الحمل (Load resistance): كيف تؤثر مقاومة الحمل (١–١٠٠ أوم) المتصلة بالمولد على قدرة الخرج الكهربية؟"]}, {"n": 5, "t": "طول البندول، الكتلة، والقدرة الكهربية المتولدة", "u": "—", "q": "ما هو تأثير تغير طول خيط البندول والكتلة المعلقة به على سعة الاهتزاز والقدرة الكهربية المتولدة عند خضوعه للحركة الاهتزازية المنتظمة؟", "a": ["الطول وقمة القوة الدافعة (Peak emf): كيف يؤثر طول بندول مغناطيسي على القيمة العظمى للقوة الدافعة الكهربية المستحثة في ملف ثابت؟", "كتلة قل البندول (Bob mass): كيف يؤثر عدد المغناطيسات المتراكمة في قل البندول (١–٥) على قمة القوة الدافعة الكهربية عند طول ثابت؟", "زاوية الإطلاق (Release angle): كيف تؤثر زاوية الإطلاق (٥–٤٠°) على قمة القوة الدافعة الكهربية عند طول ثابت؟", "عدد لفات الملف (Coil turns): كيف يؤثر عدد لفات الملف N (١٠٠–٦٠٠ لفة) على قيمة القوة الدافعة الكهربية المستحثة؟", "الاضمحلال الكهرومغناطيسي (Electromagnetic damping): كيف تؤثر مقاومة الحمل على إدراة الملف (من دائرة مفتوحة إلى ١٠ أوم) على عدد الاهتزازات اللازمة لتقليل السعة إلى النصف؟"]}, {"n": 6, "t": "النطاقات الطيفية الشمسية، الخلايا أحادية البلورة مقابل متعددة الكريستالات", "u": "—", "q": "كيف تؤثر دراسة تطبيق النطاقات الطيفية الشمسية المختلفة على كفاءة توليد الجهد وأنواع تيار الخرج (المستمر والمتردد) في الخلايا الشمسية أحادية ومتعددة الكريستالات؟", "a": ["الطول الموجي والتيار: كيف يؤثر الطول الموجي لمصباح LED على تيار دائرة القصر لخلية شمسية من السيليكون؟", "الشدة الضوئية (Irradiance): كيف تؤثر الشدة الضوئية (المسافة ٥–٣٠ سم) على جهد الدائرة المفتوحة وتيار دائرة القصر للخلية عند طول موجي واحد؟", "أحادي البلورة مقابل متعدد البلورات: كيف يؤثر نوع الخلية (أحادية أم متعددة الكريستالات) على أقصى قدرة لكل وحدة مساحة تحت نفس الضوء الأبيض؟", "زاوية السقوط (Angle of incidence): كيف تؤثر زاوية سقوط الضوء (٠–٨٠°) على تيار دائرة القصر لخلية شمسية؟", "درجة حرارة الخلية (Cell temperature): كيف تؤثر درجة حرارة الخلية (٢٠–٦٠°) على جهد الدائرة المفتوحة؟"]}]}};
+const MQ_BY_SUBJECT = {
+  "اللغة العربية":"ar",
+  "التاريخ":"hist", "التاريخ الوطني":"hist",
+  "البرمجة والذكاء الاصطناعي":"cs",
+  "اللغة الأجنبية الأولى":"en", "اللغة الإنجليزية":"en", "English":"en",
+  "الرياضيات":"math", "الفيزياء":"phy"
+};
+KB.officialQuestions = KB.officialQuestions || {};
+KB.officialSrc = KB.officialSrc || {};
+Object.keys(MQ_BY_SUBJECT).forEach(function(k){
+  const d = MQ[MQ_BY_SUBJECT[k]];
+  if(d){ KB.officialQuestions[k] = d.items; KB.officialSrc[k] = d.src; }
+});
+function officialFor(subj){ return (KB.officialQuestions||{})[subj] || null }
+function officialSrc(subj){ return (KB.officialSrc||{})[subj] || "" }
+
+const SUBJ_TAGS={
+ "الفيزياء":["sci","phys","tech"],"الكيمياء":["chem","sci"],"الأحياء":["bio","sci"],
+ "الرياضيات":["math"],"التاريخ":["hist","eg"],"الجغرافيا":["env","eg","hist"],
+ "اللغة العربية":["arabic"],"اللغة الأجنبية الأولى":["lang"],"اللغة الأجنبية الثانية":["lang2"],
+ "الفلسفة والمنطق":["phil"],"علم النفس":["psych","health"],"علم الاجتماع":["eg","psych"],
+ "الإحصاء":["math","method"],"المحاسبة":["econ","acct"],"إدارة الأعمال":["econ","biz"],
+ "البرمجة والذكاء الاصطناعي":["tech","ai","math"]
+};
+function libFor(){ return []; }            /* no external sources exist in this tool */
+function libById(id){ return null; }        /* so any [S#] marker is stripped, never rendered */
+/* citation helpers: model writes [S7]; we turn it into a superscript and collect it */
+function extractCites(txt){
+  const used=[];
+  const out=String(txt||"").replace(/\[\s*(S\d{1,2})\s*\]/g,(m,id)=>{
+    if(!libById(id)) return "";
+    if(used.indexOf(id)<0) used.push(id);
+    return "<sup class='cite'>"+(used.indexOf(id)+1)+"</sup>";
+  });
+  return {text:out, used:used};
+}
+function auditText(txt){
+  const raw=String(txt||"");
+  const cites=(raw.match(/\[\s*S\d{1,2}\s*\]/g)||[]).length;
+  const gaps=(raw.match(/\[[^\]]{0,80}(بيانات|أدخل|ضع|سجّل)[^\]]{0,80}\]/g)||[]).length;
+  /* numbers/dates with no citation in the same sentence */
+  let unsourced=0;
+  raw.split(/[.؟!\n]/).forEach(sent=>{
+    if(/\[\s*S\d/.test(sent)) return;
+    if(/\d+\s*%|٪|\b(19|20)\d{2}\b|وفق(اً|ا) ل|أظهرت (دراسة|بحث)/.test(sent) && !/\[[^\]]+\]/.test(sent)) unsourced++;
+  });
+  return {cites:cites, gaps:gaps, unsourced:unsourced};
+}
+
+/* ---------- 3. I18N ---------- */
+const T = {
+  brand:{ar:"مُنجِز",en:"Munjez"},
+  brandSub:{ar:"مساعد المشروعات البحثية — البكالوريا المصرية",en:"Research-project assistant — Egyptian Baccalaureate"},
+  help:{ar:"؟ كيف تستخدمها",en:"? How it works"},
+  step1:{ar:"الإعداد",en:"Setup"}, step2:{ar:"الموضوع والخطة",en:"Topic and plan"},
+  step3:{ar:"التقرير",en:"Report"}, step4:{ar:"العرض والمناقشة",en:"Presentation"},
+  step5:{ar:"التسليم",en:"Submission"},
+  heroT:{ar:"مشروعك البحثي كامل، من أول سؤال لآخر مرجع",en:"Your full research project, from first question to last reference"},
+  heroP:{ar:"أداة مبنية على ضوابط المشروعات البحثية في البكالوريا المصرية: اختار مادتك وموضوعك، والأداة تبني معك السؤال الرئيسي والخطة والتقرير النهائي وعرض المناقشة، وتصدّرهم PDF جاهز للتسليم.",en:"Built on the official Egyptian Baccalaureate research-project rules: pick your subject and topic, and the tool builds the main question, the plan, the final report and the presentation with you, then exports a submission-ready PDF."},
+  kbT:{ar:"الضوابط الرسمية — مرجع الأداة",en:"Official rules — the tool's reference"},
+  kbS:{ar:"كل رقم هنا مبني على مصدر منشور، ومصدره مكتوب بجانبه",en:"Every figure here comes from a published source, cited next to it"},
+  show:{ar:"اعرض",en:"Show"}, hide:{ar:"اخفِ",en:"Hide"},
+  kbWarn:{ar:"قوائم الأسئلة البحثية العشرة لكل مادة تصدر من وزارة التربية والتعليم داخل «حقيبة المشروعات البحثية» التي تُوزّع على المدارس. الأداة لا تخترع أسئلة رسمية: لو قائمة مادتك غير منشورة هنا، اكتب سؤالك بنفسك أو استخدم الاقتراحات المولّدة (وهي موسومة كاقتراحات لا كأسئلة رسمية).",en:"The official ten research questions per subject come from the ministry's project pack distributed to schools. This tool never invents official questions: if your subject's list is not published here, type your own question or use the generated suggestions, which are labelled as suggestions, not official questions."},
+  setupT:{ar:"١ — بيانات المشروع",en:"1 — Project details"},
+  setupS:{ar:"تُحفظ تلقائياً على جهازك",en:"Saved automatically on your device"},
+  fTrack:{ar:"المسار الدراسي",en:"Study track"},
+  fSubject:{ar:"المادة الدراسية (مشروع واحد لكل مادة)",en:"Subject (one project per subject)"},
+  fSchool:{ar:"اسم المدرسة",en:"School name"}, fTeacher:{ar:"المعلم المشرف",en:"Supervising teacher"},
+  fYear:{ar:"العام الدراسي",en:"Academic year"}, fGroup:{ar:"حجم المجموعة",en:"Group size"},
+  fLevel:{ar:"حجم التقرير",en:"Report size"}, fReq:{ar:"طلبات المعلم أو ملاحظاتك (اختياري — تُراعى في كل قسم)",en:"Teacher requirements or your notes (optional, applied to every section)"},
+  next:{ar:"التالي: الموضوع والخطة ←",en:"Next: topic and plan →"},
+  topicT:{ar:"٢ — اختيار الموضوع والسؤال البحثي",en:"2 — Topic and research question"},
+  officialT:{ar:"الأسئلة الرسمية المنشورة لهذه المادة",en:"Published official questions for this subject"},
+  fTopic:{ar:"موضوع المشروع / السؤال الرئيسي",en:"Project topic / main question"},
+  planT:{ar:"الخطة البحثية",en:"Research plan"}, toReport:{ar:"التالي: بناء التقرير ←",en:"Next: build the report →"},
+  rolesT:{ar:"توزيع الأدوار على أعضاء المجموعة",en:"Roles across the group"},
+  addMember:{ar:"+ عضو",en:"+ Member"},
+  rolesNote:{ar:"التقييم فردي داخل المجموعة: كل طالب يُقيّم على دوره ومشاركته، ولذلك لكل عضو بحث فردي في التقرير. التوزيع المقترح هنا مبني على مراحل التقييم الست.",en:"Assessment is individual inside the group: each student is graded on their role and participation, so each member gets their own section in the report. The suggested split follows the six assessment stages."},
+  reportT:{ar:"٣ — التقرير البحثي",en:"3 — Research report"},
+  reportS:{ar:"كل قسم يظهر أول ما يخلص، وتقدر تعدّل أو تعيد توليده",en:"Each section appears as soon as it is ready; edit or regenerate any of them"},
+  aiNotice:{ar:"الوزارة تسمح باستخدام أدوات الذكاء الاصطناعي للوصول لمعلومات موثقة ومساعدة البحث، بشرط عدم النسخ المباشر. النص المولّد مسودة تنطلق منها: أضف بياناتك الميدانية، وراجع كل مرجع بنفسك قبل التسليم.",en:"The ministry allows AI tools for documented information and research help, provided there is no direct copying. Generated text is a starting draft: add your own field data and check every reference yourself before submitting."},
+  presT:{ar:"٤ — العرض والمناقشة أمام الفصل",en:"4 — Presentation and class discussion"},
+  presNote:{ar:"المرحلة الخامسة من التقييم (٢٠٪) هي تقديم المنتج النهائي وعرضه أمام الفصل. هنا سلايدات العرض ونص كلام كل عضو والأسئلة المتوقعة وإجاباتها.",en:"The fifth assessment stage (20%) is presenting the final product in front of the class. Here are the slides, each member's speaking notes, and the likely questions with answers."},
+  expT:{ar:"٥ — التسليم",en:"5 — Submission"},
+  finalWarn:{ar:"راجع المراجع واحداً واحداً، وتأكد أن اسمك واسم مدرستك صحيحان، وأن بيانات الاستبيان/التجربة حقيقية من عندك لا مولّدة.",en:"Check every reference one by one, confirm your name and school are right, and make sure survey or experiment data is real data of your own, not generated."},
+  pill1:{ar:"<b>15</b> درجة لكل مادة",en:"<b>15</b> marks per subject"},
+  pill2:{ar:"<b>6</b> مراحل تقييم",en:"<b>6</b> assessment stages"},
+  pill3:{ar:"<b>3000–5000</b> كلمة",en:"<b>3000–5000</b> words"},
+  pill4:{ar:"موعد التسليم <b>بتحدده مدرستك</b>",en:"deadline <b>set by your school</b>"},
+  dataT:{ar:"بياناتك الميدانية (اختياري — الأرقام اللي بتكتبها هنا هي اللي تظهر في البحث)",en:"Your field data (optional — only the numbers you type here appear in the report)"},
+  verifyT:{ar:"فحص الدقة",en:"Accuracy check"},
+  verified:{ar:"اتفحص",en:"checked"},
+  unverified:{ar:"مش متفحص",en:"not checked"},
+  cites:{ar:"مصدر",en:"sources"},
+  placeholders:{ar:"فراغ بيانات",en:"data gaps"},
+  unsourced:{ar:"أرقام بلا مصدر",en:"unsourced figures"},
+  fixed:{ar:"اللي اتعدّل",en:"What was fixed"},
+  verifyRun:{ar:"افحص الدقة",en:"Run accuracy check"},
+  exportWord:{ar:"تصدير Word",en:"Export Word"},
+  exportPpt:{ar:"تصدير العرض",en:"Export deck"},
+  auditT:{ar:"فحص ما قبل التسليم",en:"Pre-submission check"},
+  dataS:{ar:"الجدول اللي إنت ملاياه هو مصدر كل رقم في البحث",en:"The table you fill in is the source of every number in the report"},
+  dataNote:{ar:"اكتب قراءاتك أو نتائج الاستبيان هنا. الأداة بترسمها وتحلّلها، والذكاء الاصطناعي بيشير للجدول من غير ما يخترع أرقام. سيب الخلية فاضية لو مش عندك قيمة.",en:"Type your readings or survey results here. The tool charts and analyses them, and the AI refers to the table without inventing numbers. Leave a cell empty if you have no value."},
+  auditS:{ar:"المسودة مقابل مراحل التقييم الست والطول المطلوب",en:"Your draft against the six assessment stages and the required length"},
+  wordT:{ar:"ملف Word للتعديل",en:"Word file to edit"},
+  imgT:{ar:"صور المشروع",en:"Project photos"},
+  imgS:{ar:"صور من عملكم تظهر في البحث المطبوع وملف Word",en:"Photos of your own work, printed in the report and the Word file"},
+  imgAdd:{ar:"إضافة صور",en:"Add photos"},
+  projT:{ar:"ملف المشروع",en:"Project file"},
+  projS:{ar:"احفظ شغلك في ملف، وافتحه على أي جهاز تكمل منه",en:"Save your work to a file and open it on any device"},
+  projP:{ar:"شغلك محفوظ تلقائياً على الجهاز ده، لكن الملف هو نسختك الآمنة: نزّله، واحفظه على فلاشة أو في Google Drive، وافتحه على أي جهاز تاني وكمّل من نفس النقطة بالظبط — الأقسام والصور والبيانات كلها جوّه الملف.",en:"Your work autosaves on this device, but the file is your safe copy: download it, keep it on a USB stick or in Google Drive, open it on any other device and continue from exactly where you stopped — sections, photos and data all travel inside it."},
+  projSave:{ar:"حفظ ملف المشروع",en:"Save project file"},
+  projOpen:{ar:"فتح ملف مشروع",en:"Open a project file"},
+  projStateT:{ar:"حالة النسخة",en:"Copy status"},
+  fAdmin:{ar:"الإدارة التعليمية",en:"Education administration"},
+  fGroupName:{ar:"اسم المجموعة",en:"Group name"},
+  fStart:{ar:"تاريخ بدء المشروع",en:"Project start date"},
+  fBlankNames:{ar:"سيب أسماء الطلاب فاضية — هتتكتب بخط الإيد على النسخة المطبوعة",en:"Leave the student names blank so they are written by hand on the printed copy"},
+  reqT:{ar:"متطلبات الوزارة",en:"Ministry requirements"},
+  reqS:{ar:"اقراها قبل ما تبدأ — دي اللي هتتقيّم عليها",en:"Read these before you start — this is what you are graded on"},
+  reqSrc:{ar:"المصدر: ",en:"Source: "},
+  reqSrc2:{ar:" — تغطية صحفية لضوابط مشروعات البكالوريا. الأرقام الرسمية النهائية بيد مدرستك، ولو حصل اختلاف اتبع تعليمات المدرسة.",en:" — press coverage of the Baccalaureate project rules. Your school holds the final official numbers; if anything differs, follow the school."},
+  mqT:{ar:"أسئلة الوزارة",en:"Ministry questions"},
+  mqS:{ar:"الصق الأسئلة اللي مدرستك سلّمتها، واختار سؤال واحد تبني عليه",en:"Paste the questions your school gave you and pick one to build on"},
+  mqWhere:{ar:"الأداة فيها قوايم جاهزة للمواد اللي وصلت: اللغة العربية والتاريخ الوطني والبرمجة والذكاء الاصطناعي والرياضيات من وثائق وزارة التربية والتعليم، والإنجليزية من الوثيقة الرسمية لمشروعات اللغة الإنجليزية، والفيزياء من وثيقة «مجتمع طلاب الجمهورية». أي مادة تانية: الوزارة بتسلّم قايمتها للإدارات والمدارس، فالمعلم هو مصدرك — أو الصق القايمة هنا، أو كمّل بسؤال مقترح من الأداة.",en:"The tool already has lists for the subjects that have arrived: Arabic, National History, Programming & AI and Mathematics from Ministry of Education documents, English from the official English projects document, and Physics from a REPUBLIC STUDENTS COMMUNITY document. For any other subject the ministry sends its list to the education administrations and schools, so your teacher is your source — or paste the list here, or continue with a tool suggestion."},
+  mqPaste:{ar:"الصق الأسئلة هنا — سؤال في كل سطر",en:"Paste the questions here, one per line"},
+  mqUse:{ar:"رتّب الأسئلة",en:"Parse the questions"},
+  mqPick:{ar:"ابنِ على السؤال ده",en:"Build on this question"},
+  mqOfficial:{ar:"سؤال وزارة",en:"Ministry question"},
+  mqSuggested:{ar:"اقتراح من الأداة",en:"Tool suggestion"},
+  mqNone:{ar:"لسه مفيش أسئلة. الصق قايمة مدرستك فوق.",en:"No questions yet. Paste your school's list above."},
+  mqSrc:{ar:"المصدر: ",en:"Source: "},
+  wordS:{ar:"ينزل .docx حقيقي — تعدّل عليه في Word أو Google Docs قبل التسليم.",en:"Downloads a real .docx you can edit in Word or Google Docs before submitting."},
+  analyse:{ar:"حلّل بياناتي",en:"Analyse my data"},
+  /* dynamic */
+  needSubject:{ar:"اختار المادة الأول",en:"Pick a subject first"},
+  needTopic:{ar:"اكتب الموضوع أو اختار سؤالاً",en:"Enter a topic or pick a question"},
+  saved:{ar:"محفوظ",en:"Saved"}, saving:{ar:"بيحفظ…",en:"Saving…"},
+  online:{ar:"متصل",en:"Online"}, offline:{ar:"مفيش نت",en:"Offline"},
+  aiReady:{ar:"الذكاء الاصطناعي جاهز",en:"AI ready"}, aiBusy:{ar:"الخدمة المجانية مشغولة",en:"Free service busy"},
+  aiErr:{ar:"الذكاء الاصطناعي متوقف",en:"AI unavailable"},
+  generating:{ar:"بيولّد",en:"Generating"}, ready:{ar:"جاهز",en:"Ready"}, failed:{ar:"فشل",en:"Failed"},
+  waiting:{ar:"مستني",en:"Queued"},
+  words:{ar:"كلمة",en:"words"},
+  edit:{ar:"تعديل",en:"Edit"}, regen:{ar:"إعادة توليد",en:"Regenerate"}, expand:{ar:"توسيع",en:"Expand"},
+  remove:{ar:"حذف",en:"Remove"}, preview:{ar:"معاينة",en:"Preview"}, close:{ar:"إغلاق",en:"Close"},
+  emptySec:{ar:"القسم ده لسه فاضي — اضغط «إعادة توليد» أو «توسيع».",en:"This section is empty — press Regenerate or Expand."},
+  busyMsg:{ar:"الخدمة المجانية سمحت بعدد طلبات كبير من الشبكة دي. هيبدأ تلقائياً بعد",en:"The free service hit its limit for this network. It resumes automatically in"},
+  seconds:{ar:"ثانية",en:"s"},
+  retryNow:{ar:"جرّب الآن",en:"Try now"}, stop:{ar:"إيقاف",en:"Stop"},
+  genDone:{ar:"خلص التوليد",en:"Generation finished"},
+  genPart:{ar:"خلص جزء، والباقي بيكمّل",en:"Partly done, still working"},
+  netErr:{ar:"الاتصال قطع. هيعيد المحاولة تلقائياً.",en:"Connection dropped. Retrying automatically."},
+  printHint:{ar:"في نافذة الطباعة اختار «حفظ كـ PDF» ومقاس A4.",en:"In the print dialog choose “Save as PDF” and A4."}
+};
+let LANG = "ar";
+const t = k => (T[k] ? (T[k][LANG] || T[k].ar) : k);
+
+/* v12 — plain Egyptian labels for the guided flow (overrides the older wording) */
+Object.assign(T,{
+  step1:{ar:"مادتك",en:"Subject"}, step2:{ar:"الموضوع",en:"Topic"}, step3:{ar:"الخطة والفريق",en:"Plan & team"},
+  step4:{ar:"التقرير",en:"Report"}, step5:{ar:"العرض",en:"Presentation"}, step6:{ar:"الفحص والتسليم",en:"Check & submit"},
+  step1s:{ar:"المادة",en:"Subject"}, step2s:{ar:"الموضوع",en:"Topic"}, step3s:{ar:"الخطة",en:"Plan"}, step4s:{ar:"التقرير",en:"Report"}, step5s:{ar:"العرض",en:"Slides"}, step6s:{ar:"التسليم",en:"Check"},
+  next:{ar:"التالي: اختار الموضوع ←",en:"Next: pick a topic →"},
+  toReport:{ar:"التالي: نكتب التقرير ←",en:"Next: write the report →"},
+  reportT:{ar:"التقرير البحثي",en:"The report"},
+  reportS:{ar:"كل قسم بيظهر أول ما يخلص، وتقدر تعدّل فيه بالكتابة عليه.",en:"Each section appears when it is ready; click any text to edit it."},
+  presT:{ar:"العرض والمناقشة",en:"Presentation and discussion"},
+  expT:{ar:"الفحص والتسليم",en:"Check and submit"},
+  topicT:{ar:"اختار الموضوع",en:"Pick your topic"},
+  planT:{ar:"الخطة البحثية",en:"The research plan"},
+  rolesT:{ar:"مين بيعمل إيه؟",en:"Who does what?"},
+  fTrack:{ar:"المسار الدراسي (اختياري)",en:"Study track (optional)"},
+  fGroup:{ar:"عدد الطلاب في الفريق",en:"Students in the team"},
+  fLevel:{ar:"التقرير كامل ولا مختصر؟",en:"Full report or a shorter one?"},
+  fReq:{ar:"في حاجة معلمك طالبها؟ (اختياري)",en:"Anything your teacher asked for? (optional)"},
+  fSchool:{ar:"اسم المدرسة",en:"School name"},
+  fTeacher:{ar:"اسم المعلم المشرف",en:"Supervising teacher"},
+  fBlankNames:{ar:"سيب أسماء الطلاب فاضية — هتتكتب بالإيد على النسخة المطبوعة",en:"Leave student names blank — write them by hand on the printed copy"},
+  projS:{ar:"احفظ شغلك في ملف، وافتحه على أي جهاز",en:"Save your work to a file and open it on any device"},
+  startT:{ar:"مشروعك البحثي هنعمله مع بعض",en:"Let's build your research project"},
+  startP:{ar:"من «مش عارف أبدأ منين» لتقرير كامل وعرض جاهز للتسليم. مش محتاج تسجيل، ومجاني بالكامل.",en:"From “I don't know where to start” to a full report and a ready presentation. No sign-up, completely free."},
+  start1:{ar:"اختار مادتك من ست مواد",en:"Pick your subject from six"},
+  start2:{ar:"اختار موضوع من أسئلة الوزارة",en:"Pick a topic from the ministry questions"},
+  start3:{ar:"نطلّع التقرير والعرض وتنزّلهم PDF أو Word",en:"We build the report and the presentation, you download them as PDF or Word"},
+  startBtn:{ar:"يلا نبدأ",en:"Let's start"},
+  startOpen:{ar:"عندي مشروع محفوظ — افتحه",en:"I have a saved project — open it"},
+  startRefs:{ar:"قواعد الوزارة والتقييم",en:"Ministry rules and assessment"},
+  startNote:{ar:"شغلك بيتحفظ أوتوماتيك على جهازك، وتقدر تنزّله ملف في أي وقت.",en:"Your work saves automatically on this device, and you can download it as a file any time."},
+  pickT:{ar:"اختار مادتك",en:"Pick your subject"},
+  pickS:{ar:"كل مادة ليها مشروعها وقايمة أسئلتها. دوس على المادة اللي هتعمل فيها المشروع.",en:"Each subject has its own project and question list. Tap the subject you are doing the project in."},
+  otherT:{ar:"مادتك مش في الستة؟ اكتب اسمها هنا",en:"Your subject is not one of the six? Type it here"},
+  otherGo:{ar:"كمّل بيها",en:"Continue with it"},
+  teamT:{ar:"الفريق وبيانات المدرسة",en:"The team and school details"},
+  teamS:{ar:"دي بتتطبع على الغلاف. تقدر تسيبها فاضية وتكتبها بالإيد.",en:"These print on the cover. You can leave them blank and write them by hand."},
+  mqFold:{ar:"عندك ورقة أسئلة من الوزارة؟ الصقها هنا (اختياري)",en:"Got a question sheet from the ministry? Paste it here (optional)"},
+  refsT:{ar:"قواعد الوزارة والتقييم",en:"Ministry rules and assessment"},
+  refsS:{ar:"ده المرجع اللي الأداة ماشية عليه، ومصدر كل رقم مكتوب جنبه. مش لازم تقراه عشان تستخدم الأداة.",en:"This is the reference the tool follows, with a source next to every figure. You do not need it to use the tool."},
+  refsBtn:{ar:"قواعد الوزارة",en:"Ministry rules"},
+  backFlow:{ar:"رجوع للخطوات",en:"Back to the steps"},
+  back:{ar:"رجوع",en:"Back"},
+  advT:{ar:"حاجات إضافية (اختيارية)",en:"Extra details (optional)"}
+});
+
+/* v15 — the four restored options, each explained in one line */
+Object.assign(T,{
+  optT:{ar:"خيارات إضافية",en:"More options"},
+  optT2:{ar:"خيارات إضافية",en:"More options"},
+  suggestExpl:{ar:"اقتراحات أسئلة من الذكاء الاصطناعي، لو مادتك مش من الستة اللي فيها أسئلة الوزارة. مش أسئلة رسمية — دي أفكار تبدأ بيها.",en:"AI question ideas for a subject outside the six with official lists. Not official questions — starting ideas."},
+  groupExpl:{ar:"بيغيّر عدد أقسام الطلاب في التقرير. الأداة بتظبطه لوحدها من صفوف الفريق — غيّره لو فريقك مختلف.",en:"Sets how many student sections the report has; the tool fills it from the team rows."},
+  levelExpl:{ar:"«كامل» = ٣٠٠٠–٥٠٠٠ كلمة المطلوبة. «مختصر» = نسخة أقصر للمراجعة السريعة.",en:"“Full” is the required 3,000-5,000 words; “short” is a quicker version."},
+  backupExpl:{ar:"نسخة احتياطية من المشروع كملف (JSON): نزّلها تحتفظ بشغلك، أو استوردها على جهاز تاني وتكمّل من نفس النقطة.",en:"A backup file (JSON): download it, or import it on another device and carry on."},
+  verifyExpl:{ar:"فحص دقة بالذكاء الاصطناعي بعد كل قسم: بيقرا النص تاني ويصلّح أي رقم أو ادعاء بلا مصدر. بيدي جودة أعلى بس بيطوّل التوليد لحوالي الضعف.",en:"An AI accuracy pass after every section: it re-reads the text and fixes any unsourced figure or claim. Better quality, but roughly doubles generation time."},
+  verifyT2:{ar:"شغّل فحص الدقة التلقائي (أبطأ)",en:"Run the automatic accuracy pass (slower)"},
+});
+
+/* v14 — every chip and hint in plain Egyptian */
+Object.assign(T,{
+  dataFold:{ar:"عندك استبيان أو قياسات؟ سجّلها هنا (اختياري — الأداة بترسمها لوحدها)",en:"Have survey results or measurements? Log them here (optional — the tool charts them)"},
+  presHint:{ar:"دي السلايدات ونص كلام كل عضو في المناقشة. الأداة بتكتبها من التقرير اللي عملته.",en:"These are the slides and each member's speaking notes, written from your report."},
+  expHint:{ar:"نزّل التقرير PDF أو Word، وشوف الأداة لسه شايفة إيه ناقص قبل ما تسلّم.",en:"Download the report as PDF or Word, and see what the tool still finds missing before you submit."},
+  cites:{ar:"مصدر",en:"sources"},
+  placeholders:{ar:"فراغ بيانات",en:"data gaps"},
+  unsourced:{ar:"أرقام بلا مصدر",en:"unsourced figures"},
+  verified:{ar:"متراجع",en:"checked"},
+  unverified:{ar:"لسه ما اتراجعش",en:"not checked"},
+  fGroup:{ar:"عدد الطلاب",en:"Students"},
+  fLevel:{ar:"حجم التقرير",en:"Report size"}
+});
+
+/* v13 — buttons a student can actually see */
+Object.assign(T,{
+  genAll:{ar:"ولّد كل الأقسام",en:"Generate every section"},
+  stopGen:{ar:"إيقاف",en:"Stop"},
+  genOne:{ar:"ولّد القسم ده",en:"Generate this section"},
+  genOneInd:{ar:"ولّد بحث الطالب ده",en:"Generate this student's section"},
+  emptySec:{ar:"لسه ما اتكتبش.",en:"Not written yet."},
+  regen:{ar:"اكتبه تاني",en:"Write it again"},
+  expand:{ar:"طوّله",en:"Make it longer"},
+  verifyRun:{ar:"افحص الدقة",en:"Check the facts"},
+  waiting:{ar:"لسه فاضي",en:"Still empty"}
+});
+
+/* v12 — the six subjects that carry official question lists, in one flat list */
+const SUBJECTS=[
+  {ar:"اللغة العربية",en:"Arabic"},
+  {ar:"التاريخ الوطني",en:"National history"},
+  {ar:"البرمجة والذكاء الاصطناعي",en:"Programming & AI"},
+  {ar:"الرياضيات",en:"Mathematics"},
+  {ar:"الفيزياء",en:"Physics"},
+  {ar:"اللغة الإنجليزية",en:"English"}
+];
+const L = o => (typeof o === "string" ? o : (o && (o[(typeof paperLang === "function" ? paperLang() : LANG)] || o.ar)) || "");
+
+/* ---------- 4. STATE ---------- */
+const SECTIONS_AR=[
+  {id:"cover", ar:"الغلاف", en:"Cover page", auto:true},
+  {id:"toc", ar:"الفهرس", en:"Table of contents", auto:true},
+  {id:"intro", ar:"المقدمة", en:"Introduction", target:300},
+  {id:"question", ar:"مشكلة البحث والسؤال الرئيسي", en:"Problem statement and main question", target:250},
+  {id:"objectives", ar:"أهداف البحث وأهميته", en:"Objectives and significance", target:220},
+  {id:"theory1", ar:"الإطار النظري — المفاهيم الأساسية", en:"Literature review — core concepts", target:380},
+  {id:"theory2", ar:"الإطار النظري — الاتجاهات والدراسات", en:"Literature review — trends and studies", target:380},
+  {id:"method", ar:"المنهجية والأدوات", en:"Methodology and instruments", target:350},
+  {id:"results", ar:"النتائج", en:"Results", target:350},
+  {id:"discussion", ar:"مناقشة النتائج", en:"Discussion", target:350},
+  {id:"conclusion", ar:"الخلاصة والتوصيات", en:"Conclusion and recommendations", target:260},
+  {id:"reflection", ar:"التأمل — ماذا تغيّر فيّ؟", en:"Reflection — what changed in me", target:250},
+  {id:"limitations", ar:"محدودية البحث", en:"Limitations of the research", target:200},
+  {id:"refs", ar:"المراجع والمصادر", en:"References", auto:true},
+  {id:"appendix", ar:"الملاحق", en:"Appendices", target:250}
+];
+/* The English subject's own official assignment format (the school's guidelines for the
+   "My School-Day Routine" project): four numbered parts, the five guiding questions as the
+   lettered subsections of Findings, two comparison tables, a numbered recommendations list,
+   a closing note and a footer block. Only one set is live at a time: syncSections() swaps it
+   when the subject changes, so batches, floors, the editor, the paper, the Word file and the
+   speaking guide all read whichever set is current. */
+const SECTIONS_EN=[
+  {id:"en_intro", ar:"1. Introduction", en:"1. Introduction", target:340, enpart:true},
+  {id:"en_find",  ar:"2. Findings", en:"2. Findings", target:150, enpart:true},
+  {id:"en_a", ar:"A. Wake-Up Time and Morning Consistency", en:"A. Wake-Up Time and Morning Consistency", target:260},
+  {id:"en_b", ar:"B. Commute to School", en:"B. Commute to School", target:230},
+  {id:"en_c", ar:"C. Homework Timing", en:"C. Homework Timing", target:250},
+  {id:"en_d", ar:"D. Phone Usage: Study vs. Leisure and Scrolling", en:"D. Phone Usage: Study vs. Leisure and Scrolling", target:260},
+  {id:"en_e", ar:"E. Time-Management Improvements", en:"E. Time-Management Improvements", target:250},
+  {id:"en_recs", ar:"3. Recommendations", en:"3. Recommendations", target:330, enpart:true},
+  {id:"en_concl", ar:"4. Conclusion", en:"4. Conclusion", target:230, enpart:true}
+];
+const SECTIONS=[];
+/* The two tables the official format asks for. Their headers are fixed by the guidelines; the
+   cells are the student's own answers from his six classmates, so the tool never fills them in. */
+const EN_TABLE_HEADERS={
+  commute:["Student","Way of Travel","Usual Trip Time","What Changes the Time"],
+  phone:["Type of Phone Use","Usual Time Each Day","How Often Students Check","Common Activities","Effect on the School Day"]
+};
+function enTablesBlank(){
+  return {
+    commute:{rows:["Student A","Student B","Student C","Student D","Student E","Student F"].map(l=>[l,"","",""])},
+    phone:{rows:[["Study / School Use","","","",""],["Leisure / Scrolling","","","",""]]}
+  };
+}
+function enTablesNormalize(o){
+  const out=enTa
