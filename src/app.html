@@ -1774,10 +1774,17 @@ const AI = {
       }
     }
     const p = provider || this.pick() || PROVIDERS[0];
+    /* A parked lane used to be waited out however long the provider asked: with one lane parked ten
+       minutes and the other refusing every call, the whole run sat there. The wait is bounded now;
+       past the bound the call reports busy, and the queue's own bounded retry ends the run in the
+       "service busy, your work is saved" state instead of spinning. */
+    const WAIT_CAP=45000; let waited=0;
     for(;;){
       const ext=pRead(p); if(ext>p.readyAt) p.readyAt=ext;
       const wait = p.readyAt - Date.now();
       if(wait<=0) break;
+      if(waited+Math.min(wait,800) > WAIT_CAP) throw {code:"busy", wait:wait, provider:p.id};
+      waited += Math.min(wait,800);
       this.emit({type:"wait", ms:wait, provider:p.id});
       /* a parked lane can mean minutes of silence: say what is happening instead of leaving the
          student staring at a progress bar that has not moved */
