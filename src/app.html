@@ -1501,16 +1501,20 @@ function printedWords(){
 }
 /* the plan printed in the paper is one page; the full guide stays in S.pres for the deck */
 function presPaperLines(){
-  const raw=String(S.pres||"");
+  const raw=String(S.pres||"").replace(/\r/g,"");
   if(!raw.trim()) return "";
-  const lines=raw.split("\n").map(function(l){ return l.trim() }).filter(Boolean);
-  const out=[]; let n=0;
+  /* one page of plan: take whole lines while they fit, and trim the line that crosses the limit
+     rather than stopping at it. Stopping at the first long line printed an annex of 21 words. */
+  const lines=raw.split("\n").map(function(l){
+    return l.replace(/^#{1,6}\s*/,"").replace(/^[-•*]\s*/,"").trim() }).filter(Boolean);
+  const LIMIT=230, out=[]; let n=0;
   for(let i=0;i<lines.length;i++){
-    const l=lines[i].replace(/^#{1,6}\s*/,"").replace(/^[-•*]\s*/,"");
-    if(!l) continue;
-    const w=l.split(/\s+/).filter(Boolean).length;
-    if(n+w>230) break;
-    out.push(l); n+=w;
+    if(n>=LIMIT) break;
+    const words=lines[i].split(/\s+/).filter(Boolean);
+    if(!words.length) continue;
+    const take=Math.min(words.length, LIMIT-n);
+    out.push(words.slice(0,take).join(" ")+(take<words.length?" …":""));
+    n+=take;
   }
   return out.join("\n");
 }
