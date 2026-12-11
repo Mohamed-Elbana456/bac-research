@@ -4935,7 +4935,7 @@ function simNoteHtml(ar){
   const first=groups.filter(function(g){ return want && g.replace(/^\s*/,"").indexOf(String(want))===0 });
   const rest=groups.filter(function(g){ return first.indexOf(g)<0 });
   const title=ar?"ملحق: ملاحظة عمل أجهزة المحاكاة (Simulators)":"Annex: working with simulators";
-  const lead=ar?"هذه ملاحظة الوثيقة الرسمية نفسها عن أجهزة المحاكاة، وفيها المجموعة الأقرب لفكرة هذا المشروع أولًا.":"This is the document's own note on simulators, with the group closest to this project's idea first.";
+  const lead=ar?"هذه ملاحظة عن عمل أجهزة المحاكاة، وفيها المجموعة الأقرب لفكرة هذا المشروع أولًا.":"This is a note on simulators, with the group closest to this project's idea first.";
   const near=ar?"الأقرب لفكرتك: ":"Closest to your idea: ";
   let html='<h2>'+title+'</h2><p>'+esc(head)+'</p><p>'+lead+'</p>';
   first.forEach(function(g){ html+='<p class="keepblock"><b>'+esc(near)+'</b>'+esc(g)+'</p>' });
