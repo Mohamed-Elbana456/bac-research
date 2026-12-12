@@ -403,6 +403,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self._dispatch("OPTIONS")
 
+    def do_HEAD(self):
+        # MARFA's health probe asks HEAD /: answer it instead of a 501, which
+        # reads as an unhealthy app on the deploy screen.
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        except Exception:
+            pass
+
     def end_headers(self):
         cors_headers(self)
         super().end_headers()
