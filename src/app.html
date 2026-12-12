@@ -1682,6 +1682,20 @@ const PROOF=[
 /* ---------- sanitise model text: no raw HTML ever reaches the page ---------- */
 const SUPD={"0":"\u2070","1":"\u00b9","2":"\u00b2","3":"\u00b3","4":"\u2074","5":"\u2075","6":"\u2076","7":"\u2077","8":"\u2078","9":"\u2079"};
 function supDigits(n){ return String(n).split("").map(function(d){return SUPD[d]||d}).join("") }
+/* the model sometimes narrates the tool itself ("... will be added by the reporting tool").
+   The paper belongs to the student: that sentence becomes a description of the paper's own
+   structure instead, in the language of the paper. */
+function stripToolTalk(t){
+  const ar=(typeof paperAr==="function")?paperAr():(typeof LANG!=="undefined"&&LANG==="ar");
+  const rep=ar?"وتُختم الورقة بملاحظة ختامية وصفحة بيانات المشروع.":"A closing note and a footer block close the project.";
+  const badEn=function(x){ return /(?:\bthe\b|\bthis\b)\s+(?:reporting\s+)?tool\b/i.test(x) && /\b(?:add|print|produce|generat|write|insert|render|place)\w*/i.test(x) };
+  const badAr=function(x){ return /الأداة/.test(x) && /(تضيف|تطبع|تولّد|بتضيف|بتطبع|بتولّد|تُضاف|يُضاف|تُطبع|تُولَّد)/.test(x) };
+  return String(t||"").replace(/([.!?؟])(\s+)/g,"$1\u0000$2").split("\u0000").map(function(p){
+    const core=p.trim(); if(!core) return p;
+    if(badEn(core)||badAr(core)){ const tail=(p.match(/\s*$/)||[""])[0]; return rep+tail }
+    return p;
+  }).join("");
+}
 function sanitizeModel(t){
   let o=String(t||"");
   /* entities first so both escaped and raw markup are caught */
@@ -1706,6 +1720,7 @@ function sanitizeModel(t){
   /* a superscript glued to an Arabic letter gets its space back */
   o=o.replace(/([\u2070\u00b9\u00b2\u00b3\u2074-\u2079])(?=[\u0600-\u06FF])/g,"$1 ");
   o=o.replace(/[ \t]{2,}/g," ").replace(/\s+([،.:؛!؟])/g,"$1");
+  o=stripToolTalk(o);
   return o;
 }
 function proofread(t){
@@ -2423,7 +2438,7 @@ function enFormatContext(){
   const line=r=>r.map(c=>String(c||"").trim()||"—").join(" | ");
   const t1=rows("commute").map(line), t2=rows("phone").map(line);
   return [
-    "• This is the English subject's official project format: 1. Introduction, 2. Findings (A-E), 3. Recommendations, 4. Conclusion, then the closing note and the footer block the tool prints.",
+    "• This is the English subject's official project format: 1. Introduction, 2. Findings (A-E), 3. Recommendations, 4. Conclusion, then a closing note and a footer block that close the project.",
     "• The five guiding questions: (1) what time students wake up and how consistent the morning routine is; (2) how they travel to school and roughly how long it takes; (3) when they study or do homework; (4) how often and how long they use the phone, split between study/school use and leisure/scrolling; (5) one or two simple, realistic changes that help them use their time better.",
     "• The observations cover the student and six classmates, written as Students A to F.",
     t1.length? "• Table 1 (commute) — the student's own answers, one row per student: "+t1.join(" ; ") : "• Table 1 (commute) is not filled in yet: do not state any trip times; describe the kinds of answers the table records instead.",
@@ -4061,7 +4076,9 @@ function stampSpeakers(){
    Every slide gets a number and a speaker from the team; the cover gets a script of its own, because a
    cover slide is still something a student has to say out loud. */
 function deckPlan(){
-  const ar=LANG==="ar";
+  /* the deck is presented with the paper: an English project gets an English deck even when the
+     interface is Arabic, the same rule the printed paper follows */
+  const ar=(typeof paperAr==="function")?paperAr():(LANG==="ar");
   /* idempotent: fills only blank speaker lines, so a guide that arrived without them is fixed
      before the deck or the printed sheet reads it */
   try{ stampSpeakers() }catch(e){}
