@@ -1539,7 +1539,9 @@ function presPaperLines(){
      rather than stopping at it. Stopping at the first long line printed an annex of 21 words. */
   const lines=raw.split("\n").map(function(l){
     return l.replace(/^#{1,6}\s*/,"").replace(/^[-•*]\s*/,"").trim() }).filter(Boolean);
-  const LIMIT=230, out=[]; let n=0;
+  /* the annex is one page of short bullet lines, and each line costs a paragraph margin: at 230
+     words it spilled a few words onto a page of their own, so the cap is the number that fits */
+  const LIMIT=150, out=[]; let n=0;
   for(let i=0;i<lines.length;i++){
     if(n>=LIMIT) break;
     const words=lines[i].split(/\s+/).filter(Boolean);
