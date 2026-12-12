@@ -79,10 +79,20 @@ if (pages.length) {
   catch (e) { rec("printed length measured", "التاريخ الوطني", false, String(e && e.message || e)); }
   rec("whole file inside 15-17 printed sheets", "التاريخ الوطني", sheets >= 15 && sheets <= 17, sheets + " sheets");
   rec("whole file inside 3,000-5,000 printed words", "التاريخ الوطني", printed >= 3000 && printed <= 5000, printed + " words");
-  /* bidi: any Latin letter sequence in a text node must sit inside an ltr isolate */
-  const stray = html.split(/(<[^>]*>)/).filter(function (part) { return part && part.charAt(0) !== "<"; })
-    .filter(function (part) { return /[A-Za-z]{3,}/.test(part); });
-  rec("no Latin run left outside an LTR isolate", "التاريخ الوطني", stray.length === 0, stray.length + " stray runs");
+  /* bidi: a Latin run is only a stray when no ancestor carries the LTR isolate. Splitting the
+     markup on tags threw that context away, so a correctly isolated run counted as a stray. */
+  const _box = document.createElement("div"); _box.innerHTML = html;
+  const _walk = document.createTreeWalker(_box, NodeFilter.SHOW_TEXT, null);
+  const stray = [];
+  let _n = null;
+  while ((_n = _walk.nextNode())) {
+    const _t = String(_n.nodeValue || "");
+    if (!/[A-Za-z]{3,}/.test(_t)) continue;
+    const _host = _n.parentElement;
+    if (_host && _host.closest('[dir="ltr"]')) continue;
+    stray.push(_t.slice(0, 40));
+  }
+  rec("no Latin run left outside an LTR isolate", "التاريخ الوطني", stray.length === 0, stray.length ? stray.length + " stray runs" : "none");
 }
 try {
   const w = JSON.stringify(docBlocks());
@@ -90,10 +100,17 @@ try {
   rec("Word export contains every section", "التاريخ الوطني", lostW.length === 0, lostW.length ? "missing: " + lostW.join(", ") : "all " + need.length);
 } catch (e) { rec("Word export contains every section", "التاريخ الوطني", false, String(e && e.message || e)); }
 try {
-  const sl = JSON.stringify(slideBlocks());
-  const lostS = need.filter(function (id) { const t = String((S.sections[id] || {}).text || "").trim(); return t && sl.indexOf(t.slice(0, 24).replace(/\s+/g, " ")) < 0; });
-  rec("slide deck contains every section", "التاريخ الوطني", lostS.length === 0, lostS.length ? "missing: " + lostS.join(", ") : "all " + need.length);
-} catch (e) { rec("slide deck contains every section", "التاريخ الوطني", false, String(e && e.message || e)); }
+  /* the deck is the presentation plan, not the report: one slide per guide block. The old check
+     asked the deck for the report's section text, which it is never built from. */
+  const pres = String(S.pres || "");
+  const heads = (pres.match(/(^|\n)\s*(?:#{2,4}\s*)?(?:الشريحة|سلايد|Slide)\s*[٠-٩0-9]+/g) || []).length;
+  const sl = slideBlocks();
+  const slText = JSON.stringify(sl);
+  const hasTitle = slText.indexOf(String(S.topic || "").slice(0, 18)) >= 0;
+  const ok = heads >= 3 && sl.length >= heads && hasTitle;
+  rec("deck carries every guide slide and the project title", "التاريخ الوطني", ok,
+      sl.length + " slides for " + heads + " guide headings" + (hasTitle ? "" : " · title missing"));
+} catch (e) { rec("deck carries every guide slide and the project title", "التاريخ الوطني", false, String(e && e.message || e)); }
 
 /* ---- 4: the physics paper carries the document's simulator note as its own part ---- */
 S.subject = "الفيزياء"; save(); pickBuilt(0);
