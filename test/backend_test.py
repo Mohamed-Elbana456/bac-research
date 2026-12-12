@@ -2,6 +2,7 @@
 """End-to-end check of the backend, over HTTP, against a running server.
 
 Run: python3 test/backend_test.py http://127.0.0.1:8123 [--generate]
+It creates throwaway students, so it refuses a remote target unless --allow-prod is passed.
 It signs up two students, saves a project, reads it back from a second session,
 proves the second student cannot see it, proves a stale version is refused, and
 checks the owner views. With --generate it also makes one real model call
@@ -16,6 +17,15 @@ import urllib.request
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8123").rstrip("/")
 DO_GENERATE = "--generate" in sys.argv
 PASSED, FAILED = [], []
+
+# This suite signs up throwaway students. Point it at a local or staging server.
+# Against the public backend it would leave test rows in the owner's dashboard,
+# so a remote target needs --allow-prod said out loud.
+_LOCAL = ("127.0.0.1", "localhost", "0.0.0.0")
+if not any(h in BASE for h in _LOCAL) and "--allow-prod" not in sys.argv:
+    sys.exit("refusing to run against %s: this suite creates student rows.\n"
+             "Run it on a local/staging server, or pass --allow-prod if you really\n"
+             "mean to write test students into that database." % BASE)
 
 
 def call(path, method="GET", body=None, token=None, raw=False):
