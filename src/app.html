@@ -2714,6 +2714,10 @@ function staleStrip(){
 function save(now){
   clearTimeout(saveTimer);
   const doSave=()=>{
+    /* a save that changes nothing (the boot save of a tab that just opened) must not bump the stamp:
+       it would make the tab the student is working in look stale and freeze its saves */
+    let _cur=null; try{ _cur=localStorage.getItem(KEY) }catch(e){}
+    if(_cur===JSON.stringify(S)){ try{ dot("dotSave","g") }catch(e){} ; return }
     /* another tab wrote after this one loaded: refuse, and say so, instead of overwriting its work.
        The check runs before the stamp is touched, so it compares the copies, not this write. */
     if(newerElsewhere()){ staleStrip(); try{ dot("dotSave","r") }catch(e){} ; return }
