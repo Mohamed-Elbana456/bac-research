@@ -1487,6 +1487,21 @@ function sharedBudget(){
   const annex=phys?590:250;
   return Math.max(1500, Math.min(b.max, aim-indiv-annex));
 }
+/* A student section that runs far past its own target is what pushes the whole printed file past
+   the ministry page count. The targets already exist, so keep whole lines up to the cap and never
+   cut a sentence in half. */
+function capText(t,max){
+  const s=String(t||"").trim();
+  if(!s || wordCount(s)<=max) return s;
+  const lines=s.split(/\n+/);
+  const out=[]; let n=0;
+  for(let i=0;i<lines.length;i++){
+    const w=wordCount(lines[i]);
+    if(out.length && n+w>max) break;
+    out.push(lines[i]); n+=w;
+  }
+  return out.join("\n").trim()||s;
+}
 function indivTarget(){ return (String(S.subject||"")==="الفيزياء")?150:220 }
 function wordBudget(){
   /* 4,600 words fills the ministry page at this typography (12.5pt, 1.9 spacing, 25mm margins)
@@ -1968,7 +1983,7 @@ function rebuildShortJob(job){
     const mine=String(m.text||"").trim();
     const body=projectMaterial(null,INDIV_FLOOR);
     const lead=(ar? "ده البحث الفردي للطالب " : "This is the individual section of ")+(m.name||"")+".";
-    const text=((mine.split(/\s+/).filter(Boolean).length>40)? mine+"\n\n"+body : (lead+" "+body)).trim();
+    const text=capText(((mine.split(/\s+/).filter(Boolean).length>40)? mine+"\n\n"+body : (lead+" "+body)).trim(),Math.round(indivTarget()*1.35));
     const enough=text.split(/\s+/).filter(Boolean).length>=INDIV_FLOOR;
     S.individual[idx]=Object.assign({},m,{text:text, state: enough? "ready":"err", rebuilt:true});
     S.rebuilt=(S.rebuilt||[]); const tag="student:"+(m.name||idx); if(S.rebuilt.indexOf(tag)<0) S.rebuilt.push(tag);
@@ -3517,7 +3532,7 @@ function individualJob(idxs){
         let body=got[idx];
         if(!body && loose && indices.length===1){ const ks=Object.keys(loose).filter(x=>x!=="__raw"); body=ks.length?loose[ks[0]]:loose.__raw }
         if(!body && loose && indices.length>1){ const ks=Object.keys(loose).filter(x=>x!=="__raw"); body=ks[k] }
-        if(body){ S.individual[idx].text=clean(body); S.individual[idx].state="ready";
+        if(body){ S.individual[idx].text=capText(clean(body),Math.round(indivTarget()*1.35)); S.individual[idx].state="ready";
           if(S.individual[idx].rebuilt) delete S.individual[idx].rebuilt;
           const tag="student:"+((S.individual[idx].name||"").trim()||idx);
           if(S.rebuilt && S.rebuilt.indexOf(tag)>=0) S.rebuilt=S.rebuilt.filter(x=>x!==tag) }
