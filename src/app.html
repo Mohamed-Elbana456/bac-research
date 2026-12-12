@@ -1478,10 +1478,16 @@ function paperAr(){
 function sharedBudget(){
   const b=wordBudget();
   const n=(S.members||[]).length||5;
-  const indiv=n*220;   /* about half a page per student; INDIV_TARGET below matches */
-  const annex=250+((String(S.subject||"")==="الفيزياء")?590:0);
-  return Math.max(1800, Math.min(b.max, b.target-indiv-annex));
+  const indiv=n*indivTarget();
+  /* the simulator annex is a whole page of the physics paper, and the measured physics run came out
+     at twenty sheets because of it: that subject gets a lower whole-file aim and shorter student
+     parts, which is arithmetic, not a shorter research section */
+  const phys=(String(S.subject||"")==="الفيزياء");
+  const aim=phys?3450:b.target;
+  const annex=phys?590:250;
+  return Math.max(1500, Math.min(b.max, aim-indiv-annex));
 }
+function indivTarget(){ return (String(S.subject||"")==="الفيزياء")?150:220 }
 function wordBudget(){
   /* 4,600 words fills the ministry page at this typography (12.5pt, 1.9 spacing, 25mm margins)
      to 17 A4 pages, measured on a generated History project. It sits inside the 3,000-5,000 range
