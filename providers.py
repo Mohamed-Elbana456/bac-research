@@ -10,7 +10,7 @@ import os
 import urllib.error
 import urllib.request
 
-TIMEOUT = 90
+TIMEOUT = 45
 
 
 class ProviderError(Exception):
