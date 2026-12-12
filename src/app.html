@@ -2126,6 +2126,9 @@ function topUpJob(id){
       S.sections[id]={text:capText((prev?prev+"\n\n":"")+clean(text),Math.round((((SECTIONS.find(function(x){return x.id===id})||{}).target)||250)*1.35)),state:"ready"}; save(); renderSections() }};
 }
 function topUpPass(){
+  /* the student stopped, or the run paused itself: a follow-up pass must never restart the work.
+     Q.run() clears AI.stop on entry, so this guard has to sit before it is called. */
+  if(AI.stop || S.__paused || S.__stopped) return;
   const ar=paperAr(), budget=wordBudget();
   const shortOf=budget.target-reportWords();
   const printed=(typeof printPageCount==="function")? printPageCount() : 0;
@@ -3790,7 +3793,7 @@ function batchNeeded(b){
 }
 function genAll(){
   if(!guard()) return;
-  S.__paused=false; try{ busyStrip(false) }catch(e){}
+  S.__paused=false; S.__stopped=false; try{ busyStrip(false) }catch(e){}
   /* NOT stamped yet: batchNeeded() reads the old stamp to tell text written for another project
      from this project's own, and stamping first made every stale section look finished. */
   /* the plan and the deck carry no stamp of their own, so a plan written for an old topic would
@@ -6026,8 +6029,8 @@ function bind(){
     r.readAsText(f);
   };
   $("#btnGenPres").onclick=genPres;
-  $("#btnGenStop").onclick=()=>{ AI.stop=true; toast(LANG==="ar"?"هيتوقف بعد الطلب الحالي":"Stopping after the current request") };
-  const gs2=$("#btnGenStop2"); if(gs2) gs2.onclick=()=>{ AI.stop=true; toast(LANG==="ar"?"هيتوقف بعد الطلب الحالي":"Stopping after the current request") };
+  $("#btnGenStop").onclick=()=>{ AI.stop=true; S.__stopped=true; toast(LANG==="ar"?"هيتوقف بعد الطلب الحالي — ومش هيبدأ أي حاجة تانية لوحده":"Stopping after the current request - and nothing else starts on its own") };
+  const gs2=$("#btnGenStop2"); if(gs2) gs2.onclick=()=>{ AI.stop=true; S.__stopped=true; toast(LANG==="ar"?"هيتوقف بعد الطلب الحالي — ومش هيبدأ أي حاجة تانية لوحده":"Stopping after the current request - and nothing else starts on its own") };
   document.addEventListener("click",e=>{
     const wm=e.target.closest("[data-write]");
     if(wm){ const id=wm.dataset.write; const sec=e.target.closest(".sec"); if(sec){
