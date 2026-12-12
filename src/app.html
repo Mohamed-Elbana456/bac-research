@@ -5188,7 +5188,11 @@ function numberHeadings(pages, ar){
 function numberEnHeadings(html){
   let n=0;
   return String(html||"").replace(/<h2 class="enpart">([\s\S]*?)<\/h2>/g,function(m,inner){
-    n++; return '<h2 class="enpart"><span class="hn">'+n+'.</span> '+inner+'</h2>';
+    n++;
+    /* the part labels already carry their own number ("1. Introduction"): numbering the label
+       again printed "1. 1. Introduction" on every part heading of the English paper */
+    const t=String(inner).replace(/^\s*\d+\s*[.)]\s*/,"");
+    return '<h2 class="enpart"><span class="hn">'+n+'.</span> '+t+'</h2>';
   });
 }
 
@@ -5436,12 +5440,16 @@ function exportGuard(){
   const ar=(typeof paperAr==="function"?paperAr():(typeof LANG!=="undefined"&&LANG==="ar"));
   /* Length first, before any early pass: the check used to sit below the "everything is filled"
      return, so a complete paper exported at any length without a word of warning. */
+  /* The English subject is the school's own short assignment format (four numbered parts with
+     its own targets), not the 15-17 sheet research paper, so the length window does not apply to
+     it: with the window in place an English project could never be exported at all. Its
+     empty-section check still runs below. */
   try{
     const sheets=(typeof printPageCount==="function")? printPageCount() : buildPages().length;
     const words=(typeof printedWords==="function")? printedWords() : reportWords();
     /* only the floor blocks: a paper that came out longer than the window is still the student's own work and must stay exportable, so it is warned about with its real numbers and let through */
-    if(sheets>17 || words>5000){ toast((ar? "تنبيه: الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المدى المتوقع بين ١٥ و١٧ ورقة وبين ٣٠٠٠ و٥٠٠٠ كلمة. التصدير ماشي زي ما هو." : "Note: the printed file is "+sheets+" sheets and "+words+" words; the expected range is 15-17 sheets and 3,000-5,000 words. The export goes ahead."),11000) }
-    if(sheets<15 || words<3000){
+    if(!isEnglishProject() && (sheets>17 || words>5000)){ toast((ar? "تنبيه: الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المدى المتوقع بين ١٥ و١٧ ورقة وبين ٣٠٠٠ و٥٠٠٠ كلمة. التصدير ماشي زي ما هو." : "Note: the printed file is "+sheets+" sheets and "+words+" words; the expected range is 15-17 sheets and 3,000-5,000 words. The export goes ahead."),11000) }
+    if(!isEnglishProject() && (sheets<15 || words<3000)){
       toast((ar? "الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المطلوب بين ١٥ و١٧ ورقة وبين ٣٠٠٠ و٥٠٠٠ كلمة. ظبّط الطول قبل التصدير."
               : "The printed file is "+sheets+" sheets and "+words+" words; the range is 15-17 sheets and 3,000-5,000 words. Adjust the length before exporting."),9000);
       return false;
