@@ -5242,7 +5242,7 @@ function layoutPaper(tocRows){
        what used to leave a 63-word page sitting behind a 500-word one. */
     /* an annex always starts on its own page: its one-page cap only holds if it begins at the top */
     const _h2=block.querySelector("h2");
-    if(_h2 && /^(ملحق|Annex)/.test(String(_h2.textContent||"").trim())) cur=null;
+    if(_h2 && /ملحق|Annex/.test(String(_h2.textContent||"").trim())) cur=null;
     if(!cur || cur.scrollHeight>usable*0.5){ cur=document.createElement("div"); cur.className="pg"; root.appendChild(cur); n++ }
     [...block.childNodes].forEach(node=>{
       cur.appendChild(node);
