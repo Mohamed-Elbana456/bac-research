@@ -300,7 +300,7 @@ def handle_admin(handler, parts, query):
     if not session:
         return
     if parts == ["overview"]:
-        return json_response(handler, 200, admin_views.overview(DB, CONFIG.owner_email))
+        return json_response(handler, 200, admin_views.overview(DB, CONFIG.owner_email, CONFIG.daily_calls))
     if parts and parts[0] == "students" and len(parts) > 1:
         detail = admin_views.student_detail(DB, parts[1])
         if not detail:

@@ -16,7 +16,7 @@ def _rows(db, sql, args=()):
         return []
 
 
-def overview(db, owner_email):
+def overview(db, owner_email, daily_cap=0):
     students = _rows(db, "SELECT id, email, created_at, last_login_at, status FROM students ORDER BY created_at DESC")
     projects = _rows(db, "SELECT id, student_id, name, subject, topic, updated_at, state FROM projects WHERE deleted = 0")
     usage = _rows(db, "SELECT student_id, day, SUM(calls) AS calls, SUM(tokens) AS tokens FROM usage GROUP BY student_id, day")
@@ -65,7 +65,7 @@ def overview(db, owner_email):
             "calls_total": usage_total.get(student["id"], 0),
             "stuck": bool(stats["projects"]) and pct < 100 and stats["last"] and _stale(stats["last"], hours=6),
         })
-    return {"students": out, "today": today, "owner": owner_email}
+    return {"students": out, "today": today, "owner": owner_email, "cap": daily_cap}
 
 
 def _stale(stamp, hours=6):
