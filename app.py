@@ -26,7 +26,7 @@ import projects
 from config import Config
 from db import Db
 from pool import Busy, Pool
-from queue import FairQueue, Job
+from genqueue import FairQueue, Job
 
 CONFIG = Config()
 DB = Db(CONFIG.database_url)
