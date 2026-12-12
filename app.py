@@ -252,6 +252,12 @@ def handle_generate(handler):
         return json_response(handler, 503, {"error": "no provider keys configured", "code": "no_keys",
                                             "retry_after": 60})
     job = Job(student_id, messages, max_tokens, body.get("tag") or "")
+
+    def note(provider, status, message):
+        # one line per attempt in MARFA's log: which key, which status, why
+        sys.stderr.write("generate %s -> %s %s\n" % (provider, status, message))
+
+    job.on_attempt = note
     started = time.time()
     try:
         result = QUEUE.submit(job, timeout=int(body.get("wait") or 200))
@@ -369,7 +375,7 @@ class Handler(BaseHTTPRequestHandler):
             return json_response(self, 500, {"error": "server error", "detail": str(err)[:300]})
 
     def _serve_admin_page(self):
-        page = os.path.join(HERE, "static", "admin.html")
+        page = os.path.join(HERE, "admin.html")
         try:
             with open(page, "rb") as fh:
                 body = fh.read()

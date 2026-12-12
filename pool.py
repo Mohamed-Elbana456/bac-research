@@ -153,42 +153,61 @@ class Pool:
         tried = set()
         last_wait = None
         for _ in range(max(1, len(self.keys) * 2)):
+            # candidates() takes the lock itself; taking it again here deadlocks
             picked = None
-            with self.lock:
-                for key in self.candidates():
-                    if key.name not in tried:
-                        picked = key
-                        break
+            for key in self.candidates():
+                if key.name not in tried:
+                    picked = key
+                    break
             if picked is None:
                 break
             tried.add(picked.name)
-            model = self.config.models.get(picked.provider, "")
+            models = self.config.models.get(picked.provider) or [""]
             started = time.time()
             with self.lock:
                 self._charge(picked)
-            try:
-                text, tokens = provider_api.call(picked.provider, picked.secret, model, messages, max_tokens)
-            except provider_api.ProviderError as err:
-                status = err.status
-                if status == 429:
-                    wait = err.retry_after or 45
-                    self._park(picked, min(wait, 600))
-                    last_wait = min(wait, 600)
-                elif status in (400, 404, 422):
-                    # a retired model id or a bad request: do not keep asking this key
-                    self._park(picked, 3600, hard=True)
-                elif status in (401, 403):
-                    self._park(picked, 1800, hard=True)
-                else:
+            text = ""
+            tokens = 0
+            failed = False
+            refused_model = False
+            for model in models:
+                try:
+                    text, tokens = provider_api.call(picked.provider, picked.secret, model, messages, max_tokens,
+                                                     self.config.cloudflare_account)
+                except provider_api.ProviderError as err:
+                    status = err.status
+                    if on_attempt:
+                        on_attempt("%s:%s" % (picked.name, model), status, str(err.message)[:160])
+                    if status in (400, 404, 422):
+                        # this key cannot use this model: try the next model on the same key
+                        refused_model = True
+                        continue
+                    if status == 429:
+                        wait = err.retry_after or 45
+                        self._park(picked, min(wait, 600))
+                        last_wait = min(wait, 600)
+                    elif status in (401, 403):
+                        self._park(picked, 1800, hard=True)
+                    else:
+                        self._park(picked, 30)
+                        last_wait = 30
+                    failed = True
+                    break
+                except Exception as err:  # noqa: BLE001 - never let one key kill the call
                     self._park(picked, 30)
-                    last_wait = 30
-                if on_attempt:
-                    on_attempt(picked.name, status, str(err.message)[:200])
+                    if on_attempt:
+                        on_attempt("%s:%s" % (picked.name, model), 0, str(err)[:160])
+                    failed = True
+                    break
+                failed = False
+                refused_model = False
+                break
+            if failed:
                 continue
-            except Exception as err:  # noqa: BLE001 - never let one key kill the call
-                self._park(picked, 30)
-                if on_attempt:
-                    on_attempt(picked.name, 0, str(err)[:200])
+            if refused_model:
+                # every model on this key refused the request as a bad request
+                self._park(picked, 600, hard=True)
+                last_wait = 30
                 continue
             if not str(text or "").strip():
                 self._park(picked, 20)

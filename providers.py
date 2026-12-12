@@ -6,6 +6,7 @@ a registry that says which provider uses which, so adding a provider is a row
 and a model name, not a code path.
 """
 import json
+import os
 import urllib.error
 import urllib.request
 
@@ -24,6 +25,10 @@ def _post(url, body, headers, timeout=TIMEOUT):
     data = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(url, data=data, method="POST")
     req.add_header("Content-Type", "application/json")
+    req.add_header("Accept", "application/json")
+    # Cloudflare in front of some providers answers 403 "error code: 1010" to
+    # urllib's default agent, so every call carries a real one.
+    req.add_header("User-Agent", "Munjez/1.0 (+https://marfa.onrender.com)")
     for key, value in headers.items():
         req.add_header(key, value)
     try:
@@ -50,7 +55,7 @@ def _post(url, body, headers, timeout=TIMEOUT):
         raise ProviderError(0, "%s: %s" % (type(err).__name__, err))
 
 
-def call_openai_compatible(provider, key, model, messages, max_tokens):
+def call_openai_compatible(provider, key, model, messages, max_tokens, account=""):
     body = {
         "model": model,
         "messages": messages,
@@ -63,7 +68,7 @@ def call_openai_compatible(provider, key, model, messages, max_tokens):
         # OpenRouter wants an attribution header; without it some free models 403.
         headers["HTTP-Referer"] = "https://marfa.onrender.com"
         headers["X-Title"] = "Munjez"
-    data = _post(provider_url(provider), body, headers)
+    data = _post(provider_url(provider, account), body, headers)
     choices = data.get("choices") or []
     text = ""
     if choices:
@@ -102,7 +107,15 @@ def call_gemini(provider, key, model, messages, max_tokens):
     return text, int(usage.get("candidatesTokenCount") or 0)
 
 
-def provider_url(provider):
+def provider_url(provider, account=""):
+    """Base URL, overridable per provider so a test can point at a stub and a
+    future provider can move without a code change."""
+    override = os.environ.get(provider.upper() + "_BASE_URL", "").strip()
+    if override:
+        return override
+    if provider == "cloudflare":
+        # Workers AI has an OpenAI-shaped endpoint under the account id.
+        return "https://api.cloudflare.com/client/v4/accounts/%s/ai/v1/chat/completions" % account
     return {
         "groq": "https://api.groq.com/openai/v1/chat/completions",
         "cerebras": "https://api.cerebras.ai/v1/chat/completions",
@@ -111,6 +124,7 @@ def provider_url(provider):
         "sambanova": "https://api.sambanova.ai/v1/chat/completions",
         "together": "https://api.together.xyz/v1/chat/completions",
         "deepseek": "https://api.deepseek.com/chat/completions",
+        "cohere": "https://api.cohere.ai/compatibility/v1/chat/completions",
     }[provider]
 
 
@@ -118,6 +132,11 @@ def provider_url(provider):
 # The real limit is always the provider's own answer; these just stop us from
 # hammering one key with a burst it will refuse.
 PROVIDERS = {
+    "gemini": {"per_minute": 14, "per_day": 1400, "style": "openai"},
+    "cohere": {"per_minute": 20, "per_day": 1000, "style": "openai"},
+    # Workers AI meters neurons, not requests: roughly 1,000 generations a day
+    # on the free allowance, which makes it the volume lane.
+    "cloudflare": {"per_minute": 30, "per_day": 900, "style": "openai"},
     "groq": {"per_minute": 20, "per_day": 1000, "style": "openai"},
     "cerebras": {"per_minute": 20, "per_day": 1000, "style": "openai"},
     "openrouter": {"per_minute": 15, "per_day": 45, "style": "openai"},
@@ -129,8 +148,8 @@ PROVIDERS = {
 }
 
 
-def call(provider, key, model, messages, max_tokens):
+def call(provider, key, model, messages, max_tokens, account=""):
     style = PROVIDERS.get(provider, {}).get("style", "openai")
     if style == "gemini":
         return call_gemini(provider, key, model, messages, max_tokens)
-    return call_openai_compatible(provider, key, model, messages, max_tokens)
+    return call_openai_compatible(provider, key, model, messages, max_tokens, account)

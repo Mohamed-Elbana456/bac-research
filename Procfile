@@ -1,1 +1,1 @@
-web: python3 -u server/app.py
+web: python3 -u app.py

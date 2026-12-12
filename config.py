@@ -33,16 +33,29 @@ class Config:
         self.session_days = _int("SESSION_DAYS", 30)
         self.max_body = _int("MAX_BODY_BYTES", 12 * 1024 * 1024)
         self.public_base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
-        # model overrides, one per provider, so a retired model is an env change
-        self.models = {
-            "groq": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
-            "cerebras": os.environ.get("CEREBRAS_MODEL", "llama-3.3-70b"),
-            "openrouter": os.environ.get("OPENROUTER_MODEL", "deepseek/deepseek-chat-v3.1:free"),
-            "mistral": os.environ.get("MISTRAL_MODEL", "mistral-small-latest"),
-            "gemini": os.environ.get("GEMINI_MODEL", "gemini-2.0-flash"),
-            "sambanova": os.environ.get("SAMBANOVA_MODEL", "Meta-Llama-3.3-70B-Instruct"),
-            "together": os.environ.get("TOGETHER_MODEL", "meta-llama/Llama-3.3-70B-Instruct-Turbo-Free"),
+        # Model overrides, per provider, as an ordered list: the first that the
+        # key is allowed to use wins, so a retired model id is an env change and
+        # never a dead provider. A model that narrates its own reasoning is not
+        # in the list on purpose: its English thinking would land in the paper.
+        defaults = {
+            # Gemini's key answers on the OpenAI-compatible endpoint, so the pool
+            # needs no special case for it. 2.5 flash is refused for new projects;
+            # the 3.x flash line is the one that works.
+            "gemini": "gemini-3.5-flash-lite,gemini-3-flash",
+            "groq": "qwen/qwen3.8-27b,allam-2-7b",
+            "openrouter": "deepseek/deepseek-chat-v3.1:free,meta-llama/llama-3.3-70b-instruct:free",
+            "cohere": "command-a-03-2025,command-r-plus-08-2024",
+            "cloudflare": "@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/qwen/qwen2.5-coder-32b-instruct",
+            "cerebras": "llama-3.3-70b,llama3.1-8b",
+            "mistral": "mistral-small-latest",
+            "sambanova": "Meta-Llama-3.3-70B-Instruct",
+            "together": "meta-llama/Llama-3.3-70B-Instruct-Turbo-Free",
         }
+        self.models = {}
+        for provider, default in defaults.items():
+            raw = os.environ.get(provider.upper() + "_MODEL", "") or default
+            self.models[provider] = [m.strip() for m in raw.split(",") if m.strip()]
+        self.cloudflare_account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
         self.keys = self._read_keys()
 
     def _read_keys(self):

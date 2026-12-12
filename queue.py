@@ -11,7 +11,7 @@ import time
 
 
 class Job:
-    __slots__ = ("student_id", "messages", "max_tokens", "tag", "event", "result", "error", "created", "started", "done")
+    __slots__ = ("student_id", "messages", "max_tokens", "tag", "event", "result", "error", "created", "started", "done", "on_attempt")
 
     def __init__(self, student_id, messages, max_tokens, tag=""):
         self.student_id = student_id
@@ -24,6 +24,7 @@ class Job:
         self.created = time.time()
         self.started = None
         self.done = None
+        self.on_attempt = None
 
 
 class FairQueue:
@@ -76,7 +77,7 @@ class FairQueue:
             job = self._next()
             job.started = time.time()
             try:
-                job.result = self.pool.generate(job.messages, job.max_tokens)
+                job.result = self.pool.generate(job.messages, job.max_tokens, job.on_attempt)
             except Exception as err:  # noqa: BLE001 - handed to the waiting request
                 job.error = err
             finally:
