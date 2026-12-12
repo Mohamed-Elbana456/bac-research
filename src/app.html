@@ -1488,17 +1488,27 @@ function sharedBudget(){
   return Math.max(1500, Math.min(b.max, aim-indiv-annex));
 }
 /* A student section that runs far past its own target is what pushes the whole printed file past
-   the ministry page count. The targets already exist, so keep whole lines up to the cap and never
-   cut a sentence in half. */
+   the ministry page count. The targets already exist, so keep whole blocks up to the cap, and when
+   a single block is longer than the cap take whole sentences out of it: never cut mid-sentence. */
 function capText(t,max){
   const s=String(t||"").trim();
   if(!s || wordCount(s)<=max) return s;
-  const lines=s.split(/\n+/);
+  const blocks=s.split(/\n+/);
   const out=[]; let n=0;
-  for(let i=0;i<lines.length;i++){
-    const w=wordCount(lines[i]);
-    if(out.length && n+w>max) break;
-    out.push(lines[i]); n+=w;
+  for(let i=0;i<blocks.length;i++){
+    const b=blocks[i], w=wordCount(b);
+    if(n+w<=max){ out.push(b); n+=w; continue }
+    if(n>=Math.round(max*0.6)) break;
+    const room=max-n;
+    const sents=b.split(/(?<=[.!؟?…»])\s+/);
+    let part="";
+    for(let k=0;k<sents.length;k++){
+      const cand=(part?part+" ":"")+sents[k];
+      if(wordCount(cand)>room) break;
+      part=cand;
+    }
+    if(part){ out.push(part); n+=wordCount(part) }
+    break;
   }
   return out.join("\n").trim()||s;
 }
