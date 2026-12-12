@@ -4096,7 +4096,7 @@ function deckPlan(){
   if(guide.length>=3){
     const g0=guide[0]||{};
     out.push({kind:"cover", title:S.topic||(ar?"مشروع بحثي":"Research project"),
-      kicker:((typeof subjectLabel==="function")?subjectLabel():(S.subject||""))+((S.school)?" • "+S.school:""),
+      kicker:((typeof isEnglishProject==="function" && isEnglishProject())?"English":((typeof subjectLabel==="function")?subjectLabel():(S.subject||"")))+((S.school)?" • "+S.school:""),
       speaker:who(0,g0.speaker), script:(String(g0.script||"").trim()||coverScriptText()),
       points:[], items:[], secs:(g0.secs||0), sec:""});
     guide.slice(1).forEach((g,k)=>{
@@ -4400,6 +4400,15 @@ function docBlocks(){
       else blocks.push({t:"p",text:stripCodes(l)});
     });
   };
+  /* the printed paper opens with a contents page, so the Word file carries the same one: the
+     rows come from the laid-out paper, which is where the printed numbers come from too */
+  try{
+    if(document.getElementById("printdoc") && typeof buildPrintDoc==="function"){
+      buildPrintDoc();
+      const rows=(typeof measurePages==="function")? (measurePages().rows||[]) : [];
+      if(rows.length){ blocks.push({t:"h1",text:ar?"الفهرس":"Table of contents"}); blocks.push({t:"toc",rows:rows}) }
+    }
+  }catch(e){}
   SECTIONS.filter(s=>!s.auto).forEach(s=>{
     const st=S.sections[s.id]; if(!st||!st.text) return;
     blocks.push({t:"h1",text:L(s)}); push(proofread(sanitizeModel(st.text)));
@@ -4458,6 +4467,14 @@ function exportDocx(){
       '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'+
       '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
   };
+  /* the contents page of the printed paper, carried into the Word file: one line per heading,
+     the label, a dotted right tab and the page number the paper prints */
+  const TOC=(rows)=>rows.map(r=>{
+    const rpr='<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>'+(ar?'<w:rtl/>':'')+'</w:rPr>';
+    const ppr='<w:pPr>'+(ar?'<w:bidi/>':'')+'<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9638"/></w:tabs><w:jc w:val="both"/></w:pPr>';
+    return '<w:p>'+ppr+'<w:r>'+rpr+'<w:t xml:space="preserve">'+X(r.label)+'</w:t></w:r>'+
+      '<w:r>'+rpr+'<w:tab/><w:t xml:space="preserve">'+X(String(r.page==null?"":r.page))+'</w:t></w:r></w:p>';
+  }).join("");
   let body="";
   blocks.forEach(b=>{
     if(b.t==="title") body+=P(b.text,"Title",{center:true,bold:true,size:36});
@@ -4469,6 +4486,7 @@ function exportDocx(){
     else if(b.t==="img") body+=IMG(b.img,b.n);
     else if(b.t==="cap") body+=P(b.text,null,{center:true,size:18});
     else if(b.t==="ftr") body+=P(b.text,null,{right:true,size:22});
+    else if(b.t==="toc") body+=TOC(b.rows);
     else body+=P(b.text,null,{});
   });
   const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
