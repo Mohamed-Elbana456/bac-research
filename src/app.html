@@ -4340,6 +4340,11 @@ function docBlocks(){
   if(indivActive()) S.individual.forEach(m=>{ if(!m.text) return;
     blocks.push({t:"h1",text:(ar?"البحث الفردي — ":"Individual section — ")+(m.name||"")});
     blocks.push({t:"meta",text:m.role||""}); push(proofread(sanitizeModel(m.text))) });
+  /* the physics paper prints the simulator annex as its own page; the Word file has to carry the
+     same page, or a student edits a document that is missing something the printed paper has */
+  try{ if(String(S.subject)==="الفيزياء"){ const _sim=simNoteHtml(ar);
+    if(_sim){ blocks.push({t:"h1",text:ar?"ملحق: ملاحظة عمل أجهزة المحاكاة":"Annex: working with simulators"});
+      push(_sim.replace(/<\/(p|div|li|h[1-6])>/g,"\n").replace(/<[^>]*>/g,"")) } } }catch(e){}
   if(S.pres){ blocks.push({t:"h1",text:ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation plan"}); push(proofread(sanitizeModel(S.pres))) }
   try{ (typeof imgBlocks==="function"?imgBlocks():[]).forEach(b=>blocks.push(b)) }catch(e){}
   return blocks;
