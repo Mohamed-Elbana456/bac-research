@@ -23,7 +23,7 @@ class Busy(Exception):
 
 
 class Key:
-    __slots__ = ("provider", "label", "secret", "next_at", "fails", "day", "day_calls", "window", "dead_until")
+    __slots__ = ("provider", "label", "secret", "next_at", "fails", "day", "day_calls", "window", "dead_until", "last_used")
 
     def __init__(self, provider, label, secret, next_at=0.0, fails=0, day="", day_calls=0):
         self.provider = provider
@@ -35,6 +35,7 @@ class Key:
         self.day_calls = day_calls
         self.window = collections.deque()
         self.dead_until = 0.0
+        self.last_used = 0.0
 
     @property
     def name(self):
@@ -120,7 +121,14 @@ class Pool:
         }
 
     def candidates(self):
-        """Healthy keys first: ready now, then the ones with the most headroom."""
+        """Spread the load: least recently used key first, then the healthiest.
+
+        Sorting by headroom alone sent every call to the provider with the biggest
+        allowance (Cloudflare), which concentrates a project's sections on one
+        provider. Round-robin over keys keeps all five working in parallel, which
+        is what actually raises throughput; a parked key still falls to the back
+        because it is not ready yet.
+        """
         now = time.time()
         scored = []
         with self.lock:
@@ -128,9 +136,10 @@ class Pool:
                 cap = self._capacity(key, now)
                 if cap["minute_room"] <= 0 or cap["day_room"] <= 0:
                     continue
-                scored.append((cap["ready_at"], -cap["minute_room"], key))
-        scored.sort(key=lambda item: (item[0], item[1]))
-        return [key for _, _, key in scored]
+                not_ready = 1 if cap["ready_at"] > now else 0
+                scored.append((not_ready, key.last_used, -cap["minute_room"], key))
+        scored.sort(key=lambda item: (item[0], item[1], item[2]))
+        return [item[3] for item in scored]
 
     def snapshot(self):
         now = time.time()
@@ -217,6 +226,7 @@ class Pool:
             elapsed = int((time.time() - started) * 1000)
             with self.lock:
                 picked.fails = 0
+                picked.last_used = time.time()
                 self._persist(picked)
             return {"text": text, "provider": picked.name, "ms": elapsed, "tokens": tokens}
         # nothing worked: tell the student how long to wait, honestly

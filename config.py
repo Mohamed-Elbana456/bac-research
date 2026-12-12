@@ -29,7 +29,7 @@ class Config:
         self.origins = _list("ALLOWED_ORIGINS",
                              "https://mohamed-elbana456.github.io,http://localhost:8000,http://127.0.0.1:8000")
         self.daily_calls = _int("DAILY_CALLS_PER_STUDENT", 200)
-        self.workers = _int("GENERATE_WORKERS", 3)
+        self.workers = _int("GENERATE_WORKERS", 6)
         self.session_days = _int("SESSION_DAYS", 30)
         self.max_body = _int("MAX_BODY_BYTES", 12 * 1024 * 1024)
         self.public_base = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
