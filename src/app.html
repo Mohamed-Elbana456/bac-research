@@ -1996,28 +1996,20 @@ function rebuildShortJob(job){
       if((S.unfinished||[]).indexOf(id)<0){ S.unfinished=(S.unfinished||[]); }
       return;
     }
-    const sec=SECTIONS.find(x=>x.id===id);
-    const mine=((S.sections[id]||{}).text||"").trim();
-    const head=(sec? L(sec) : id);
-    const lead=(ar? "ده الجزء الخاص بـ" : "This section covers ")+head+(S.topic? (ar?" في مشروع ":" in the project ")+S.topic : "")+".";
-    const body=projectMaterial(id,220);
-    const text=((mine.split(/\s+/).filter(Boolean).length>40)? mine+"\n\n"+body : (lead+" "+body)).trim();
-    const enough=text.split(/\s+/).filter(Boolean).length>=100;
-    S.sections[id]={text:capText(text,Math.round((((SECTIONS.find(function(x){return x.id===id})||{}).target)||250)*1.35)), state: enough? "ready":"err", rebuilt:true};
-    S.rebuilt=(S.rebuilt||[]); if(S.rebuilt.indexOf(id)<0) S.rebuilt.push(id);
+    /* never filler: a part the model did not finish is left honestly empty and flagged, so the
+       per-section button writes it again and the export guard stops the paper until it is real.
+       The old code wrote a lead line plus sentences copied from the other sections. */
+    S.sections[id]={text:"", state:"empty", rebuilt:false};
+    S.unfinished=(S.unfinished||[]); if(S.unfinished.indexOf(id)<0) S.unfinished.push(id);
   });
   (job.indivIdx||[]).forEach(idx=>{
     const m=S.individual[idx]; if(!m) return;
-    const mine=String(m.text||"").trim();
-    const body=projectMaterial(null,INDIV_FLOOR);
-    const lead=(ar? "ده البحث الفردي للطالب " : "This is the individual section of ")+(m.name||"")+".";
-    const text=capText(((mine.split(/\s+/).filter(Boolean).length>40)? mine+"\n\n"+body : (lead+" "+body)).trim(),Math.round(indivTarget()*1.35));
-    const enough=text.split(/\s+/).filter(Boolean).length>=INDIV_FLOOR;
-    S.individual[idx]=Object.assign({},m,{text:text, state: enough? "ready":"err", rebuilt:true});
-    S.rebuilt=(S.rebuilt||[]); const tag="student:"+(m.name||idx); if(S.rebuilt.indexOf(tag)<0) S.rebuilt.push(tag);
+    /* same rule for a student's own section: empty and flagged, never padded with someone else's words */
+    S.individual[idx]=Object.assign({},m,{text:"", state:"empty", rebuilt:false});
   });
   save(); renderSections();
-  toast(ar? "بعض الأقسام اتعملت من مادة المشروع نفسها" : "Some sections were rebuilt from the project material", 6000);
+  toast(ar? "الأقسام دي رجعت قصيرة، فمش هنكتب فيها كلام من عندنا: اضغط «ولّد» جنب كل قسم عشان يتكتب تاني، والتصدير واقف لحد ما تتكتب."
+           : "These parts came back short, and nothing is written for them locally: press Generate next to each one, and the export stays blocked until they are written.", 9000);
   markRebuiltInGuide();
 }
 /* The speaker guide says which sections were rebuilt, so nobody is surprised later. */
@@ -5351,7 +5343,15 @@ function layoutPaper(tocRows){
       const orphanHead=last && last.nodeType===1 && /^H[23]$/.test(last.tagName) && cur.scrollHeight>usable*0.66;
       if((full || orphanHead) && cur.childNodes.length>1){
         cur.removeChild(last);
+        /* when the break is forced by a full page, the heading that introduced this node stays
+           behind and prints alone at the foot of the page: it travels with its first lines */
+        const keep=[];
+        let prev=cur.lastChild;
+        while(prev && prev.nodeType===1 && (/^H[23]$/.test(prev.tagName)||prev.classList.contains("secmark"))){
+          keep.unshift(prev); cur.removeChild(prev); prev=cur.lastChild;
+        }
         cur=document.createElement("div"); cur.className="pg"; root.appendChild(cur); n++;
+        keep.forEach(x=>cur.appendChild(x));
         cur.appendChild(last);
       }
     });
