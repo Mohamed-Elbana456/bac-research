@@ -278,7 +278,7 @@ main{max-width:100%;overflow-x:clip}
 @keyframes sp{to{transform:rotate(360deg)}}
 
 /* ============ print ============ */
-@page{size:A4;margin:22mm 22mm 22mm;
+@page{size:A4;margin:22mm 18mm 22mm;   /* the paper box below is 174mm wide (210-2x18), so no line is cut */
   @bottom-center{content:counter(page);font-size:10pt;color:#555;font-family:'Segoe UI',Tahoma,sans-serif}}
 @media print{
   body{background:#fff}
