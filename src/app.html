@@ -2681,7 +2681,15 @@ let LAST_SEEN_TS=(function(){ try{ return Number(localStorage.getItem(STAMP_TS)|
 function newerElsewhere(){
   try{
     const st=Number(localStorage.getItem(STAMP_TS)||0)||0, owner=localStorage.getItem(STAMP_TAB)||"";
-    return !!(owner && owner!==TAB_ID && st>LAST_SEEN_TS);
+    if(!owner || owner===TAB_ID || st<=LAST_SEEN_TS) return false;
+    /* another tab stamped after we loaded. Refuse only when its saved copy is really newer than
+       ours: a tab that merely opens bumps the stamp on boot, and that must not freeze the tab the
+       student is actually working in. */
+    let theirs=0; try{ theirs=Number((JSON.parse(localStorage.getItem(KEY)||"{}")||{}).updated||0)||0 }catch(e){}
+    const mine=Number(S.updated||0)||0;
+    if(theirs>mine) return true;
+    LAST_SEEN_TS=st;
+    return false;
   }catch(e){ return false }
 }
 function staleStrip(){
@@ -2705,9 +2713,11 @@ function staleStrip(){
 }
 function save(now){
   clearTimeout(saveTimer);
-  const doSave=()=>{ S.updated=Date.now();
-    /* another tab wrote after this one loaded: refuse, and say so, instead of overwriting its work */
+  const doSave=()=>{
+    /* another tab wrote after this one loaded: refuse, and say so, instead of overwriting its work.
+       The check runs before the stamp is touched, so it compares the copies, not this write. */
     if(newerElsewhere()){ staleStrip(); try{ dot("dotSave","r") }catch(e){} ; return }
+    S.updated=Date.now();
     try{ localStorage.setItem(KEY, JSON.stringify(S));
          LAST_SEEN_TS=Date.now();
          try{ localStorage.setItem(STAMP_TS,String(LAST_SEEN_TS)); localStorage.setItem(STAMP_TAB,TAB_ID) }catch(e){}
