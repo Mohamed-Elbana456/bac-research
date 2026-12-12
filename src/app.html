@@ -4042,7 +4042,9 @@ function splitSentences(t){
 }
 function wordCount(t){ return String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0 }
 function stampSpeakers(){
-  const ar=LANG==="ar";
+  /* the speaking guide belongs to the paper: an English project gets "Speaker:" lines even when
+     the interface is Arabic */
+  const ar=(typeof paperAr==="function")?paperAr():(LANG==="ar");
   const src=String(S.pres||""); if(!src.trim()) return 0;
   /* a member with no name still gets a label, and a project with no member list still gets one:
      a blank "المتحدث:" line is what the model returns, and it is what printed blank on every card */
