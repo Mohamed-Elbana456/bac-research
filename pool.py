@@ -175,6 +175,10 @@ class Pool:
             started = time.time()
             with self.lock:
                 self._charge(picked)
+                # stamp the key when the call STARTS: six requests that arrive
+                # together then see each other and rotate instead of all choosing
+                # the same provider before any of them finishes.
+                picked.last_used = time.time()
             text = ""
             tokens = 0
             failed = False
