@@ -607,9 +607,66 @@ html.dark .coverform th{background:#1a2228;color:#f0ede6;border-color:#2a343c}
 html.dark .coverform td{border-color:#242d34;color:#dcd7cb}
 html.dark .chip{background:#1a2228;border-color:#2b353d;color:#dcd7cb}
 html.dark .modal .mbox{background:#161c21;border-color:#242d34}
+
+/* ===== accounts and the project list (backend) ===== */
+#authGate{position:fixed;inset:0;z-index:9000;background:#f4f1ea;display:flex;align-items:center;justify-content:center;padding:22px}
+#authGate[hidden]{display:none}
+.authcard{width:100%;max-width:420px;background:#fff;border:1px solid #dcd6c8;border-radius:16px;padding:24px;box-shadow:0 18px 50px #16202e22}
+.authcard h2{margin:0 0 4px;font-size:19px;color:#16202e}
+.authcard p.sub{margin:0 0 18px;font-size:13px;color:#6b7280}
+.authcard label{display:block;margin:12px 0 5px;font-size:13px;font-weight:600;color:#16202e}
+.authcard input{width:100%;padding:11px 12px;border:1px solid #dcd6c8;border-radius:10px;font:inherit;background:#fff;color:#16202e}
+.authcard button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:11px;background:#16202e;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.authcard button.ghost{background:transparent;color:#16202e;border:1px solid #dcd6c8;font-weight:500}
+.autherr{margin-top:10px;font-size:13px;color:#b91c1c}
+.authnote{margin-top:14px;font-size:12px;color:#6b7280;line-height:1.7}
+#projGate{position:fixed;inset:0;z-index:8999;background:#f4f1ea;overflow:auto;padding:26px}
+#projGate[hidden]{display:none}
+.projwrap{max-width:760px;margin:0 auto}
+.projhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.projhead h2{margin:0;font-size:19px;color:#16202e;flex:1}
+.projhead button{border:1px solid #dcd6c8;background:#fff;border-radius:10px;padding:9px 14px;font:inherit;cursor:pointer;color:#16202e}
+.projhead button.primary{background:#b98b2f;border-color:#b98b2f;color:#fff;font-weight:600}
+.projlist{display:flex;flex-direction:column;gap:10px}
+.projrow{background:#fff;border:1px solid #dcd6c8;border-radius:13px;padding:14px 16px;display:flex;gap:12px;align-items:center;cursor:pointer}
+.projrow:hover{border-color:#b98b2f}
+.projrow .t{flex:1;min-width:0}
+.projrow .t b{display:block;color:#16202e;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.projrow .t span{font-size:12px;color:#6b7280}
+.projrow .x{border:0;background:transparent;color:#b91c1c;cursor:pointer;font-size:18px;padding:4px 8px}
+.projempty{background:#fff;border:1px dashed #dcd6c8;border-radius:13px;padding:26px;text-align:center;color:#6b7280}
+#syncStrip{margin:14px 0;padding:13px 16px;border:1px solid #d9b46a;background:#fdf6e3;border-radius:12px;font:15px/1.8 system-ui,Tahoma,sans-serif;color:#16202e;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#syncStrip button{border:1px solid #b98b2f;background:#b98b2f;color:#fff;border-radius:9px;padding:7px 13px;font:inherit;cursor:pointer}
 </style>
 </head>
 <body>
+
+<div id="authGate" hidden>
+  <div class="authcard">
+    <h2 id="authTitle">تسجيل الدخول</h2>
+    <p class="sub" id="authSub">ادخل بحسابك علشان تلاقي مشاريعك على أي جهاز.</p>
+    <label for="authEmail">الإيميل</label>
+    <input id="authEmail" type="email" autocomplete="username" dir="ltr" placeholder="name@example.com">
+    <label for="authPass">كلمة المرور</label>
+    <input id="authPass" type="password" autocomplete="current-password" dir="ltr" placeholder="8 أحرف على الأقل">
+    <button id="authGo">دخول</button>
+    <button id="authSwap" class="ghost">معنديش حساب — أعمل واحد</button>
+    <div id="authErr" class="autherr" hidden></div>
+    <p class="authnote">شغلك بيتحفظ على حسابك، فتقدر تكمّل من أي جهاز.</p>
+  </div>
+</div>
+
+<div id="projGate" hidden>
+  <div class="projwrap">
+    <div class="projhead">
+      <h2>مشاريعي</h2>
+      <span id="projWho" style="font-size:13px;color:#6b7280" dir="ltr"></span>
+      <button id="projNew" class="primary">مشروع جديد</button>
+      <button id="projOut">خروج</button>
+    </div>
+    <div id="projList" class="projlist"></div>
+  </div>
+</div>
 
 
 <header class="top">
@@ -1609,6 +1666,230 @@ const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&
 const wc = s => (String(s||"").trim().match(/[\u0600-\u06FF\w\u00C0-\u024F]+/g)||[]).length;
 </script>
 <script>
+/* =========================================================
+   ACCOUNTS + SERVER STORAGE
+   The tool keeps its own UI, print layout and exporters. What changes is where
+   the work lives and where the model calls go: a student signs in once, their
+   projects live on the server, and every model call goes through the backend's
+   key pool instead of a free endpoint in the browser.
+   The page still boots from its local copy first, so it opens instantly and
+   keeps working while a request is in flight; the server copy is what makes the
+   work follow the student to another device.
+   ========================================================= */
+window.API_BASE = window.API_BASE || "https://marfa.onrender.com/p/bac-research-d8e4";
+window.BACKEND_GENERATE = window.BACKEND_GENERATE !== false;
+
+const API = {
+  base(){ return String(window.API_BASE||"").replace(/\/+$/,"") },
+  token(){ try{ return localStorage.getItem("munjez.token")||"" }catch(e){ return "" } },
+  setToken(t){ try{ if(t) localStorage.setItem("munjez.token",t); else localStorage.removeItem("munjez.token") }catch(e){} },
+  async req(path, opts){
+    opts = opts || {};
+    const ctrl = new AbortController();
+    const to = setTimeout(()=>ctrl.abort(), opts.timeout || 200000);
+    try{
+      const res = await fetch(this.base()+path, {
+        method: opts.method || "GET",
+        headers: Object.assign({"Content-Type":"application/json"}, this.token()? {"Authorization":"Bearer "+this.token()} : {}),
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+        signal: ctrl.signal
+      });
+      let j = null; try{ j = await res.json() }catch(_){ j = null }
+      if(!res.ok) throw Object.assign(new Error((j&&j.error)||("HTTP "+res.status)), {status:res.status, body:j});
+      return j;
+    } finally { clearTimeout(to) }
+  },
+  me(){ return this.req("/api/me") },
+  login(email,password){ return this.req("/api/login",{method:"POST",body:{email:email,password:password}}) },
+  signup(email,password){ return this.req("/api/signup",{method:"POST",body:{email:email,password:password}}) },
+  projects(){ return this.req("/api/projects") },
+  create(name){ return this.req("/api/projects",{method:"POST",body:{name:name}}) },
+  open(id){ return this.req("/api/projects/"+encodeURIComponent(id)) },
+  save(id,state,version){ return this.req("/api/projects/"+encodeURIComponent(id),{method:"PUT",body:{state:state,version:version}}) },
+  del(id){ return this.req("/api/projects/"+encodeURIComponent(id),{method:"DELETE"}) },
+  generate(messages,maxTokens,meta){
+    return this.req("/api/generate",{method:"POST",timeout:260000,
+      body:Object.assign({messages:messages,max_tokens:maxTokens},meta||{})});
+  }
+};
+
+const SESSION = { projectId:"", version:0, email:"", owner:false, ready:false };
+let pushTimer=null, pushBusy=false, pushAgain=false;
+
+async function authBoot(){
+  const gate = document.getElementById("authGate");
+  const proj = document.getElementById("projGate");
+  if(!gate) return false;
+  if(!API.token()){ gate.hidden=false; if(proj) proj.hidden=true; return false }
+  try{
+    const me = await API.me();
+    SESSION.email = me.student.email; SESSION.owner = !!me.owner; SESSION.ready = true;
+    gate.hidden=true;
+    const who = document.getElementById("projWho"); if(who) who.textContent = me.student.email;
+    return true;
+  }catch(e){
+    if(e.status===401 || e.status===403){ API.setToken(""); gate.hidden=false; return false }
+    gate.hidden=true;   /* backend asleep: the local copy stays usable */
+    return true;
+  }
+}
+
+function authMode(signup){
+  const t=document.getElementById("authTitle"), sub=document.getElementById("authSub");
+  const go=document.getElementById("authGo"), swap=document.getElementById("authSwap");
+  window.__authSignup=!!signup;
+  if(signup){ t.textContent="حساب جديد"; sub.textContent="اعمل حساب بإيميلك وكلمة مرور، وشغلك يتحفظ عليه."; go.textContent="إنشاء الحساب"; swap.textContent="عندي حساب — أدخل" }
+  else { t.textContent="تسجيل الدخول"; sub.textContent="ادخل بحسابك علشان تلاقي مشاريعك على أي جهاز."; go.textContent="دخول"; swap.textContent="معنديش حساب — أعمل واحد" }
+}
+
+async function authSubmit(){
+  const email=(document.getElementById("authEmail").value||"").trim();
+  const pass=document.getElementById("authPass").value||"";
+  const err=document.getElementById("authErr");
+  err.hidden=true;
+  if(!email || pass.length<8){ err.textContent="اكتب إيميل صحيح وكلمة مرور 8 أحرف على الأقل."; err.hidden=false; return }
+  const btn=document.getElementById("authGo"); btn.disabled=true;
+  try{
+    const r = window.__authSignup ? await API.signup(email,pass) : await API.login(email,pass);
+    API.setToken(r.token);
+    SESSION.email=r.student.email; SESSION.owner=!!r.owner; SESSION.ready=true;
+    document.getElementById("authGate").hidden=true;
+    const who=document.getElementById("projWho"); if(who) who.textContent=r.student.email;
+    await showProjects();
+  }catch(e){
+    err.textContent = (e.status===401) ? "الإيميل أو كلمة المرور غلط."
+      : (e.status===409 ? "الإيميل ده عليه حساب بالفعل — ادخل بيه."
+      : (e.status===400 ? "الإيميل أو كلمة المرور مش مقبولين."
+      : "مش قادر أوصل للسيرفر دلوقتي — جرّب تاني."));
+    err.hidden=false;
+  }finally{ btn.disabled=false }
+}
+
+async function showProjects(){
+  const gate=document.getElementById("projGate");
+  const list=document.getElementById("projList");
+  if(!gate||!list) return;
+  gate.hidden=false;
+  list.innerHTML='<div class="projempty">بيحمّل…</div>';
+  try{
+    const r = await API.projects();
+    const rows=(r.projects||[]);
+    if(!rows.length){ list.innerHTML='<div class="projempty">مفيش مشاريع لسه. اضغط «مشروع جديد» وابدأ.</div>'; return }
+    list.innerHTML = rows.map(function(p){
+      const pr=p.progress||{};
+      return '<div class="projrow" data-pid="'+esc(p.id)+'">'
+        + '<div class="t"><b>'+esc(p.name||p.topic||"بدون اسم")+'</b>'
+        + '<span>'+esc(p.subject||"")+(p.subject?" · ":"")+esc(pr.sections_done||0)+'/'+esc(pr.sections_total||0)+' أقسام</span></div>'
+        + '<button class="x" data-del="'+esc(p.id)+'" title="حذف">✕</button></div>';
+    }).join("");
+  }catch(e){
+    list.innerHTML='<div class="projempty">مش قادر أجيب مشاريعك دلوقتي — السيرفر نايم غالبًا. جرّب تاني بعد لحظة.</div>';
+  }
+}
+
+async function openProject(id){
+  const r = await API.open(id);
+  SESSION.projectId=id; SESSION.version=r.project.version||1;
+  try{ S = normalizeState(r.project.state||{}) }catch(e){}
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem("munjez.lastProject", id) }catch(e){}
+  document.getElementById("projGate").hidden=true;
+  LANG=S.lang||LANG||"ar";
+  try{ syncSections(); refreshAll(); go(S.step||1); buildPrintDoc() }catch(e){}
+  try{ toast(LANG==="ar"?"فتحنا مشروعك من حسابك":"Opened your project from your account",4000) }catch(e){}
+}
+
+/* local first, then the server: the local copy is the cache, the server copy is
+   the record. A version clash means another device saved first, so this copy is
+   never written over it; the student is shown the newer one instead. */
+function pushProject(force){
+  if(!API.token() || !SESSION.projectId) return;
+  clearTimeout(pushTimer);
+  const run=async function(){
+    if(pushBusy){ pushAgain=true; return }
+    pushBusy=true;
+    try{
+      const payload=JSON.parse(JSON.stringify(S));
+      const r=await API.save(SESSION.projectId, payload, SESSION.version||1);
+      SESSION.version=r.version;
+      try{ dot("dotSave","g") }catch(e){}
+    }catch(e){
+      if(e.status===409 && e.body && e.body.project){
+        try{ showSyncConflict(e.body.project) }catch(_){}
+      } else {
+        try{ dot("dotSave","r") }catch(_){}
+      }
+    }finally{
+      pushBusy=false;
+      if(pushAgain){ pushAgain=false; setTimeout(function(){ pushProject(true) }, 300) }
+    }
+  };
+  pushTimer=setTimeout(run, force?0:1500);
+}
+
+function showSyncConflict(project){
+  if(document.getElementById("syncStrip")) return;
+  const ar=(typeof LANG!=="undefined")? LANG==="ar" : true;
+  const el=document.createElement("div");
+  el.id="syncStrip";
+  const p=document.createElement("span");
+  p.textContent = ar
+    ? "فيه نسخة أحدث من شغلك اتحفظت من جهاز تاني. النسخة اللي هنا مش هتتحفظ فوقها."
+    : "A newer copy of your work was saved from another device. This copy will not overwrite it.";
+  const b=document.createElement("button");
+  b.textContent = ar ? "حمّل النسخة الأحدث" : "Load the newest copy";
+  b.onclick=function(){
+    try{
+      SESSION.version = project.version;
+      S = normalizeState(project.state||{});
+      localStorage.setItem(KEY, JSON.stringify(S));
+      el.remove();
+      syncSections(); refreshAll(); go(S.step||1); buildPrintDoc();
+    }catch(e){}
+  };
+  el.appendChild(p); el.appendChild(b);
+  const host=document.querySelector("main")||document.body;
+  host.insertBefore(el, host.firstChild);
+}
+
+document.addEventListener("click", function(e){
+  const del=e.target.closest("[data-del]");
+  const row=e.target.closest("#projList .projrow");
+  if(del){ e.stopPropagation(); const id=del.getAttribute("data-del");
+    if(confirm("تحذف المشروع ده؟")){ API.del(id).then(showProjects).catch(function(){}); }
+    return }
+  if(row && row.dataset.pid){ openProject(row.dataset.pid).catch(function(err){ alert("مش قادر أفتح المشروع: "+(err.message||"")) }) }
+});
+
+document.addEventListener("DOMContentLoaded", function(){
+  const gate=document.getElementById("authGate");
+  if(!gate) return;
+  const go=document.getElementById("authGo"), swap=document.getElementById("authSwap");
+  if(go) go.onclick=authSubmit;
+  if(swap) swap.onclick=function(){ authMode(!window.__authSignup) };
+  const pass=document.getElementById("authPass");
+  if(pass) pass.addEventListener("keydown", function(ev){ if(ev.key==="Enter") authSubmit() });
+  const nw=document.getElementById("projNew");
+  if(nw) nw.onclick=async function(){
+    try{
+      const r=await API.create("مشروع جديد");
+      SESSION.projectId=r.project.id; SESSION.version=r.project.version||1;
+      S=normalizeState({});
+      try{ localStorage.setItem(KEY, JSON.stringify(S)) }catch(e){}
+      document.getElementById("projGate").hidden=true;
+      syncSections(); refreshAll(); go(1); buildPrintDoc();
+    }catch(e){ alert("مش قادر أعمل مشروع دلوقتي: "+(e.message||"")) }
+  };
+  const out=document.getElementById("projOut");
+  if(out) out.onclick=async function(){
+    try{ await API.req("/api/logout",{method:"POST"}) }catch(e){}
+    API.setToken(""); SESSION.projectId="";
+    document.getElementById("projGate").hidden=true;
+    document.getElementById("authGate").hidden=false;
+  };
+  authBoot();
+});
+</script>
+<script>
 /* ===== shared AI pool (optional) =====
    Leave PROXY_URL empty and the tool runs on the keyless endpoints exactly as before.
    Set it to the deployed Worker URL (e.g. "https://munjez-ai.<account>.workers.dev") and every
@@ -1809,6 +2090,31 @@ const AI = {
     }catch(e){ return null }
   },
   async call(messages,{onDelta,maxTokens=1500,provider}={}){
+    /* every model call goes through the backend now: it holds the key pool, the
+       per-key rate state and the queue, so one student's run cannot starve another.
+       A refused or capped call becomes the same {code:"busy"} the queue already
+       understands, which is what makes the app wait and retry instead of failing. */
+    if(window.BACKEND_GENERATE && typeof API!=="undefined" && API.token()){
+      try{
+        const r = await API.generate(deidMessages(messages), maxTokens, {project_id:SESSION.projectId||undefined});
+        this.stats.calls++; this.stats.ok++;
+        this.emit({type:"start", provider:"backend:"+(r.provider||"")});
+        return {text:String(r.text||""), finish:"stop", provider:r.provider||"backend"};
+      }catch(e){
+        const st=e.status, b=e.body||{};
+        if(st===429){
+          const wait=(b.retry_after||20)*1000;
+          if(b.code==="daily_cap"){
+            try{ toast(LANG==="ar"?"خلصت حصتك من التوليد النهاردة — كمّل بكرة، وشغلك محفوظ.":"Your generation allowance is used up for today — continue tomorrow, your work is saved.",9000) }catch(_){}
+          }
+          this.stats.busy++; this.emit({type:"busy", wait:wait, provider:"backend"});
+          throw {code:"busy", wait:wait};
+        }
+        if(st===503 && b.code==="no_keys"){ this.stats.busy++; throw {code:"busy", wait:60000} }
+        this.stats.err++;
+        throw {code:"net", message:"backend: "+String((e&&e.message)||e)};
+      }
+    }
     /* the shared pool is always tried first, provider argument or not: a named provider is the
        fallback lane, never a reason to skip the Worker. Only a refusal or a cap falls through. */
     if(window.PROXY_URL){
@@ -2738,7 +3044,9 @@ function save(now){
     try{ localStorage.setItem(KEY, JSON.stringify(S));
          LAST_SEEN_TS=Date.now();
          try{ localStorage.setItem(STAMP_TS,String(LAST_SEEN_TS)); localStorage.setItem(STAMP_TAB,TAB_ID) }catch(e){}
-         dot("dotSave","g") }catch(e){ dot("dotSave","r") } };
+         dot("dotSave","g") }catch(e){ dot("dotSave","r") }
+    /* the local copy is the cache; the server copy is the record */
+    try{ if(typeof pushProject==="function") pushProject() }catch(e){} };
   if(now) return doSave();
   dot("dotSave","y"); saveTimer=setTimeout(doSave,700);
 }
