@@ -682,6 +682,7 @@ html.dark .modal .mbox{background:#161c21;border-color:#242d34}
     <div class="dots" id="statusDots" title="حالة المسودة والاتصال">
       <span class="dot" id="dotSave"></span><span class="dot" id="dotNet"></span><span class="dot" id="dotAi"></span>
     </div>
+    <button class="tbtn" id="btnProjects" title="مشاريعي على حسابك">مشاريعي</button>
     <button class="tbtn" id="btnRefs" data-i18n="refsBtn">قواعد الوزارة</button>
     <button class="tbtn" id="btnHelp" data-i18n="help">؟ كيف تستخدمها</button>
     <button class="tbtn" id="themeBtn" title="الوضع الليلي / النهاري">ليلي</button>
@@ -1879,6 +1880,8 @@ document.addEventListener("DOMContentLoaded", function(){
       syncSections(); refreshAll(); go(1); buildPrintDoc();
     }catch(e){ alert("مش قادر أعمل مشروع دلوقتي: "+(e.message||"")) }
   };
+  const mine=document.getElementById("btnProjects");
+  if(mine) mine.onclick=function(){ if(!API.token()){ document.getElementById("authGate").hidden=false; return } showProjects() };
   const out=document.getElementById("projOut");
   if(out) out.onclick=async function(){
     try{ await API.req("/api/logout",{method:"POST"}) }catch(e){}
