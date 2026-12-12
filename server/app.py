@@ -1,0 +1,418 @@
+#!/usr/bin/env python3
+"""Munjez research backend.
+
+A small, dependency-light HTTP service: accounts, server-side projects, and one
+place where every model call goes so the free keys can be pooled and rotated.
+It runs on MARFA as a Python project (Procfile -> python3 -u server/app.py) and
+on a laptop with no setup beyond `python3 server/app.py`.
+"""
+import json
+import os
+import re
+import sys
+import time
+import traceback
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import admin as admin_views
+import auth
+import projects
+from config import Config
+from db import Db
+from pool import Busy, Pool
+from queue import FairQueue, Job
+
+CONFIG = Config()
+DB = Db(CONFIG.database_url)
+POOL = Pool(CONFIG, DB)
+QUEUE = FairQueue(POOL, workers=CONFIG.workers)
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+STARTED = time.time()
+
+
+# ---------------------------------------------------------------- helpers
+def json_response(handler, status, payload):
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json; charset=utf-8")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.send_header("Cache-Control", "no-store")
+    handler.end_headers()
+    handler.wfile.write(body)
+
+
+def cors_headers(handler):
+    origin = handler.headers.get("Origin", "")
+    if origin and (origin in CONFIG.origins or "*" in CONFIG.origins):
+        handler.send_header("Access-Control-Allow-Origin", origin)
+        handler.send_header("Vary", "Origin")
+        handler.send_header("Access-Control-Allow-Credentials", "true")
+    handler.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+    handler.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+    handler.send_header("Access-Control-Max-Age", "86400")
+
+
+def session_of(handler):
+    header = handler.headers.get("Authorization", "") or ""
+    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    if not token:
+        return None
+    hashed = auth.token_hash(token, CONFIG.pepper)
+    row = DB.one("SELECT s.id AS session_id, s.student_id, s.expires_at, st.email, st.status "
+                 "FROM sessions s JOIN students st ON st.id = s.student_id WHERE s.token_hash = ?", (hashed,))
+    if not row:
+        return None
+    if row["expires_at"] < auth.iso():
+        DB.exec("DELETE FROM sessions WHERE id = ?", (row["session_id"],))
+        return None
+    if (row.get("status") or "active") != "active":
+        return None
+    DB.exec("UPDATE sessions SET last_seen_at = ? WHERE id = ?", (auth.iso(), row["session_id"]))
+    return row
+
+
+def require_student(handler):
+    session = session_of(handler)
+    if not session:
+        json_response(handler, 401, {"error": "sign in first", "code": "unauthorized"})
+        return None
+    return session
+
+
+def require_owner(handler):
+    session = session_of(handler)
+    if not session:
+        json_response(handler, 401, {"error": "sign in first", "code": "unauthorized"})
+        return None
+    if (session["email"] or "").lower() != CONFIG.owner_email:
+        json_response(handler, 403, {"error": "owner only", "code": "forbidden"})
+        return None
+    return session
+
+
+def read_json(handler):
+    length = int(handler.headers.get("Content-Length") or 0)
+    if length <= 0:
+        return {}
+    if length > CONFIG.max_body:
+        raise ValueError("body too large")
+    raw = handler.rfile.read(length)
+    return json.loads(raw.decode("utf-8") or "{}")
+
+
+def calls_today(student_id):
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    row = DB.one("SELECT COALESCE(SUM(calls), 0) AS n FROM usage WHERE student_id = ? AND day = ?", (student_id, day))
+    return int((row or {}).get("n") or 0)
+
+
+def new_session(student_id, user_agent):
+    token = auth.new_token()
+    now = time.time()
+    DB.exec("INSERT INTO sessions (id, student_id, token_hash, created_at, last_seen_at, expires_at, user_agent) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("s" + os.urandom(10).hex(), student_id, auth.token_hash(token, CONFIG.pepper),
+             auth.iso(now), auth.iso(now),
+             auth.iso(now + CONFIG.session_days * 86400), (user_agent or "")[:300]))
+    return token
+
+
+# ---------------------------------------------------------------- routes
+def handle_signup(handler):
+    body = read_json(handler)
+    email = auth.normalise_email(body.get("email"))
+    password = str(body.get("password") or "")
+    if not EMAIL_RE.match(email):
+        return json_response(handler, 400, {"error": "that is not a valid email", "code": "bad_email"})
+    if len(password) < 8:
+        return json_response(handler, 400, {"error": "the password needs at least 8 characters", "code": "weak_password"})
+    if DB.one("SELECT id FROM students WHERE email = ?", (email,)):
+        return json_response(handler, 409, {"error": "this email already has an account", "code": "exists"})
+    student_id = "s" + os.urandom(10).hex()
+    DB.exec("INSERT INTO students (id, email, pass_hash, created_at, last_login_at, status) VALUES (?, ?, ?, ?, ?, 'active')",
+            (student_id, email, auth.hash_password(password), auth.iso(), auth.iso()))
+    token = new_session(student_id, handler.headers.get("User-Agent"))
+    json_response(handler, 201, {"token": token, "student": {"id": student_id, "email": email},
+                                 "owner": email == CONFIG.owner_email})
+
+
+def handle_login(handler):
+    body = read_json(handler)
+    email = auth.normalise_email(body.get("email"))
+    password = str(body.get("password") or "")
+    row = DB.one("SELECT id, email, pass_hash, status FROM students WHERE email = ?", (email,))
+    if not row or not auth.verify_password(password, row["pass_hash"]):
+        return json_response(handler, 401, {"error": "wrong email or password", "code": "bad_login"})
+    if (row.get("status") or "active") != "active":
+        return json_response(handler, 403, {"error": "this account is switched off", "code": "disabled"})
+    DB.exec("UPDATE students SET last_login_at = ? WHERE id = ?", (auth.iso(), row["id"]))
+    token = new_session(row["id"], handler.headers.get("User-Agent"))
+    json_response(handler, 200, {"token": token, "student": {"id": row["id"], "email": row["email"]},
+                                 "owner": row["email"].lower() == CONFIG.owner_email})
+
+
+def handle_logout(handler):
+    session = session_of(handler)
+    if session:
+        DB.exec("DELETE FROM sessions WHERE id = ?", (session["session_id"],))
+    json_response(handler, 200, {"ok": True})
+
+
+def handle_me(handler):
+    session = require_student(handler)
+    if not session:
+        return
+    json_response(handler, 200, {
+        "student": {"id": session["student_id"], "email": session["email"]},
+        "owner": session["email"].lower() == CONFIG.owner_email,
+        "calls_today": calls_today(session["student_id"]),
+        "daily_cap": CONFIG.daily_calls,
+        "capacity": POOL.snapshot(),
+    })
+
+
+def handle_projects(handler, method):
+    session = require_student(handler)
+    if not session:
+        return
+    if method == "GET":
+        return json_response(handler, 200, {"projects": projects.list_projects(DB, session["student_id"]),
+                                            "capacity": POOL.snapshot()})
+    if method == "POST":
+        body = read_json(handler)
+        project = projects.create_project(DB, session["student_id"], body.get("name") or "مشروع جديد",
+                                          body.get("state") or {})
+        return json_response(handler, 201, {"project": project})
+
+
+def handle_project(handler, project_id, method, sub=None):
+    session = require_student(handler)
+    if not session:
+        return
+    student_id = session["student_id"]
+    if method == "GET" and not sub:
+        project = projects.get_project(DB, student_id, project_id)
+        if not project:
+            return json_response(handler, 404, {"error": "no such project", "code": "not_found"})
+        return json_response(handler, 200, {"project": project})
+    if method == "PUT" and not sub:
+        body = read_json(handler)
+        ok, payload = projects.save_project(DB, student_id, project_id, body.get("state"), body.get("version"))
+        if not ok:
+            return json_response(handler, 409 if payload.get("code") == "conflict" else 404, payload)
+        return json_response(handler, 200, payload)
+    if method == "DELETE" and not sub:
+        if not projects.delete_project(DB, student_id, project_id):
+            return json_response(handler, 404, {"error": "no such project", "code": "not_found"})
+        return json_response(handler, 200, {"ok": True})
+    if method == "POST" and sub == "rename":
+        body = read_json(handler)
+        if not projects.rename_project(DB, student_id, project_id, body.get("name") or ""):
+            return json_response(handler, 404, {"error": "no such project", "code": "not_found"})
+        return json_response(handler, 200, {"ok": True})
+    if method == "POST" and sub == "events":
+        body = read_json(handler)
+        projects.log_event(DB, project_id, student_id, body.get("kind") or "event",
+                           body.get("section"), body.get("provider"), body.get("ms"),
+                           body.get("ok", True), body.get("detail"))
+        return json_response(handler, 200, {"ok": True})
+    if method == "POST" and sub == "exports":
+        body = read_json(handler)
+        projects.record_export(DB, project_id, student_id, body.get("kind") or "export")
+        return json_response(handler, 200, {"ok": True})
+    return json_response(handler, 405, {"error": "method not allowed"})
+
+
+def handle_generate(handler):
+    session = require_student(handler)
+    if not session:
+        return
+    body = read_json(handler)
+    messages = body.get("messages")
+    if not isinstance(messages, list) or not messages:
+        return json_response(handler, 400, {"error": "messages are required", "code": "bad_request"})
+    for message in messages:
+        if not isinstance(message, dict) or "content" not in message:
+            return json_response(handler, 400, {"error": "each message needs content", "code": "bad_request"})
+    max_tokens = int(body.get("max_tokens") or 1500)
+    max_tokens = max(64, min(max_tokens, 8000))
+    student_id = session["student_id"]
+    used = calls_today(student_id)
+    if used >= CONFIG.daily_calls:
+        return json_response(handler, 429, {"error": "daily cap reached", "code": "daily_cap",
+                                            "retry_after": 3600, "cap": CONFIG.daily_calls})
+    if not POOL.keys:
+        return json_response(handler, 503, {"error": "no provider keys configured", "code": "no_keys",
+                                            "retry_after": 60})
+    job = Job(student_id, messages, max_tokens, body.get("tag") or "")
+    started = time.time()
+    try:
+        result = QUEUE.submit(job, timeout=int(body.get("wait") or 200))
+    except Busy as busy:
+        return json_response(handler, 429, {"error": "all lanes are busy", "code": "busy",
+                                            "retry_after": busy.retry_after,
+                                            "capacity": POOL.snapshot(), "queue": QUEUE.snapshot()})
+    except TimeoutError:
+        return json_response(handler, 429, {"error": "the queue is long", "code": "busy", "retry_after": 25,
+                                            "capacity": POOL.snapshot(), "queue": QUEUE.snapshot()})
+    except Exception as err:  # noqa: BLE001
+        traceback.print_exc()
+        return json_response(handler, 502, {"error": str(err)[:300], "code": "provider_error", "retry_after": 10})
+    POOL.record_usage(DB, student_id, result["provider"].split("/")[0], result.get("tokens") or 0)
+    if body.get("project_id"):
+        projects.log_event(DB, body["project_id"], student_id, "generate", body.get("section"),
+                           result["provider"], result["ms"], True, "tokens=%s" % (result.get("tokens") or 0))
+    json_response(handler, 200, {"text": result["text"], "provider": result["provider"], "ms": result["ms"],
+                                 "tokens": result.get("tokens") or 0,
+                                 "calls_today": used + 1, "daily_cap": CONFIG.daily_calls,
+                                 "elapsed_ms": int((time.time() - started) * 1000)})
+
+
+def handle_health(handler):
+    db_ok = True
+    try:
+        DB.one("SELECT 1 AS ok")
+    except Exception:
+        db_ok = False
+    json_response(handler, 200, {
+        "ok": db_ok, "uptime_s": int(time.time() - STARTED), "db": db_ok,
+        "keys": POOL.snapshot(), "queue": QUEUE.snapshot(),
+        "owner": CONFIG.owner_email, "daily_cap": CONFIG.daily_calls,
+        "storage": "postgres" if DB.is_pg else "sqlite",
+    })
+
+
+def handle_admin(handler, parts, query):
+    session = require_owner(handler)
+    if not session:
+        return
+    if parts == ["overview"]:
+        return json_response(handler, 200, admin_views.overview(DB, CONFIG.owner_email))
+    if parts and parts[0] == "students" and len(parts) > 1:
+        detail = admin_views.student_detail(DB, parts[1])
+        if not detail:
+            return json_response(handler, 404, {"error": "no such student"})
+        return json_response(handler, 200, detail)
+    if parts == ["usage"]:
+        day = (query.get("day") or [datetime.now(timezone.utc).strftime("%Y-%m-%d")])[0]
+        rows = DB.query("SELECT s.email, u.day, u.provider, u.calls, u.tokens FROM usage u "
+                        "JOIN students s ON s.id = u.student_id WHERE u.day = ? ORDER BY u.calls DESC", (day,))
+        return json_response(handler, 200, {"day": day, "rows": rows, "cap": CONFIG.daily_calls})
+    return json_response(handler, 404, {"error": "unknown admin route"})
+
+
+# ---------------------------------------------------------------- server
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "Munjez/1.0"
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
+
+    def _dispatch(self, method):
+        parsed = urlparse(self.path)
+        path = parsed.path.rstrip("/") or "/"
+        query = parse_qs(parsed.query)
+        try:
+            if method == "OPTIONS":
+                self.send_response(204)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+
+            if path in ("/admin", "/admin/") and method == "GET":
+                return self._serve_admin_page()
+
+            if path == "/" and method == "GET":
+                return json_response(self, 200, {"service": "munjez-research", "ok": True,
+                                                 "health": "/api/health"})
+
+            if not path.startswith("/api"):
+                return json_response(self, 404, {"error": "not found"})
+
+            parts = [p for p in path.split("/") if p][1:]
+
+            if parts == ["health"] and method == "GET":
+                return handle_health(self)
+            if parts == ["signup"] and method == "POST":
+                return handle_signup(self)
+            if parts == ["login"] and method == "POST":
+                return handle_login(self)
+            if parts == ["logout"] and method == "POST":
+                return handle_logout(self)
+            if parts == ["me"] and method == "GET":
+                return handle_me(self)
+            if parts == ["capacity"] and method == "GET":
+                return json_response(self, 200, {"capacity": POOL.snapshot(), "queue": QUEUE.snapshot()})
+            if parts == ["generate"] and method == "POST":
+                return handle_generate(self)
+            if parts == ["projects"] and method in ("GET", "POST"):
+                return handle_projects(self, method)
+            if len(parts) >= 2 and parts[0] == "projects":
+                project_id = parts[1]
+                sub = parts[2] if len(parts) > 2 else None
+                return handle_project(self, project_id, method, sub)
+            if parts and parts[0] == "admin" and method == "GET":
+                return handle_admin(self, parts[1:], query)
+            return json_response(self, 404, {"error": "not found"})
+        except ValueError as err:
+            return json_response(self, 400, {"error": str(err)[:200]})
+        except Exception as err:  # noqa: BLE001
+            traceback.print_exc()
+            return json_response(self, 500, {"error": "server error", "detail": str(err)[:300]})
+
+    def _serve_admin_page(self):
+        page = os.path.join(HERE, "static", "admin.html")
+        try:
+            with open(page, "rb") as fh:
+                body = fh.read()
+        except OSError:
+            return json_response(self, 404, {"error": "admin page missing"})
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self._dispatch("GET")
+
+    def do_POST(self):
+        self._dispatch("POST")
+
+    def do_PUT(self):
+        self._dispatch("PUT")
+
+    def do_DELETE(self):
+        self._dispatch("DELETE")
+
+    def do_OPTIONS(self):
+        self._dispatch("OPTIONS")
+
+    def end_headers(self):
+        cors_headers(self)
+        super().end_headers()
+
+
+def main():
+    server = ThreadingHTTPServer((CONFIG.host, CONFIG.port), Handler)
+    server.daemon_threads = True
+    print("munjez-research listening on %s:%s  storage=%s  keys=%s  workers=%s"
+          % (CONFIG.host, CONFIG.port, "postgres" if DB.is_pg else "sqlite",
+             CONFIG.describe_keys(), CONFIG.workers), flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

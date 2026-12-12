@@ -1,0 +1,47 @@
+"""Passwords and sessions.
+
+PBKDF2-HMAC-SHA256 from the standard library: no compiled dependency to break
+the MARFA build, and 260k rounds is a sane cost for a login. Session tokens are
+random, stored only as a peppered SHA-256, and sent by the client in an
+Authorization header (the front-end is on github.io, so a third-party cookie
+would be blocked by the browser anyway).
+"""
+import hashlib
+import hmac
+import secrets
+import time
+
+ROUNDS = 260000
+
+
+def hash_password(password):
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, ROUNDS)
+    return "pbkdf2$%d$%s$%s" % (ROUNDS, salt.hex(), digest.hex())
+
+
+def verify_password(password, stored):
+    try:
+        algo, rounds, salt_hex, digest_hex = stored.split("$")
+        if algo != "pbkdf2":
+            return False
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), int(rounds))
+        return hmac.compare_digest(digest.hex(), digest_hex)
+    except Exception:
+        return False
+
+
+def new_token():
+    return secrets.token_urlsafe(32)
+
+
+def token_hash(token, pepper):
+    return hashlib.sha256((pepper + "|" + token).encode("utf-8")).hexdigest()
+
+
+def iso(ts=None):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts if ts is not None else time.time()))
+
+
+def normalise_email(email):
+    return (email or "").strip().lower()

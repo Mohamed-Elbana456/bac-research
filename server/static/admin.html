@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مُنجِز — لوحة المالك</title>
+<style>
+:root{--navy:#16202e;--gold:#b98b2f;--line:#dcd6c8;--bg:#f4f1ea;--card:#fff;--muted:#6b7280;--ok:#1f7a4d;--warn:#b45309;--bad:#b91c1c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--navy);font:15px/1.7 system-ui,Tahoma,sans-serif}
+header{background:var(--navy);color:#fff;padding:16px 22px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:700}
+header .grow{flex:1}
+header button{background:transparent;color:#fff;border:1px solid #ffffff44;border-radius:9px;padding:7px 13px;font:inherit;cursor:pointer}
+main{max-width:1100px;margin:0 auto;padding:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+label{display:block;margin:10px 0 4px;font-weight:600;font-size:13px}
+input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:11px 18px;font:inherit;cursor:pointer;margin-top:14px}
+.btn.gold{background:var(--gold)}
+.muted{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+th{font-size:12px;color:var(--muted);font-weight:600}
+tr.row{cursor:pointer}
+tr.row:hover{background:#faf8f2}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;border:1px solid}
+.pill.ok{color:var(--ok);border-color:#1f7a4d55;background:#1f7a4d11}
+.pill.warn{color:var(--warn);border-color:#b4530955;background:#b4530911}
+.pill.bad{color:var(--bad);border-color:#b91c1c55;background:#b91c1c11}
+.bar{height:7px;background:#e9e4d8;border-radius:99px;overflow:hidden;min-width:70px}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stat{background:#faf8f2;border:1px solid var(--line);border-radius:11px;padding:12px}
+.stat b{display:block;font-size:22px}
+.err{color:var(--bad);font-size:13px;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>مُنجِز — لوحة المالك</h1>
+  <span class="grow"></span>
+  <span id="who" class="muted" style="color:#c9d2e3"></span>
+  <button id="refresh" hidden>تحديث</button>
+  <button id="signout" hidden>خروج</button>
+</header>
+<main>
+  <section id="loginView" class="card">
+    <h2 style="margin:0 0 6px;font-size:17px">دخول المالك</h2>
+    <p class="muted">بنفس حساب المنصة (إيميل المالك وكلمة المرور).</p>
+    <label for="email">الإيميل</label>
+    <input id="email" type="email" autocomplete="username" dir="ltr">
+    <label for="password">كلمة المرور</label>
+    <input id="password" type="password" autocomplete="current-password" dir="ltr">
+    <button id="loginBtn" class="btn">دخول</button>
+    <div id="loginErr" class="err" hidden></div>
+  </section>
+
+  <section id="overviewView" hidden>
+    <div class="card">
+      <div class="grid" id="stats"></div>
+      <p class="muted" id="generatedAt"></p>
+    </div>
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:16px">الطلاب</h2>
+      <table>
+        <thead><tr>
+          <th>الطالب</th><th>مشاريع</th><th>الأقسام</th><th>النسبة</th><th>كلمات</th>
+          <th>آخر نشاط</th><th>تصديرات</th><th>اليوم</th><th>الحالة</th>
+        </tr></thead>
+        <tbody id="studentRows"></tbody>
+      </table>
+      <p class="muted" id="emptyStudents" hidden>مفيش طلاب مسجلين لسه.</p>
+    </div>
+  </section>
+
+  <section id="studentView" hidden>
+    <button id="back" class="btn" style="margin:0 0 14px">رجوع</button>
+    <div class="card" id="studentHead"></div>
+    <div class="card" id="studentProjects"></div>
+    <div class="card" id="studentUsage"></div>
+  </section>
+</main>
+<script>
+(function(){
+  var B = location.pathname.replace(/\/admin\/?$/, "");
+  var token = localStorage.getItem("munjez.admin.token") || "";
+  var $ = function(s){ return document.querySelector(s) };
+  function api(path, opts){
+    opts = opts || {};
+    opts.headers = Object.assign({"Content-Type":"application/json"}, opts.headers || {}, token ? {"Authorization":"Bearer " + token} : {});
+    return fetch(B + path, opts).then(function(r){
+      return r.json().then(function(j){ if(!r.ok) throw Object.assign(new Error(j.error || r.status), {status:r.status, body:j}); return j });
+    });
+  }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c] }) }
+  function when(iso){ if(!iso) return "—"; var d = new Date(iso); if(isNaN(d)) return iso; return d.toLocaleString("ar-EG", {dateStyle:"short", timeStyle:"short"}) }
+
+  function show(which){
+    ["loginView","overviewView","studentView"].forEach(function(id){ $("#" + id).hidden = (id !== which) });
+    $("#refresh").hidden = which === "loginView";
+    $("#signout").hidden = which === "loginView";
+  }
+
+  function login(){
+    var email = $("#email").value.trim(), password = $("#password").value;
+    $("#loginErr").hidden = true;
+    api("/api/login", {method:"POST", body: JSON.stringify({email:email, password:password})}).then(function(j){
+      if(!j.owner) throw new Error("الحساب ده مش حساب المالك");
+      token = j.token; localStorage.setItem("munjez.admin.token", token);
+      $("#who").textContent = j.student.email;
+      loadOverview();
+    }).catch(function(e){ $("#loginErr").textContent = e.message; $("#loginErr").hidden = false });
+  }
+
+  function loadOverview(){
+    api("/api/admin/overview").then(function(j){
+      show("overviewView");
+      var students = j.students || [];
+      var totals = {students: students.length, projects: 0, done: 0, total: 0, today: 0};
+      students.forEach(function(s){ totals.projects += s.projects; totals.done += s.sections_done; totals.total += s.sections_total; totals.today += s.calls_today });
+      $("#stats").innerHTML = [
+        ["طلاب", totals.students], ["مشاريع", totals.projects],
+        ["أقسام مكتملة", totals.done + (totals.total ? " / " + totals.total : "")],
+        ["استدعاءات النهاردة", totals.today], ["سقف الطالب/يوم", j.cap || "—"]
+      ].map(function(pair){ return '<div class="stat"><b>' + esc(pair[1]) + '</b><span class="muted">' + esc(pair[0]) + '</span></div>' }).join("");
+      $("#generatedAt").textContent = "اليوم (UTC): " + (j.today || "") + " — آخر تحديث " + new Date().toLocaleTimeString("ar-EG");
+      $("#studentRows").innerHTML = students.map(function(s){
+        var cls = s.stuck ? "bad" : (s.percent >= 100 ? "ok" : "warn");
+        var label = s.stuck ? "متوقف" : (s.percent >= 100 ? "خلص" : (s.projects ? "شغال" : "لسه بدري"));
+        return '<tr class="row" data-id="' + esc(s.id) + '">' +
+          '<td dir="ltr" style="text-align:left">' + esc(s.email) + '</td>' +
+          '<td>' + s.projects + '</td>' +
+          '<td>' + s.sections_done + ' / ' + s.sections_total + '</td>' +
+          '<td><div class="bar"><i style="width:' + Math.min(100, s.percent) + '%"></i></div><span class="muted">' + s.percent + '%</span></td>' +
+          '<td>' + s.words + '</td>' +
+          '<td class="muted">' + when(s.last_activity) + '</td>' +
+          '<td>' + s.exports + '</td>' +
+          '<td>' + s.calls_today + '</td>' +
+          '<td><span class="pill ' + cls + '">' + label + '</span></td>' +
+        '</tr>';
+      }).join("");
+      $("#emptyStudents").hidden = students.length > 0;
+    }).catch(function(e){
+      if(e.status === 401 || e.status === 403){ token = ""; localStorage.removeItem("munjez.admin.token"); show("loginView") }
+      else { $("#loginErr").textContent = e.message; $("#loginErr").hidden = false }
+    });
+  }
+
+  function loadStudent(id){
+    api("/api/admin/students/" + encodeURIComponent(id)).then(function(j){
+      show("studentView");
+      var s = j.student;
+      $("#studentHead").innerHTML = '<h2 style="margin:0 0 6px;font-size:17px" dir="ltr">' + esc(s.email) + '</h2>' +
+        '<p class="muted">اتسجل ' + when(s.created_at) + ' — آخر دخول ' + when(s.last_login_at) + '</p>';
+      $("#studentProjects").innerHTML = '<h3 style="margin:0 0 10px;font-size:15px">المشاريع والأقسام</h3>' +
+        (j.sections.length ? j.sections.map(function(p){
+          return '<div style="margin-bottom:14px"><b>' + esc(p.name || "بدون اسم") + '</b> ' +
+            '<span class="muted">' + p.progress.sections_done + '/' + p.progress.sections_total + ' قسم — ' + p.progress.words + ' كلمة</span>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
+            p.sections.map(function(sec){
+              var cls = sec.state === "ready" ? "ok" : (sec.state === "run" ? "warn" : "");
+              return '<span class="pill ' + cls + '">' + esc(sec.id) + (sec.words ? " · " + sec.words : "") + '</span>'
+            }).join("") + '</div></div>';
+        }).join("") : '<p class="muted">مفيش مشاريع.</p>') +
+        '<h3 style="margin:16px 0 8px;font-size:15px">التصديرات</h3>' +
+        (j.exports.length ? '<table><tbody>' + j.exports.map(function(x){
+          return '<tr><td>' + esc(x.kind) + '</td><td class="muted">' + when(x.created_at) + '</td></tr>'
+        }).join("") + '</tbody></table>' : '<p class="muted">لسه مفيش تصدير.</p>');
+      var byDay = {};
+      (j.usage || []).forEach(function(u){ byDay[u.day] = (byDay[u.day] || 0) + u.calls });
+      $("#studentUsage").innerHTML = '<h3 style="margin:0 0 10px;font-size:15px">الاستخدام</h3>' +
+        (Object.keys(byDay).length ? '<table><thead><tr><th>اليوم</th><th>استدعاءات</th></tr></thead><tbody>' +
+          Object.keys(byDay).sort().reverse().map(function(d){ return '<tr><td>' + esc(d) + '</td><td>' + byDay[d] + '</td></tr>' }).join("") +
+          '</tbody></table>' : '<p class="muted">لسه مفيش استخدام.</p>');
+    }).catch(function(e){ alert(e.message) });
+  }
+
+  $("#loginBtn").onclick = login;
+  $("#password").addEventListener("keydown", function(e){ if(e.key === "Enter") login() });
+  $("#refresh").onclick = function(){ loadOverview() };
+  $("#signout").onclick = function(){ token = ""; localStorage.removeItem("munjez.admin.token"); show("loginView") };
+  $("#back").onclick = function(){ loadOverview() };
+  document.addEventListener("click", function(e){
+    var row = e.target.closest("tr.row");
+    if(row && row.dataset.id) loadStudent(row.dataset.id);
+  });
+
+  if(token){ $("#who").textContent = ""; loadOverview() } else { show("loginView") }
+})();
+</script>
+</body>
+</html>
