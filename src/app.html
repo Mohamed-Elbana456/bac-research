@@ -1978,6 +1978,8 @@ function rebuildShortJob(job){
   markRebuiltInGuide();
 }
 /* The speaker guide says which sections were rebuilt, so nobody is surprised later. */
+/* the note belongs on screen only: it used to be appended to S.pres, and S.pres is exactly what the printed paper, the Word file and the deck all read, so a line about the generator printed inside a paper a student hands to a teacher */
+function stripPresNote(){const c=String(S.pres||"");if(c.indexOf("ملاحظة للفريق")<0&&c.indexOf("Note for the team")<0)return;S.pres=c.split("\n").filter(function(l){return l.indexOf("ملاحظة للفريق")<0&&l.indexOf("Note for the team")<0}).join("\n").replace(/\n{3,}$/,"\n\n");try{save()}catch(_){}}
 function markRebuiltInGuide(){
   if(!S.rebuilt || !S.rebuilt.length) return;
   /* the note follows the guide's own language, not the interface's */
@@ -1989,7 +1991,7 @@ function markRebuiltInGuide(){
   const line=(ar?"\n\nملاحظة للفريق: الأقسام دي اتعملت من مادة المشروع نفسها لأن التوليد رجّع نص قصير: "+names
                   :"\n\nNote for the team: these sections were built from the project material because generation returned a short reply: "+names);
   const cur=String(S.pres||"");
-  if(cur.indexOf("ملاحظة للفريق")<0 && cur.indexOf("Note for the team")<0) S.pres=cur+line;
+  S.presNote=String(line).replace(/^\s+/,"");stripPresNote();
   save(); if(typeof renderPres==="function") renderPres();
 }
 /* A reply that talks to the model instead of writing the student's section is not content. Some
@@ -2705,6 +2707,7 @@ function load(){
     /* a section left in "run" by a closed tab must come back as an obvious empty slot */
     Object.keys(S.sections||{}).forEach(k=>{ const st=S.sections[k]; if(st&&st.state==="run"&&!st.text) st.state="empty" });
     (S.individual||[]).forEach(m=>{ if(m&&m.state==="run"&&!m.text) m.state="empty" });
+    try{ stripPresNote() }catch(_){}
     return true }catch(e){ return false }
 }
 function dot(id,cls){ const el=document.getElementById(id); if(el) el.className="dot "+(cls||"") }
@@ -3553,7 +3556,8 @@ function guideFromSections(){
     lines.push((ar?"الكلام: ":"Script: ")+(sents[0]||""));
     lines.push(ar?"نقاط الشرح:":"Points:");
     pts.forEach((p,k)=>{
-      const sup=sents.filter(x=>x!==p && wordCount(x)<=26)[k]||"";
+      /* the support is the sentence after the point, never another bullet: the old index pairing handed point k the text of point k+1, so every bullet repeated the tail of the one before it and the list read "X — Y", "Y — Z" */
+      const _i=sents.indexOf(p), _nx=sents[_i+1]||"", sup=(_nx && pts.indexOf(_nx)<0)? _nx : "";
       lines.push("- "+p+(sup?" — "+sup:""));
     });
     lines.push("");
@@ -4149,7 +4153,9 @@ function renderPres(){
   const box=$("#presBody"); if(!box) return;
   const ar=LANG==="ar";
   if(!S.pres){ box.innerHTML='<div class="note warn"><span class="ic"></span><div>'+(ar?"لسه مفيش عرض. اضغط «ولّد العرض» بعد ما يخلص التقرير.":"No presentation yet. Press “Generate” after the report is done.")+'</div></div>'; return }
-  box.innerHTML=guideHtml()+'<div class="sec-b" style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fff">'+mdToHtml(S.pres)+'</div>'+
+  const _pn=String(S.presNote||"").trim();
+  const _noteHtml=_pn? '<div class="note warn" style="margin:0 0 10px"><span class="ic"></span><div>'+esc(_pn)+'</div></div>' : '';
+  box.innerHTML=_noteHtml+guideHtml()+'<div class="sec-b" style="border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fff">'+mdToHtml(S.pres)+'</div>'+
     '<div class="row" style="margin-top:10px"><button class="btn gold sm" id="btnGuidePrint">'+(ar?"اطبع دليل المتحدث":"Print the speaker guide")+'</button>'+
     '<button class="btn ghost sm" id="btnPresEdit">✎ '+t("edit")+'</button>'+
     '<button class="btn ghost sm" id="btnPpt">⇩ '+t("exportPpt")+'</button></div>';
@@ -5334,7 +5340,9 @@ function exportGuard(){
   try{
     const sheets=(typeof printPageCount==="function")? printPageCount() : buildPages().length;
     const words=(typeof printedWords==="function")? printedWords() : reportWords();
-    if(sheets>17 || sheets<15 || words<3000 || words>5000){
+    /* only the floor blocks: a paper that came out longer than the window is still the student's own work and must stay exportable, so it is warned about with its real numbers and let through */
+    if(sheets>17 || words>5000){ toast((ar? "تنبيه: الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المدى المتوقع بين ١٥ و١٧ ورقة وبين ٣٠٠٠ و٥٠٠٠ كلمة. التصدير ماشي زي ما هو." : "Note: the printed file is "+sheets+" sheets and "+words+" words; the expected range is 15-17 sheets and 3,000-5,000 words. The export goes ahead."),11000) }
+    if(sheets<15 || words<3000){
       toast((ar? "الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المطلوب بين ١٥ و١٧ ورقة وبين ٣٠٠٠ و٥٠٠٠ كلمة. ظبّط الطول قبل التصدير."
               : "The printed file is "+sheets+" sheets and "+words+" words; the range is 15-17 sheets and 3,000-5,000 words. Adjust the length before exporting."),9000);
       return false;
