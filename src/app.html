@@ -1985,7 +1985,7 @@ function rebuildShortJob(job){
     const body=projectMaterial(id,220);
     const text=((mine.split(/\s+/).filter(Boolean).length>40)? mine+"\n\n"+body : (lead+" "+body)).trim();
     const enough=text.split(/\s+/).filter(Boolean).length>=100;
-    S.sections[id]={text:text, state: enough? "ready":"err", rebuilt:true};
+    S.sections[id]={text:capText(text,Math.round((((SECTIONS.find(function(x){return x.id===id})||{}).target)||250)*1.35)), state: enough? "ready":"err", rebuilt:true};
     S.rebuilt=(S.rebuilt||[]); if(S.rebuilt.indexOf(id)<0) S.rebuilt.push(id);
   });
   (job.indivIdx||[]).forEach(idx=>{
@@ -2113,7 +2113,7 @@ function topUpJob(id){
   return {label:(ar?"توسيع — ":"Expand — ")+L(sec),maxTokens:900,
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:function(text){ const prev=(S.sections[id]||{}).text||"";
-      S.sections[id]={text:(prev?prev+"\n\n":"")+clean(text),state:"ready"}; save(); renderSections() }};
+      S.sections[id]={text:capText((prev?prev+"\n\n":"")+clean(text),Math.round((((SECTIONS.find(function(x){return x.id===id})||{}).target)||250)*1.35)),state:"ready"}; save(); renderSections() }};
 }
 function topUpPass(){
   const ar=paperAr(), budget=wordBudget();
@@ -3419,7 +3419,7 @@ function batchJob(b){
         if((typeof isCorePart==="function") && isCorePart(id) && parts[id] && wc(parts[id])<partFloor()){
           S.sections[id]={text:"",state:"err"}; got=true; return;
         }
-        if(parts[id]){ S.sections[id]={text:parts[id].trim(),state:"ready"}; got=true }
+        if(parts[id]){ S.sections[id]={text:capText(parts[id].trim(),Math.round((((SECTIONS.find(function(x){return x.id===id})||{}).target)||250)*1.35)),state:"ready"}; got=true }
         else if(parts.__raw && b.ids.length===1){
           const raw=stripLeadTitle(parts.__raw,id).trim();
           if((typeof isCorePart==="function") && isCorePart(id) && wc(raw)<partFloor()){ S.sections[id]={text:"",state:"err"} }
