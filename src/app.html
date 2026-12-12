@@ -3976,7 +3976,11 @@ function paintQueue(){
   const act=Object.keys(Q.active).map(k=>Q.active[k]).filter(Boolean);
   $("#genText").innerHTML = act.length
     ? act.map(j=>(ar?"بيولّد: <b>":"Generating: <b>")+esc(j.label)+"</b>").join(' &nbsp;•&nbsp; ')
-    : (AI.running?(ar?"بيجهّز…":"Working…"):(ar?"خلص":"Done"));
+    : (AI.running
+        ? (Q.jobs.some(j=>j.state==="wait")
+            ? (ar?"بستنى مسار فاضي — مفيش طلب شغال في اللحظة دي":"Waiting for a free lane — no request is in flight right now")
+            : (ar?"بجهّز…":"Working…"))
+        : (ar?"خلص":"Done"));
   $("#genQueue").innerHTML=Q.jobs.map((j,i)=>{
     const cls=j.state==="ok"?"ok":j.state==="bad"?"bad":j.state==="run"?"run":"";
     return '<span class="qi '+cls+'">'+(i+1)+". "+esc(j.label)+'</span>';
@@ -3988,7 +3992,15 @@ function paintQueue(){
     const left=Q.jobs.filter(j=>j.state==="wait").length;
     const s2=Math.round(Q.etaMs()/1000);
     const rem = s2>=60 ? (Math.ceil(s2/60)+" "+(ar?"دقيقة":"min")) : (s2+" "+t("seconds"));
-    $("#genCd").textContent=(ar?"خلص "+done+" من "+total+" — باقي "+left+" — حوالي ":"done "+done+"/"+total+" — "+left+" left — about ")+rem;
+    /* the count has to add up and the clock has to move: "2 done, 9 left" of 12 leaves the student
+       wondering where the twelfth went, and a bar that sits still for two minutes reads as frozen */
+    const running=Q.jobs.filter(j=>j.state==="run").length;
+    const el=Q.t0?Math.max(0,Math.round((Date.now()-Q.t0)/1000)):0;
+    const elTxt=el>=60?(Math.floor(el/60)+":"+String(el%60).padStart(2,"0")):(el+"s");
+    const slow=(Q.lastAct&&Date.now()-Q.lastAct>120000)||false;
+    $("#genCd").textContent = ar
+      ? ("خلص "+done+" من "+total+(running?" — جاري "+running:"")+" — باقي "+left+" — عدّى "+elTxt+" — والباقي حوالي "+rem+(slow?" — القسم ده بياخد وقت أطول من المعتاد، لسه شغال":""))
+      : ("done "+done+"/"+total+(running?" — "+running+" running":"")+" — "+left+" left — "+elTxt+" elapsed — about "+rem+(slow?" — this part is taking longer than usual, still working":""));
   };
   tick(); if(AI.running) cdTimer=setInterval(tick,1000);
 }
