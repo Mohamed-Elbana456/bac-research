@@ -2145,7 +2145,10 @@ function topUpPass(){
     return wordCount(t) < Math.round(per*1.25);
   }).sort(function(a,b){ return wordCount(S.sections[a].text)-wordCount(S.sections[b].text) });
   if(!cands.length){ S.__topUp=0; save(); return }
-  const pick=cands.slice(0,4);
+  /* top up to the window, never past it: a pass of four on a 16-sheet paper lands at 18, which is
+     outside the 15-17 the ministry asks for. The room left decides how many parts go this round. */
+  const room=17-printed;
+  const pick=cands.slice(0, room<=1?1: room<=2?2: 4);
   save();
   Q.reset(); pick.forEach(function(id){ Q.push(topUpJob(id)) }); Q.run();
 }
