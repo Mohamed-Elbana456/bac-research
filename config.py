@@ -23,7 +23,7 @@ class Config:
     def __init__(self):
         self.port = _int("PORT", 8000)
         self.host = os.environ.get("HOST", "0.0.0.0")
-        self.database_url = os.environ.get("DATABASE_URL", "") or "sqlite:///data/munjez.db"
+        self.database_url = self._database_url()
         self.pepper = os.environ.get("SESSION_PEPPER", "dev-pepper-change-me")
         self.owner_email = (os.environ.get("OWNER_EMAIL", "") or "mohamedelbana100500@gmail.com").strip().lower()
         self.origins = _list("ALLOWED_ORIGINS",
@@ -57,6 +57,28 @@ class Config:
             self.models[provider] = [m.strip() for m in raw.split(",") if m.strip()]
         self.cloudflare_account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
         self.keys = self._read_keys()
+
+    @staticmethod
+    def _database_url():
+        """Postgres by URL, or by parts.
+
+        Parts exist so the password can be a single secret field that the vault
+        types into MARFA's environment screen: the host, user and database name
+        are not secrets, and nobody has to paste a whole connection string.
+        """
+        url = os.environ.get("DATABASE_URL", "").strip()
+        if url:
+            return url
+        host = os.environ.get("DATABASE_HOST", "").strip()
+        if host:
+            from urllib.parse import quote
+            user = os.environ.get("DATABASE_USER", "postgres").strip()
+            password = os.environ.get("DATABASE_PASSWORD", "")
+            port = os.environ.get("DATABASE_PORT", "5432").strip()
+            name = os.environ.get("DATABASE_NAME", "postgres").strip()
+            auth = user + ((":" + quote(password, safe="")) if password else "")
+            return "postgresql://%s@%s:%s/%s?sslmode=require" % (auth, host, port, name)
+        return "sqlite:///data/munjez.db"
 
     def _read_keys(self):
         """Collect every provider key.
