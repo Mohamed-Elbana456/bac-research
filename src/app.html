@@ -5082,6 +5082,16 @@ function simNoteHtml(ar){
    A4 sheets their height needs. A4 is 210x297mm with 22mm margins, so 166mm of text width and
    253mm of usable height per sheet, at the print typography of 12pt on 1.65 spacing. */
 function printPageCount(){
+  /* the packed layout is the truth: ask the document that actually prints, and fall back to the
+     estimate below only when there is no print document to measure. The estimate counted every
+     group as its own page, so it read 19 for a paper that prints on 17. */
+  try{
+    if(document.getElementById("printdoc") && typeof buildPrintDoc==="function"){
+      buildPrintDoc();
+      const _mp=measurePages();
+      if(_mp && _mp.pages>0) return _mp.pages;
+    }
+  }catch(e){}
   try{
     const pages=buildPages();
     const wrap=document.createElement("div");
