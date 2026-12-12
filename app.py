@@ -419,7 +419,34 @@ class Handler(BaseHTTPRequestHandler):
         super().end_headers()
 
 
+def ensure_owner():
+    """Make sure the owner account exists after a wipe.
+
+    The disk this runs on is disposable, so a redeploy can leave the database
+    without the owner's account and lock the dashboard away. The owner email and
+    a bootstrap password come from the environment, which does survive, and the
+    password is hashed here exactly like any other.
+    """
+    if not CONFIG.owner_email:
+        return
+    row = DB.one("SELECT id FROM students WHERE email = ?", (CONFIG.owner_email,))
+    if row:
+        return
+    password = os.environ.get("BOOTSTRAP_OWNER_PASSWORD", "")
+    if not password:
+        print("owner account missing and BOOTSTRAP_OWNER_PASSWORD is not set", flush=True)
+        return
+    DB.exec("INSERT INTO students (id, email, pass_hash, created_at, last_login_at, status) "
+            "VALUES (?, ?, ?, ?, ?, 'active')",
+            ("s" + os.urandom(10).hex(), CONFIG.owner_email, auth.hash_password(password), auth.iso(), auth.iso()))
+    print("owner account created from the environment", flush=True)
+
+
 def main():
+    try:
+        ensure_owner()
+    except Exception as exc:  # noqa: BLE001 - never block startup on this
+        print("owner bootstrap failed: %s" % exc, flush=True)
     server = ThreadingHTTPServer((CONFIG.host, CONFIG.port), Handler)
     server.daemon_threads = True
     print("munjez-research listening on %s:%s  storage=%s  keys=%s  workers=%s"
