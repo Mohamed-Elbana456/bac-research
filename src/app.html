@@ -2670,10 +2670,48 @@ function splitSections(text){
    ========================================================= */
 const KEY=(function(){try{return new URLSearchParams(location.search).get("test")==="1"?"munjez.test.draft.v1":"munjez.draft.v1"}catch(e){return "munjez.draft.v1"}})();
 let saveTimer=null;
+/* ---- one writer at a time ----------------------------------------------------------------
+   Every change writes the whole project to this browser's storage. With the tool open in two tabs
+   the older copy used to save over the newer one, and a whole generated paper could be replaced by
+   a stale draft. Each tab stamps its own id and the time of its last write; a tab that sees a newer
+   stamp from another tab refuses to write and says so instead of overwriting. */
+const TAB_ID=(function(){ try{ return Math.random().toString(36).slice(2)+Date.now().toString(36) }catch(e){ return "t"+Date.now() } })();
+const STAMP_TS=KEY+".ts", STAMP_TAB=KEY+".tab";
+let LAST_SEEN_TS=(function(){ try{ return Number(localStorage.getItem(STAMP_TS)||0)||0 }catch(e){ return 0 } })();
+function newerElsewhere(){
+  try{
+    const st=Number(localStorage.getItem(STAMP_TS)||0)||0, owner=localStorage.getItem(STAMP_TAB)||"";
+    return !!(owner && owner!==TAB_ID && st>LAST_SEEN_TS);
+  }catch(e){ return false }
+}
+function staleStrip(){
+  try{
+    if(document.getElementById("staleStrip")) return;
+    const ar=(typeof LANG!=="undefined")? LANG==="ar" : true;
+    const el=document.createElement("div");
+    el.id="staleStrip"; el.setAttribute("role","alert");
+    el.style.cssText="margin:14px 0;padding:14px 16px;border:1px solid #d9b46a;background:#fdf6e3;border-radius:12px;font:15px/1.8 system-ui,Tahoma,sans-serif;color:#16202e;display:flex;gap:12px;align-items:center;flex-wrap:wrap";
+    const p=document.createElement("span");
+    p.textContent=(ar? "النسخة اللي في التاب ده قديمة — فيه تاب تاني حفظ شغل أحدث. مش هنحفظ فوقه، عشان شغلك الجديد ميتضيعش."
+                      : "This tab holds an older copy — another tab saved newer work. This tab will not save over it.");
+    const b=document.createElement("button");
+    b.className="btn gold"; b.id="btnStaleReload";
+    b.textContent=(ar? "حمّل أحدث نسخة" : "Load the newest copy");
+    b.onclick=function(){ try{ location.reload() }catch(e){} };
+    el.appendChild(p); el.appendChild(b);
+    const host=document.querySelector("main")||document.body;
+    host.insertBefore(el, host.firstChild);
+  }catch(e){}
+}
 function save(now){
   clearTimeout(saveTimer);
   const doSave=()=>{ S.updated=Date.now();
-    try{ localStorage.setItem(KEY, JSON.stringify(S)); dot("dotSave","g") }catch(e){ dot("dotSave","r") } };
+    /* another tab wrote after this one loaded: refuse, and say so, instead of overwriting its work */
+    if(newerElsewhere()){ staleStrip(); try{ dot("dotSave","r") }catch(e){} ; return }
+    try{ localStorage.setItem(KEY, JSON.stringify(S));
+         LAST_SEEN_TS=Date.now();
+         try{ localStorage.setItem(STAMP_TS,String(LAST_SEEN_TS)); localStorage.setItem(STAMP_TAB,TAB_ID) }catch(e){}
+         dot("dotSave","g") }catch(e){ dot("dotSave","r") } };
   if(now) return doSave();
   dot("dotSave","y"); saveTimer=setTimeout(doSave,700);
 }
@@ -4340,11 +4378,6 @@ function docBlocks(){
   if(indivActive()) S.individual.forEach(m=>{ if(!m.text) return;
     blocks.push({t:"h1",text:(ar?"البحث الفردي — ":"Individual section — ")+(m.name||"")});
     blocks.push({t:"meta",text:m.role||""}); push(proofread(sanitizeModel(m.text))) });
-  /* the physics paper prints the simulator annex as its own page; the Word file has to carry the
-     same page, or a student edits a document that is missing something the printed paper has */
-  try{ if(String(S.subject)==="الفيزياء"){ const _sim=simNoteHtml(ar);
-    if(_sim){ blocks.push({t:"h1",text:ar?"ملحق: ملاحظة عمل أجهزة المحاكاة":"Annex: working with simulators"});
-      push(_sim.replace(/<\/(p|div|li|h[1-6])>/g,"\n").replace(/<[^>]*>/g,"")) } } }catch(e){}
   if(S.pres){ blocks.push({t:"h1",text:ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation plan"}); push(proofread(sanitizeModel(S.pres))) }
   try{ (typeof imgBlocks==="function"?imgBlocks():[]).forEach(b=>blocks.push(b)) }catch(e){}
   return blocks;
