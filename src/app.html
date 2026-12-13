@@ -3671,13 +3671,13 @@ function renderTopics(){
 }
 function mdToHtml(txt){
   const lines=String(txt||"").split("\n");
-  let out="", inList="";
+  let out="", inList="", listCount=0;
   const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
   const close=()=>{ if(inList){ out+="</"+inList+">"; inList="" } };
   /* a markdown table the model wrote is rendered as a real table, never printed as pipes: the
      English summary sheet used to show "| Student | Way of Travel | ... |:--- |" on the page */
-  const isRow=(x)=>/^\|.*\|$/.test(x);
-  const isSep=(x)=>/^\|[\s:\-|]+\|$/.test(x);
+  const isRow=(x)=>/\|/.test(x) && (x.match(/\|/g)||[]).length>=2;
+  const isSep=(x)=>/^\s*\|?[\s:\-|]*\|[\s:\-|]*\|?\s*$/.test(x) && !/[\u0621-\u064Aa-zA-Z0-9]/.test(x.replace(/\|/g,""));
   const cells=(x)=>x.replace(/^\|/,"").replace(/\|$/,"").split("|").map(function(c){ return c.trim() });
   let i=0;
   while(i<lines.length){
@@ -3698,6 +3698,14 @@ function mdToHtml(txt){
     if(isRow(l)) return;   /* handled above, or a stray row that never becomes a table */
     if(isSep(l)) return;
     if(/^#{2,4}\s*/.test(l)){ close(); out+="<h3>"+inline(l.replace(/^#{2,4}\s*/,""))+"</h3>"; return }
+    /* a list of more than six items is emitted in chunks: one unbreakable list of 17 items overflowed
+       the A4 text box by 43px and pushed a page into the file that the preview never showed */
+    /* a list of more than six items is emitted as several lists: one unbreakable list of 17 items
+       overflowed the A4 text box by 43px and pushed a page into the file that the preview never showed */
+    if(/^([-*•]|\d+[.)])\s+/.test(l)){
+      listCount=(listCount||0)+1;
+      if(listCount>6){ close(); listCount=1 }
+    } else { listCount=0 }
     /* a numbered line stays numbered: the recommendations list is asked for as 1, 2, 3 and a
        bullet would quietly lose the numbers the official format prints */
     if(/^[-•*]\s+/.test(l)){
@@ -6069,7 +6077,7 @@ function buildPages(){
   const ar=paperAr();
   const subj=subjectLabel();
   const members=S.members.map(m=>m.name||(ar?"طالب":"Student"));
-  const roles=S.members.map((m,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(S.blankNames?"":((m.name||"").trim()||(ar?("[اسم الطالب "+(i+1)+"]"):("[student name "+(i+1)+"]"))))+'</td><td>'+esc(ar?m.role:m.roleEn)+'</td></tr>').join("");
+  const roles=S.members.map((m,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(S.blankNames?"":((m.name||"").trim()||"________________"))+'</td><td>'+esc(ar?m.role:m.roleEn)+'</td></tr>').join("");
   const sessions=KB.sessions.map(s=>'<tr><td style="white-space:nowrap">'+esc(fmtDate(s.d))+'</td><td>'+esc(L(s))+'</td></tr>').join("");
   const citeMap={}, order=[];
 
