@@ -5220,7 +5220,7 @@ function docBlocks(){
     [ar?"اسم المجموعة (اختياري)":"Group name (optional)", S.groupName||""],
     [ar?"تاريخ بدء المشروع":"Project start date", fmtDate(startISO)],
     [ar?"العام الدراسي":"Academic year", S.year||""]
-  ].concat(S.members.map((m,i)=>[ar?("اسم الطالب "+(i+1)+" (اختياري)"):("Student "+(i+1)+" (optional)"), S.blankNames?"":(m.name||"")]))
+  ].concat(S.members.map((m,i)=>[ar?("اسم الطالب "+(i+1)):("Student "+(i+1)), S.blankNames?"":(m.name||"")]))
    .concat(S.members.map((m,i)=>[ar?("سؤال الطالب "+(i+1)+" الفرعي"):("Student "+(i+1)+" sub-question"), (S.angles||[])[i]||""]));
   blocks.push({t:"tbl",rows:[[ar?"البيان":"Field",ar?"القيمة":"Value"]].concat(coverRows)});
   blocks.push({t:"h1",text:ar?"توزيع الأدوار":"Roles"});
@@ -5906,7 +5906,7 @@ function chartHtml(){
    framework report, not to this assignment, and printing them would break the required shape. */
 function enTableRows(which){ const st=enTablesState(); return (st[which]&&st[which].rows)||[] }
 function enTableHasData(which){
-  return enTableRows(which).some(function(r){ return (r||[]).some(function(c){ return String(c==null?"":c).trim()!=="" }) });
+  return enTableRows(which).some(function(r){ return (r||[]).slice(1).some(function(c){ return String(c==null?"":c).trim()!=="" }) });
 }
 const EN_TABLE_PROSE={
   commute:"The comparison looks at how each student travels to school, how long the trip usually takes, and which conditions make it longer or shorter. Travel by bus and travel by car are examined on the same three points, so the difference between the two groups can be described in words instead of being reduced to a single figure.",
@@ -6112,7 +6112,7 @@ function buildPages(){
     [ar?"تاريخ بدء المشروع":"Project start date", S.startDate?fmtDate(S.startDate):"________________"],
     [ar?"العام الدراسي":"Academic year", S.year||""]
   ];
-  const nameRows=S.members.map((m,i)=>[ar?("اسم الطالب "+(i+1)+" (اختياري)"):("Student "+(i+1)+" (optional)"), S.blankNames?"":(m.name||"")]);
+  const nameRows=S.members.map((m,i)=>[ar?("اسم الطالب "+(i+1)):("Student "+(i+1)), S.blankNames?"":(m.name||"")]);
   /* each student's own research angle, printed next to the name (framework p.22) */
   const angleRows=S.members.map((m,i)=>[ar?("سؤال الطالب "+(i+1)+" الفرعي"):("Student "+(i+1)+" sub-question"), (S.angles||[])[i]||""]);
   const cover='<div class="cover"><div class="logo2">م</div>'+
