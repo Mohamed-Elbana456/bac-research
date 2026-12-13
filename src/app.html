@@ -4186,6 +4186,9 @@ function individualJob(idxs){
         if(!S.individual[idx]) S.individual[idx]={name:S.members[idx].name,role:ar?S.members[idx].role:S.members[idx].roleEn,text:"",state:"empty"};
         let body=got[idx];
         if(!body && loose && indices.length===1){ const ks=Object.keys(loose).filter(x=>x!=="__raw"); body=ks.length?loose[ks[0]]:loose.__raw }
+        /* one student asked for and the reply carries no heading at all: the whole reply is that
+           student's research, and dropping it left the section empty */
+        if(!body && indices.length===1 && !/بحث الطالب|Student section/.test(String(text||""))){ body=String(text||"").trim() }
         if(!body && loose && indices.length>1){ const ks=Object.keys(loose).filter(x=>x!=="__raw"); body=ks[k] }
         if(body){ S.individual[idx].text=capText(clean(body),Math.round(indivTarget()*1.35)); S.individual[idx].state="ready";
           if(S.individual[idx].rebuilt) delete S.individual[idx].rebuilt;
