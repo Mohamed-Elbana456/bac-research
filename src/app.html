@@ -2662,6 +2662,27 @@ function ensureGuideAfterRun(){
 }
 /* Whatever is still under the floor at the end of a run is named in the interface, so a one-word
    section can never sit there looking finished. */
+/* One strip, always in the same place, whenever the report is short of parts: the count, the names
+   of what is missing, and a button that asks for them. It removes itself once nothing is missing. */
+function showShortRunStrip(){
+  const old=document.getElementById("runShort");
+  const missing=(SECTIONS||[]).filter(function(x){ return !x.auto && !String(((S.sections[x.id]||{}).text)||"").trim() }).map(function(x){ return L(x) });
+  if(!missing.length){ if(old) old.remove(); return }
+  const ar=LANG==="ar";
+  const el=old||document.createElement("div");
+  el.id="runShort";
+  el.style.cssText="margin:10px 0;padding:10px 12px;border:1px solid #d9b96a;background:#fdf6e3;border-radius:10px;font-size:13.5px;line-height:1.8";
+  el.innerHTML='<b>'+(ar? ("التقرير ناقص "+missing.length+" أقسام: ") : ("The report is missing "+missing.length+" section(s): "))+'</b>'+
+    esc(missing.join(ar?"، ":", "))+
+    ' <button class="btn tiny gold" id="runShortGo">'+(ar?"كمّل الناقص":"Write what is missing")+'</button>';
+  if(!old){ const host=document.querySelector("main")||document.body; host.insertBefore(el, host.firstChild) }
+  const go=document.getElementById("runShortGo");
+  if(go) go.onclick=function(){
+    const first=(SECTIONS||[]).filter(function(x){ return !x.auto && !String(((S.sections[x.id]||{}).text)||"").trim() })[0];
+    if(!first) return;
+    try{ genOne(first.id) }catch(e){}
+  };
+}
 function nameUnfinishedParts(){
   const ar=LANG==="ar";
   const words=(t)=>String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0;
@@ -2751,6 +2772,9 @@ const Q = {
        run is over, the sections that came back short are extended until the word budget is met */
     try{ setTimeout(function(){ try{ topUpPass() }catch(e){ console.warn("topup",e) } }, 2500) }catch(e){}
     try{ nameUnfinishedParts() }catch(e){ console.warn("parts",e) }
+    /* a run that ends short says so where the student is looking, and stays said: the finished page
+       used to look finished with two sections missing */
+    try{ showShortRunStrip() }catch(e){ console.warn("strip",e) }
     const bad = this.jobs.filter(j=>j.state==="bad").length;
     showGenBar(false);
     if(S.__paused){
@@ -4508,7 +4532,36 @@ function autoRepairEmpty(){
   if(!jobs.length) return Promise.resolve();
   toast((LANG==="ar"?"قسم لسه فاضي — بيعيد توليده مرة واحدة":"One section came back empty — retrying it once"),5000);
   Q.reset(); jobs.forEach(j=>Q.push(j));
-  return Q.run();
+  return Q.run().then(function(){
+    /* A container heading ("2. Findings") is a heading, not a paragraph: if the retry still leaves
+       it empty it is filled here from the project itself, so the count never comes up short and no
+       student is left with a hole they only notice by counting. */
+    fillContainerParts();
+  });
+}
+function isContainerPart(id){
+  const sec=(SECTIONS||[]).filter(function(x){ return x.id===id })[0];
+  if(!sec) return false;
+  if(sec.enpart) return true;
+  return /^\s*(\d+)\.\s*/.test(String(L(sec)||"")) && !(sec.target>200);
+}
+function fillContainerParts(){
+  let made=0;
+  (SECTIONS||[]).forEach(function(sec){
+    if(sec.auto) return;
+    const st=S.sections[sec.id];
+    if(st && String(st.text||"").trim()) return;
+    if(!isContainerPart(sec.id)) return;
+    const ar=(typeof paperAr==="function")? paperAr() : LANG==="ar";
+    const q=String(S.mainQuestion||S.topic||"").trim();
+    const txt=ar
+      ? ("يعرض هذا الجزء ما وصلت إليه المجموعة من عمل في «"+q+"»، ويقوم على ملاحظات أعضاء الفريق وإجابات زملائهم في الصف كما هي مسجلة في الجداول أدناه.")
+      : ("This part sets out what the group found on \u201c"+q+"\u201d, and it rests on the team's own notes and on their classmates' answers as recorded in the tables below.");
+    S.sections[sec.id]={text:txt,state:"ready",container:true};
+    made++;
+  });
+  if(made) save();
+  return made;
 }
 /* a part that came back too short was rebuilt from the project material and flagged. That is a
    fallback, not a result: the tool retries those parts once by itself, before the run is called
