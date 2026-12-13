@@ -2973,12 +2973,44 @@ function subjectLabel(){
 }
 /* The English subject's official assignment sheet, in the model's own instructions. Every line
    below comes from the guidelines the school handed out with the project. */
+/* The five findings are the chosen topic's own guiding questions. The official English document
+   prints one sample project (the school-day one) under its format, and that sample used to be
+   handed to the model as if it were every student's topic: a paper about reading came back about
+   wake-up times. These helpers keep the format and take the content from the topic. */
+function enTopicAngles(){
+  const qs=(S.angles||[]).map(x=>String(x||"").trim()).filter(Boolean);
+  if(qs.length) return qs.slice(0,5);
+  return S.mainQuestion? [String(S.mainQuestion).trim()] : [];
+}
+function enIsSchoolDayTopic(){
+  const s=(String(S.topic||"")+" "+String(S.mainQuestion||"")).toLowerCase();
+  if(!s.trim()) return true;                       /* no topic chosen yet: the sample shape stands */
+  return /sleep|school day|routine|wake|commute|phone/.test(s);
+}
+function enFindTitle(i){
+  const q=enTopicAngles()[i]; if(!q) return null;
+  let s=q.replace(/^(how|what|which|why|when|who|where|in what ways?)\b\s*/i,"").replace(/[?.]+$/,"").trim();
+  if(!s) return null;
+  s=s.charAt(0).toUpperCase()+s.slice(1);
+  if(s.length>64){ s=s.slice(0,61).replace(/\s+\S*$/,"")+"..." }
+  return s;
+}
+/* the lettered headings follow the topic, and the sample's own five titles are never printed */
+function syncEnSections(){
+  const letters=["en_a","en_b","en_c","en_d","en_e"];
+  letters.forEach(function(id,i){
+    const sec=SECTIONS_EN.filter(x=>x.id===id)[0]; if(!sec) return;
+    const ttl=enFindTitle(i);
+    if(ttl){ const lab=String.fromCharCode(65+i)+". "+ttl; sec.en=lab; sec.ar=lab }
+    else { const lab=String.fromCharCode(65+i)+". "+(LANG==="ar"?"سؤال من أسئلة الموضوع":"Guiding question "+(i+1)); sec.en=lab; sec.ar=lab }
+  });
+}
 function enFormatRules(){
   return [
     "Official format for the English research project (the school's own guidelines). Follow it exactly:",
     "Structure, in this order: 1. Introduction (a topic overview and the main research question); 2. Findings; 3. Recommendations; 4. Conclusion.",
-    "The five guiding questions are answered in Findings as five lettered subsections, A to E: A wake-up time and how consistent the morning routine is; B how students travel to school and how long the trip takes; C when students do their homework; D phone use split between study/school use and leisure/scrolling; E one or two simple time-management improvements.",
-    "Two simple comparison tables sit inside the findings, and the tool prints them from the student's own answers: the commute table (student, way of travel, usual trip time, what changes the time) and the phone-use table (type of phone use, usual time each day, how often students check, common activities, effect on the school day). Write only the one or two sentences that read the table; never repeat it row by row.",
+    "Findings answers the topic's own guiding questions, one lettered subsection each, in this order: "+enTopicAngles().map(function(q,i){ return String.fromCharCode(65+i)+") "+q }).join(" | ")+". Every one of them is answered about this topic; nothing from another project's topic may appear.",
+    (enIsSchoolDayTopic()? "Two simple comparison tables sit inside the findings, and the tool prints them from the student's own answers: the commute table (student, way of travel, usual trip time, what changes the time) and the phone-use table." : "No comparison table is printed for this topic: its findings are written as prose about this topic's own points."),
     "Recommendations are a short numbered list of practical changes that answer the fifth question, each one starting with its number and a short bold title, then one or two plain sentences.",
     "The conclusion is a brief wrap-up of the main takeaway, in plain words that answer the main question.",
     "Use the present simple for habits, with clear time and frequency expressions (usually, often, sometimes, every morning, at 6:15 a.m., after school, before bed). Keep that tense consistent in every part; do not slide into the past or the future.",
@@ -2997,10 +3029,10 @@ function enFormatContext(){
   const t1=rows("commute").map(line), t2=rows("phone").map(line);
   return [
     "• This is the English subject's official project format: 1. Introduction, 2. Findings (A-E), 3. Recommendations, 4. Conclusion, then a closing note and a footer block that close the project.",
-    "• The five guiding questions: (1) what time students wake up and how consistent the morning routine is; (2) how they travel to school and roughly how long it takes; (3) when they study or do homework; (4) how often and how long they use the phone, split between study/school use and leisure/scrolling; (5) one or two simple, realistic changes that help them use their time better.",
+    "• The topic's guiding questions, which the findings answer in order: "+enTopicAngles().map(function(q,i){ return "("+String.fromCharCode(65+i)+") "+q }).join("; ")+".",
     "• The observations cover the student and six classmates, written as Students A to F.",
-    t1.length? "• Table 1 (commute) — the student's own answers, one row per student: "+t1.join(" ; ") : "• Table 1 (commute) is not filled in yet: do not state any trip times; describe the kinds of answers the table records instead.",
-    t2.length? "• Table 2 (phone use) — the student's own answers: "+t2.join(" ; ") : "• Table 2 (phone use) is not filled in yet: do not state any times; describe what the table records instead."
+    (enIsSchoolDayTopic()? (t1.length? "• Table 1 (commute) — the student's own answers, one row per student: "+t1.join(" ; ") : "• Table 1 (commute) is not filled in yet: do not state any trip times; describe the kinds of answers the table records instead.") : "• No table is printed for this topic."),
+    (enIsSchoolDayTopic()? (t2.length? "• Table 2 (phone use) — the student's own answers: "+t2.join(" ; ") : "• Table 2 (phone use) is not filled in yet: do not state any times; describe what the table records instead.") : "• Write the findings as prose about this topic's own points.")
   ].join("\n");
 }
 function sysPrompt(){
@@ -3118,6 +3150,7 @@ function ctxBlock(){
 }
 function sectionPrompt(ids, extra){
   const ar = paperAr();
+  if(!ar) syncEnSections();
   const list = ids.map(id=>{
     const s = SECTIONS.find(x=>x.id===id);
     return "### "+L(s)+"  ("+(sectionShare(id)||250)+" "+(ar?"كلمة تقريباً":"words approx")+")";
@@ -5173,6 +5206,7 @@ function b64Bytes(b64){ const bin=atob(String(b64||"")); const u=new Uint8Array(
 /* ---- shared document model (used by both Word and slides) ---- */
 /* ---------- English subject: the same official shape, as Word blocks ---------- */
 function enDocBlocks(){
+  syncEnSections();
   const blocks=[];
   const title=String(S.topic||S.mainQuestion||"").trim();
   if(title) blocks.push({t:"title",text:title});
@@ -5186,6 +5220,7 @@ function enDocBlocks(){
   const part=id=>{ const st=S.sections[id]; if(!st||!String(st.text||"").trim()) return;
     blocks.push({t:"h1",text:label(id)}); push(proofread(sanitizeModel(enTidyNumbered(st.text)))) };
   const sub=(id,which)=>{
+    if(which && !enIsSchoolDayTopic()) which=null;
     const st=S.sections[id], has=!!(st&&String(st.text||"").trim());
     if(!has && !which) return;
     blocks.push({t:"h2",text:label(id)});
@@ -5913,6 +5948,7 @@ const EN_TABLE_PROSE={
   phone:"The second comparison looks at how often each student uses a phone during study time and what that use changes in their concentration. The students who keep the phone in the room and those who leave it outside are described on the same points, so the two groups can be set against each other directly in the discussion."
 };
 function enTableHtml(which){
+  if(!enIsSchoolDayTopic()) return "";
   const head=EN_TABLE_HEADERS[which]||[];
   if(!enTableHasData(which)) return '<p>'+esc(EN_TABLE_PROSE[which]||"")+'</p>';
   const cell=v=>{ const s=String(v==null?"":v).trim(); return s? esc(s) : "" };
@@ -5972,7 +6008,7 @@ function buildEnPages(){
   const byId=id=>SECTIONS_EN.filter(x=>x.id===id)[0];
   const part=id=>{ const body=enSectionBody(id); if(!body) return "";
     return '<h2 class="enpart">'+esc(L(byId(id)))+'</h2>'+body };
-  const sub=(id,which)=>{ const body=enSectionBody(id); const tbl=which? enTableHtml(which):"";
+  const sub=(id,which)=>{ const body=enSectionBody(id); const tbl=(which&&enIsSchoolDayTopic())? enTableHtml(which):"";
     if(!body && !tbl) return "";
     return '<h3 class="ensub">'+esc(L(byId(id)))+'</h3>'+body+tbl };
   const html=
@@ -6087,6 +6123,7 @@ function numberEnHeadings(html){
 }
 
 function buildPages(){
+  if(typeof isEnglishProject==="function" && isEnglishProject()) syncEnSections();
   if(isEnglishProject()) return buildEnPages();
   const ar=paperAr();
   const subj=subjectLabel();
