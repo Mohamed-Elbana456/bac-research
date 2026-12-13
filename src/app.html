@@ -6709,6 +6709,21 @@ function emptyIndividualSections(){
 }
 function exportGuard(){
   const ar=(typeof paperAr==="function"?paperAr():(typeof LANG!=="undefined"&&LANG==="ar"));
+  /* A missing individual research is named before anything else is measured: emptying one also drops
+     the paper under the floor, so the length sentence used to answer first and the student was told
+     to "adjust the length" when what was actually missing was one of the five researches. */
+  try{
+    const emptyInd=(typeof indivActive==="function" && indivActive())
+      ? (S.individual||[]).map(function(m,i){ return {i:i, m:m||{}} })
+          .filter(function(x){ return !String(x.m.text||"").trim() })
+          .map(function(x){ return (typeof LANG!=="undefined" && LANG==="ar"?"بحث الطالب ":"Student research ")+(x.i+1)+(x.m.name? (" — "+x.m.name) : "") })
+      : [];
+    if(emptyInd.length){
+      toast((ar? ("التصدير واقف: "+emptyInd.length+" أبحاث فردية لسه فاضية ("+emptyInd.join("، ")+"). اضغط «ولّد كل الأقسام» وهيتملوا، وبعدها اطبع."):
+                 ("The export is on hold: "+emptyInd.length+" student research part(s) are still empty ("+emptyInd.join(", ")+"). Press “Generate every section”, they will be written, then export.")), 12000);
+      return false;
+    }
+  }catch(e){}
   /* Length first, before any early pass: the check used to sit below the "everything is filled"
      return, so a complete paper exported at any length without a word of warning. */
   /* The English subject is the school's own short assignment format (four numbered parts with
@@ -6741,16 +6756,6 @@ function exportGuard(){
     /* the five individual researches print inside the paper, so an empty one is a missing section,
        not a private note: this check used to look only at the shared sections, which is how a paper
        with three of five student researches exported as if it were complete */
-    const emptyInd=(typeof indivActive==="function" && indivActive())
-      ? (S.individual||[]).map(function(m,i){ return {i:i, m:m||{}} })
-          .filter(function(x){ return !String(x.m.text||"").trim() })
-          .map(function(x){ return (typeof LANG!=="undefined" && LANG==="ar"?"بحث الطالب ":"Student research ")+(x.i+1)+(x.m.name? (" — "+x.m.name) : "") })
-      : [];
-    if(emptyInd.length){
-      toast((ar? ("التصدير واقف: "+emptyInd.length+" أبحاث فردية لسه فاضية ("+emptyInd.join("، ")+"). اضغط «ولّد كل الأقسام» وهيتملوا، وبعدها اطبع."):
-                 ("The export is on hold: "+emptyInd.length+" student research part(s) are still empty ("+emptyInd.join(", ")+"). Press “Generate every section”, they will be written, then export.")), 12000);
-      return false;
-    }
     const empty=secs.filter(function(x){ return !String(((S.sections[x.id]||{}).text)||"").trim() });
     if(empty.length){
       toast((ar? ("التصدير واقف: "+empty.length+" أقسام لسه فاضية ("+empty.map(function(x){ return L(x) }).join("، ")+"). اضغط «ولّد المشروع» وهيتملوا، وبعدها صدّر.")
