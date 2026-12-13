@@ -4703,7 +4703,22 @@ function suggestTopics(){
 }
 /* ---------- generator bar ---------- */
 let cdTimer=null;
-function showGenBar(on){ $("#genbar").hidden=!on; if(!on){ clearInterval(cdTimer); $("#genCd").textContent="" } }
+function showGenBar(on){
+  $("#genbar").hidden=!on;
+  if(!on){ clearInterval(cdTimer); $("#genCd").textContent="" }
+  /* both stop buttons follow the same switch as the bar: a stop button that outlives the run leaves
+     the student watching a spinner that will never finish */
+  try{ ["btnGenStop","btnGenStop2"].forEach(function(id){ const b=document.getElementById(id); if(b) b.hidden=!on }) }catch(e){}
+}
+/* a safety net: nothing is running, nothing says "stop" */
+setInterval(function(){
+  try{
+    if(!AI.running){
+      ["btnGenStop","btnGenStop2"].forEach(function(id){ const b=document.getElementById(id); if(b && !b.hidden) b.hidden=true });
+      const bar=document.getElementById("genbar"); if(bar && !bar.hidden && !AI.running) bar.hidden=true;
+    }
+  }catch(e){}
+}, 3000);
 function paintQueue(){
   const total=Q.jobs.length||1;
   const done=Q.jobs.filter(j=>j.state==="ok").length;
