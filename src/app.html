@@ -302,6 +302,10 @@ main{max-width:100%;overflow-x:clip}
   .paper .pbreak{page-break-before:always;break-before:page}
   /* every measured page box is one printed page */
   .paper .pg{break-after:page;page-break-after:always}
+  /* a list longer than the text box must be allowed to break: an unbreakable block of 17 items
+     pushed 43px onto a new sheet, which made the file one page longer than the preview */
+  .paper ul,.paper ol,#printdoc ul,#printdoc ol{break-inside:auto;page-break-inside:auto}
+  .paper li,#printdoc li{break-inside:avoid;page-break-inside:avoid}
   .paper .pg:last-child{break-after:auto;page-break-after:auto}
   .paper .avoid{page-break-inside:avoid;break-inside:avoid}
   .paper .cover{page-break-after:always;break-after:page;padding-top:6mm}
@@ -3670,9 +3674,29 @@ function mdToHtml(txt){
   let out="", inList="";
   const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
   const close=()=>{ if(inList){ out+="</"+inList+">"; inList="" } };
+  /* a markdown table the model wrote is rendered as a real table, never printed as pipes: the
+     English summary sheet used to show "| Student | Way of Travel | ... |:--- |" on the page */
+  const isRow=(x)=>/^\|.*\|$/.test(x);
+  const isSep=(x)=>/^\|[\s:\-|]+\|$/.test(x);
+  const cells=(x)=>x.replace(/^\|/,"").replace(/\|$/,"").split("|").map(function(c){ return c.trim() });
+  let i=0;
+  while(i<lines.length){
+    if(isRow(lines[i].trim()) && i+1<lines.length && isSep(lines[i+1].trim())){
+      close();
+      const head=cells(lines[i].trim());
+      out+='<table class="tbl"><tr>'+head.map(function(c){ return '<th>'+inline(c)+'</th>' }).join("")+'</tr>';
+      i+=2;
+      while(i<lines.length && isRow(lines[i].trim())){ out+='<tr>'+cells(lines[i].trim()).map(function(c){ return '<td>'+inline(c)+'</td>' }).join("")+'</tr>'; i++ }
+      out+='</table>';
+      continue;
+    }
+    i++;
+  }
   lines.forEach(raw=>{
     const l=raw.trim();
     if(!l){ close(); return }
+    if(isRow(l)) return;   /* handled above, or a stray row that never becomes a table */
+    if(isSep(l)) return;
     if(/^#{2,4}\s*/.test(l)){ close(); out+="<h3>"+inline(l.replace(/^#{2,4}\s*/,""))+"</h3>"; return }
     /* a numbered line stays numbered: the recommendations list is asked for as 1, 2, 3 and a
        bullet would quietly lose the numbers the official format prints */
@@ -5187,7 +5211,7 @@ function docBlocks(){
   blocks.push({t:"tbl",rows:[[ar?"البيان":"Field",ar?"القيمة":"Value"]].concat(coverRows)});
   blocks.push({t:"h1",text:ar?"توزيع الأدوار":"Roles"});
   blocks.push({t:"tbl",rows:[["#",ar?"الطالب":"Student",ar?"الدور":"Role"]].concat(
-    S.members.map((m,i)=>[String(i+1),S.blankNames?"":((m.name||"").trim()||(ar?("[اسم الطالب "+(i+1)+"]"):("[student name "+(i+1)+"]"))),ar?m.role:m.roleEn]))});
+    S.members.map((m,i)=>[String(i+1),S.blankNames?"":((m.name||"").trim()||"________________"),ar?m.role:m.roleEn]))});
   blocks.push({t:"h1",text:ar?"خطة العمل على الجلسات الست":"Work plan over the six sessions"});
   blocks.push({t:"tbl",rows:[[ar?"التاريخ":"Date",ar?"المهمة":"Task"]].concat(KB.sessions.map(s=>[fmtDate(s.d),L(s)]))});
   const push=(txt)=>{
@@ -6060,7 +6084,8 @@ function buildPages(){
     [ar?"الإدارة التعليمية":"Education administration", S.admin||""],
     [ar?"اسم المعلم / المشرف":"Teacher / supervisor", S.teacher||""],
     [ar?"اسم المجموعة (اختياري)":"Group name (optional)", S.groupName||""],
-    [ar?"تاريخ بدء المشروع":"Project start date", S.startDate?fmtDate(S.startDate):fmtDate(new Date().toISOString().slice(0,10))],
+    /* a date the student never entered is not printed as if it were theirs */
+    [ar?"تاريخ بدء المشروع":"Project start date", S.startDate?fmtDate(S.startDate):"________________"],
     [ar?"العام الدراسي":"Academic year", S.year||""]
   ];
   const nameRows=S.members.map((m,i)=>[ar?("اسم الطالب "+(i+1)+" (اختياري)"):("Student "+(i+1)+" (optional)"), S.blankNames?"":(m.name||"")]);
@@ -6093,7 +6118,7 @@ function buildPages(){
   const c5=sec("conclusion")+sec("reflection")+sec("limitations")+sec("appendix"); if(c5) pages.push({cls:"pbreak",html:c5});
   if(indivActive()) S.individual.forEach(m=>{ if(m.text) pages.push({cls:"pbreak",html:
     '<h2>'+esc((ar?"البحث الفردي — ":"Individual section — ")+m.name)+'</h2>'+
-    '<p class="meta" style="text-align:start;font-size:13px">'+esc(m.role)+'</p>'+renderBody(proofread(sanitizeModel(m.text)),citeMap,order)}) });
+    '<p class="meta" style="text-align:start;font-size:13px">'+esc(m.role)+'</p>'+renderBody(blankGaps(proofread(sanitizeModel(m.text))),citeMap,order)}) });
   const imgp=imgPagesHtml(); if(imgp) pages.push(imgp);
   /* the physics paper carries the document's simulator note as its own part */
   try{ if(String(S.subject)==="الفيزياء"){ const _sim=simNoteHtml(ar); if(_sim) pages.push({cls:"pbreak", html:_sim}) } }catch(e){}
@@ -6420,11 +6445,20 @@ function previewPaper(){
   }catch(e){}
   if(!pages) pages=buildPages();
   $("#modalT").textContent = ar?"معاينة الورقة (A4)":"Paper preview (A4)";
+  let _pc=0;
+  try{ _pc=(typeof printPageCount==="function")? printPageCount() : 0 }catch(e){}
   $("#modalB").innerHTML='<div class="note info" style="margin-bottom:12px"><span class="ic"></span><div>'+
     (ar?"دي معاينة المحتوى زي ما هيطلع في الطباعة. عدد الصفحات النهائي وترقيمها بيحددهم المتصفح في نافذة الطباعة."
        :"This previews the content as it will print. Final page count and numbering are set by the browser in the print dialog.")+'</div></div>'+
     '<div class="paperwrap">'+pages.map((p,i)=>'<div class="paper" style="margin-bottom:18px;position:relative">'+p.html+
       '<div style="position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#888;font-family:var(--font-ui)">'+(i+1)+'</div></div>').join("")+'</div>';
+  try{
+    const note=document.querySelector("#modalB .note.info div");
+    if(note && _pc>0){
+      note.textContent = (ar? ("عدد الصفحات المطبوع: "+_pc+" ورقة A4. المعاينة دي هي نفس المستند اللي بيتطبع، ورقم الترقيم النهائي بيحطه المتصفح في نافذة الطباعة.")
+                            : ("Printed page count: "+_pc+" A4 sheets. This preview is the same document that prints; the browser sets the final numbering in the print dialog."));
+    }
+  }catch(e){}
   $("#modal").hidden=false;
 }
 function parseOfficialQs(){
