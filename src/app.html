@@ -2366,6 +2366,10 @@ const AI = {
         if(st===429){
           const wait=(b.retry_after||20)*1000;
           if(b.code==="daily_cap"){
+            /* the allowance is not the service being busy: it is a wall that lifts at midnight UTC,
+               and a nine-second toast that blames nothing is how a student ends up pressing a button
+               that cannot work. Record it and say it where the student is looking. */
+            try{ S.__capHit={cap:b.cap||null, used:b.used||null, day:new Date().toISOString().slice(0,10)}; save(); showCapStrip() }catch(e){}
             try{ toast(LANG==="ar"?"خلصت حصتك من التوليد النهاردة — كمّل بكرة، وشغلك محفوظ.":"Your generation allowance is used up for today — continue tomorrow, your work is saved.",9000) }catch(_){}
           }
           this.stats.busy++; this.emit({type:"busy", wait:wait, provider:"backend"});
@@ -2791,6 +2795,29 @@ function shortFloorLine(){
   return ar
     ? ("التقرير "+w+" كلمة والحد الأدنى "+floor+" — ناقص "+short+" كلمة. مش هيتقال إنه خلص قبل ما يوصلها: اضغط «كمّل الناقص» وهو يكتب الباقي.")
     : ("The report is "+w+" words and the floor is "+floor+" — "+short+" short. It is not called finished until it gets there: press “Write what is missing” and it writes the rest.");
+}
+/* The daily allowance, said plainly and kept on screen: what the limit is, how much was used, and
+   when it lifts. The cap counts against the UTC day, so the reset is midnight UTC in the student's
+   own clock. Nothing here is a guess: the server sends the cap and the used count with the refusal. */
+function capResetLocal(){
+  const now=new Date();
+  const reset=new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()+1, 0, 0, 0));
+  try{ return reset.toLocaleString(LANG==="ar"?"ar-EG":"en-GB", {weekday:"long", hour:"2-digit", minute:"2-digit"}) }catch(e){ return reset.toISOString() }
+}
+function showCapStrip(){
+  if(!S.__capHit) return;
+  const ar=(typeof paperAr==="function")? paperAr() : true;
+  const h=S.__capHit;
+  const old=document.getElementById("capStrip");
+  const el=old||document.createElement("div");
+  el.id="capStrip";
+  el.style.cssText="margin:10px 0;padding:10px 12px;border:1px solid #d98c8c;background:#fdf0f0;border-radius:10px;font-size:13.5px;line-height:1.8";
+  const used=(h.used!==null&&h.used!==undefined)? h.used : "—";
+  const cap=(h.cap!==null&&h.cap!==undefined)? h.cap : (GEN_CFG.daily_cap||200);
+  el.innerHTML='<b>'+(ar
+    ? ("وصلت لحد التوليد اليومي: "+used+" من "+cap+" استدعاء. الحصة بتتجدد "+capResetLocal()+" بتوقيتك. كل اللي اتكتب محفوظ، وبكرة اضغط «ولّد كل الأقسام» وهو هيكمّل من الناقص بس.")
+    : ("You have reached the daily generation limit: "+used+" of "+cap+" calls. It resets "+capResetLocal()+" your time. Everything written is saved; tomorrow press “Generate every section” and it continues from the missing parts only."))+'</b>';
+  if(!old){ const host=document.querySelector("main")||document.body; host.insertBefore(el, host.firstChild) }
 }
 function showShortRunStrip(){
   const old=document.getElementById("runShort");
@@ -4855,6 +4882,8 @@ function genAll(){
   /* the owner may have changed the target since this page was opened */
   try{ loadGenConfig() }catch(e){}
   S.__paused=false; S.__stopped=false; try{ busyStrip(false) }catch(e){}
+  /* yesterday's allowance is not today's: drop the flag when the UTC day has turned */
+  try{ if(S.__capHit && S.__capHit.day && S.__capHit.day!==new Date().toISOString().slice(0,10)){ S.__capHit=null; save(); const cs=document.getElementById("capStrip"); if(cs) cs.remove() } }catch(e){}
   /* NOT stamped yet: batchNeeded() reads the old stamp to tell text written for another project
      from this project's own, and stamping first made every stale section look finished. */
   /* the plan and the deck carry no stamp of their own, so a plan written for an old topic would
