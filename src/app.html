@@ -3071,7 +3071,7 @@ function ctxBlock(){
     S.variables ? "• المتغيرات المستقلة والتابعة كما هي في ورقة المادة: "+S.variables+" — التزم بيها ولا تغيّرها." : "",
     "• عدد أعضاء المجموعة: "+S.group,
     "• حجم التقرير: "+level,
-    hasData ? ("• عند الطالب جدول بيانات ميدانية، وهو بياناته هو: أشِر إليه كـ«الجدول ١»، واستخدم أرقامه زي ما هي بالظبط في النتائج والمناقشة والخاتمة، وممنوع تغييرها أو اختراع رقم غير موجود فيه.\n"+(function(){
+    hasData ? ("• ممنوع تمامًا أي فراغ [بيانات ميدانية] في أي قسم: البيانات موجودة في الجدول ١، فاكتب الأرقام والتفسير منها مباشرة.\n"+"• عند الطالب جدول بيانات ميدانية، وهو بياناته هو: أشِر إليه كـ«الجدول ١»، واستخدم أرقامه زي ما هي بالظبط في النتائج والمناقشة والخاتمة، وممنوع تغييرها أو اختراع رقم غير موجود فيه.\n"+(function(){
         const d=S.data||{}, rows=(d.rows||[]).filter(function(r){ return (r||[]).some(function(c){ return String(c||"").trim() }) });
         const head=(d.headers||[]).map(function(h){ return String(h||"").trim()||"?" }).join(" | ");
         return "  الجدول ١ — "+head+"\n  "+rows.map(function(r){ return (r||[]).map(function(c){ return String(c||"").trim() }).join(" | ") }).join("\n  ");
@@ -3087,7 +3087,7 @@ function ctxBlock(){
     S.variables ? "• Independent and dependent variables exactly as printed on the subject sheet: "+S.variables+" — keep them unchanged." : "",
     "• Group size: "+S.group,
     "• Report size: "+level,
-    hasData ? ("• The student has a field-data table and these are his own readings: refer to it as \u201cTable 1\u201d and use its numbers exactly as given in the results, the discussion and the conclusion. Never change a value or invent one that is not in the table.\n"+(function(){
+    hasData ? ("• Never leave a [field data] gap anywhere: the readings exist in Table 1, so write the numbers and their interpretation from it directly.\n"+"• The student has a field-data table and these are his own readings: refer to it as \u201cTable 1\u201d and use its numbers exactly as given in the results, the discussion and the conclusion. Never change a value or invent one that is not in the table.\n"+(function(){
         const d=S.data||{}, rows=(d.rows||[]).filter(function(r){ return (r||[]).some(function(c){ return String(c||"").trim() }) });
         const head=(d.headers||[]).map(function(h){ return String(h||"").trim()||"?" }).join(" | ");
         return "  Table 1 \u2014 "+head+"\n  "+rows.map(function(r){ return (r||[]).map(function(c){ return String(c||"").trim() }).join(" | ") }).join("\n  ");
