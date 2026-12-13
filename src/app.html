@@ -2989,7 +2989,7 @@ function enIsSchoolDayTopic(){
 }
 function enFindTitle(i){
   const q=enTopicAngles()[i]; if(!q) return null;
-  let s=q.replace(/^(how|what|which|why|when|who|where|in what ways?)\b\s*/i,"").replace(/[?.]+$/,"").trim();
+  let s=q.replace(/[?.]+$/,"").trim();
   if(!s) return null;
   s=s.charAt(0).toUpperCase()+s.slice(1);
   if(s.length>64){ s=s.slice(0,61).replace(/\s+\S*$/,"")+"..." }
@@ -3030,7 +3030,7 @@ function enFormatContext(){
   return [
     "• This is the English subject's official project format: 1. Introduction, 2. Findings (A-E), 3. Recommendations, 4. Conclusion, then a closing note and a footer block that close the project.",
     "• The topic's guiding questions, which the findings answer in order: "+enTopicAngles().map(function(q,i){ return "("+String.fromCharCode(65+i)+") "+q }).join("; ")+".",
-    "• The observations cover the student and six classmates, written as Students A to F.",
+    (enIsSchoolDayTopic()? "• The observations cover the student and six classmates, written as Students A to F." : "• The observations are the student's own and those of the people he asked about this topic."),
     (enIsSchoolDayTopic()? (t1.length? "• Table 1 (commute) — the student's own answers, one row per student: "+t1.join(" ; ") : "• Table 1 (commute) is not filled in yet: do not state any trip times; describe the kinds of answers the table records instead.") : "• No table is printed for this topic."),
     (enIsSchoolDayTopic()? (t2.length? "• Table 2 (phone use) — the student's own answers: "+t2.join(" ; ") : "• Table 2 (phone use) is not filled in yet: do not state any times; describe what the table records instead.") : "• Write the findings as prose about this topic's own points.")
   ].join("\n");
@@ -4132,30 +4132,40 @@ const BATCHES_AR=[
 /* One section per request for the lettered findings: a batch of two came back at about 130 words
    each, under the per-part floor, so the floor retried it and then marked the part failed — that is
    how "A" kept ending up empty while the same part written alone came out fine. */
-const BATCHES_EN=[
-  {id:"e1", ids:["en_intro"],
-   ar:"The introduction opens the topic in the student's own words (daily habits, phone use and time management in a normal school day) and ends at the main research question: How can students make a good daily routine? Name the five guiding questions and the four parts that follow.",
-   en:"The introduction opens the topic in the student's own words (daily habits, phone use and time management in a normal school day) and ends at the main research question: How can students make a good daily routine? Name the five guiding questions and the four parts that follow."},
-  {id:"e2", ids:["en_find"],
-   ar:"Findings opener: one short paragraph saying the student watched his own habits and asked six classmates (Students A to F) the same five questions, so the findings show what usually happens rather than an ideal. Then subsection A on wake-up time and morning consistency: the range of wake-up times, what the steady students do in the same order every morning, what the snooze-and-rush students lose, and how the night before decides the morning. Present simple with clear times.",
-   en:"Findings opener: one short paragraph saying the student watched his own habits and asked six classmates (Students A to F) the same five questions, so the findings show what usually happens rather than an ideal. Then subsection A on wake-up time and morning consistency: the range of wake-up times, what the steady students do in the same order every morning, what the snooze-and-rush students lose, and how the night before decides the morning. Present simple with clear times."},
-  {id:"e3", ids:["en_b"],
-   ar:"B: the ways the six students travel (walking, bus or minibus, family car), roughly how long each trip takes, what changes the time, and one closing sentence that reads Table 1. C: homework timing — the short rest almost everyone needs first, then the three habits in the group (right after resting, split into two blocks, late in the evening) and what each habit does to the evening.",
-   en:"B: the ways the six students travel (walking, bus or minibus, family car), roughly how long each trip takes, what changes the time, and one closing sentence that reads Table 1. C: homework timing — the short rest almost everyone needs first, then the three habits in the group (right after resting, split into two blocks, late in the evening) and what each habit does to the evening."},
-  {id:"e4", ids:["en_d"],
-   ar:"D: phone use for school work (short, task-based, put down afterwards) against leisure and scrolling (longer, no stopping point), with one closing sentence that reads Table 2. E: the time-management improvements the classmates agreed on, as two realistic changes with what each one fixes.",
-   en:"D: phone use for school work (short, task-based, put down afterwards) against leisure and scrolling (longer, no stopping point), with one closing sentence that reads Table 2. E: the time-management improvements the classmates agreed on, as two realistic changes with what each one fixes."},
-  {id:"e5", ids:["en_recs"],
-   ar:"Recommendations: a short numbered list (1, 2, 3 ...) of practical changes that answer the fifth question, each with a short bold title and one or two plain sentences, opening with one sentence that answers the main question in the student's own words. Conclusion: two short paragraphs that wrap up the main takeaway and answer the main question plainly.",
-   en:"Recommendations: a short numbered list (1, 2, 3 ...) of practical changes that answer the fifth question, each with a short bold title and one or two plain sentences, opening with one sentence that answers the main question in the student's own words. Conclusion: two short paragraphs that wrap up the main takeaway and answer the main question plainly."}
-];
-BATCHES_EN.push({id:"e2b", ids:["en_a"], ar:"Subsection A: wake-up time and how consistent the morning routine is, from the student's own table, in the present simple.", en:"Subsection A: wake-up time and how consistent the morning routine is, from the student's own table, in the present simple."});
-BATCHES_EN.push({id:"e3b", ids:["en_c"], ar:"Subsection C: when students do their homework, from the student's own table.", en:"Subsection C: when students do their homework, from the student's own table."});
-BATCHES_EN.push({id:"e4b", ids:["en_e"], ar:"Subsection E: the time-management improvements the classmates agreed on.", en:"Subsection E: the time-management improvements the classmates agreed on."});
-BATCHES_EN.push({id:"e5b", ids:["en_concl"], ar:"The conclusion: a short wrap-up that answers the main question.", en:"The conclusion: a short wrap-up that answers the main question."});
+/* The English section briefs are built from the chosen topic each time they are used. They used to
+   describe the official document's sample project (wake-up times, commute, phone use) as if it were
+   every student's topic, so a reading project came back as a paper about school routines. */
+function enBatchesNow(){
+  const ang=i=>enTopicAngles()[i]||"guiding question "+(i+1);
+  const mq=String(S.mainQuestion||S.topic||"").trim()||"the main question";
+  const tpc=String(S.topic||"").trim()||"the chosen topic";
+  const tbl=enIsSchoolDayTopic();
+  const briefs=[
+    {id:"e1", ids:["en_intro"],
+     en:"The introduction opens this topic in the student's own words — "+tpc+" — and ends at the main research question: "+mq+". It names the topic's own guiding questions ("+enTopicAngles().join("; ")+") and the four parts that follow. Every sentence is about this topic; no content from any other topic appears."},
+    {id:"e2", ids:["en_find"],
+     en:"Findings opener: one short paragraph saying what the student examined for this topic ("+tpc+") and what he compared or observed, so the findings show what actually happens rather than an ideal. Then subsection A, answering this question about the topic: "+ang(0)+"."},
+    {id:"e3", ids:["en_b"],
+     en:"B answers this question about the topic: "+ang(1)+". C answers this question: "+ang(2)+". Both stay on "+tpc+"; no times, trips or habits from another topic appear."},
+    {id:"e4", ids:["en_d"],
+     en:"D answers this question about the topic: "+ang(3)+". E answers this question: "+ang(4)+"."},
+    {id:"e5", ids:["en_recs"],
+     en:"Recommendations: a short numbered list (1, 2, 3 ...) of practical steps that answer the main question ("+mq+") for this topic, each with a short bold title and one or two plain sentences, opening with one sentence that answers the main question in the student's own words. Conclusion: two short paragraphs that wrap up the main takeaway and answer the main question plainly."},
+    {id:"e2b", ids:["en_a"], en:"Subsection A answers this question about the topic: "+ang(0)+", written as complete prose in the present simple."},
+    {id:"e3b", ids:["en_c"], en:"Subsection C answers this question about the topic: "+ang(2)+"."},
+    {id:"e4b", ids:["en_e"], en:"Subsection E answers this question about the topic: "+ang(4)+"."},
+    {id:"e5b", ids:["en_concl"], en:"The conclusion: a short wrap-up that answers the main question ("+mq+") for this topic."}
+  ];
+  if(tbl) briefs[2].en+=" One closing sentence reads Table 1, and subsection D closes by reading Table 2.";
+  briefs.forEach(b=>{ b.ar=b.en });
+  return briefs;
+}
+const BATCHES_EN=[];   /* filled by syncBatches from the chosen topic */
 const BATCHES=[];
 function syncBatches(){
-  const want=isEnglishProject()?BATCHES_EN:BATCHES_AR;
+  let want=BATCHES_AR;
+  if(isEnglishProject()){ const fresh=enBatchesNow(); BATCHES_EN.length=0; fresh.forEach(x=>BATCHES_EN.push(x)); want=BATCHES_EN }
+
   if(BATCHES.length===want.length && BATCHES.length && BATCHES[0].id===want[0].id) return;
   BATCHES.length=0; want.forEach(x=>BATCHES.push(x));
 }
@@ -4756,6 +4766,7 @@ function genSharedOnly(){
 }
 function genOne(id){
   if(!guard()) return;
+  syncBatches();
   const b=BATCHES.find(x=>x.ids.includes(id));
   if(!b) return;
   S.sections[id]={text:(S.sections[id]||{}).text||"",state:"run"}; renderSections();
