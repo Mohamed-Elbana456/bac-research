@@ -2626,8 +2626,8 @@ function topUpJob(id){
   const sec=SECTIONS.find(function(x){ return x.id===id })||{id:id};
   const cur=String((S.sections[id]||{}).text||"");
   const ask=ctxBlock()+"\n\n"+sourceBlock()+"\n\n"+(ar
-    ? "القسم «"+L(sec)+"» من مشروع بحثي مدرسي مكتوب لحد دلوقتي كده:\n---\n"+cur.slice(-1400)+"\n---\nاكتب تكملة لهذا القسم فقط (٣٠٠–٤٠٠ كلمة): تفصيل إضافي وأمثلة مرتبطة بموضوع المشروع والسؤال الرئيسي، بنفس الأسلوب، بدون عنوان جديد وبدون أي مصدر أو رابط أو رقم مخترع. ابدأ مباشرة بالنص."
-    : "The section \u201c"+L(sec)+"\u201d currently reads:\n---\n"+cur.slice(-1400)+"\n---\nWrite only a continuation of this section (300-400 words): more detail and examples tied to the project topic and main question, same style, no new heading, no sources, links or invented numbers. Start straight with the text.");
+    ? "القسم «"+L(sec)+"» من مشروع بحثي مدرسي مكتوب لحد دلوقتي كده:\n---\n"+cur.slice(-1400)+"\n---\nاكتب تكملة لهذا القسم فقط (٣٠٠–٤٠٠ كلمة) مادتها تحليل حقيقي لا حشو: فسّر سبب كل خطوة، وأضف السياق والآثار المترتبة والحدود والاحتمالات البديلة والاستنتاجات الوسيطة، واربطها بموضوع المشروع والسؤال الرئيسي، بنفس الأسلوب، بدون عنوان جديد وبدون أي مصدر أو رابط أو رقم مخترع، وبدون تكرار ما سبق أو جمل عامة. ابدأ مباشرة بالنص."
+    : "The section \u201c"+L(sec)+"\u201d currently reads:\n---\n"+cur.slice(-1400)+"\n---\nWrite only a continuation of this section (300-400 words) of real analysis rather than filler: explain why each step is taken, add the context, the implications, the limits, the alternatives and the intermediate conclusions, tied to the project topic and main question, same style, no repetition of what is already written, no generic sentences, no new heading, no sources, links or invented numbers. Start straight with the text.");
   return {label:(ar?"توسيع — ":"Expand — ")+L(sec),maxTokens:900,
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:function(text){ const prev=(S.sections[id]||{}).text||"";
