@@ -1824,6 +1824,7 @@ async function authBootInner(){
     const me = await API.me();
     SESSION.email = me.student.email; SESSION.owner = !!me.owner; SESSION.ready = true;
     gate.hidden=true;
+    try{ purgeOtherDrafts() }catch(_){}
     try{ var appV=document.getElementById("app"); if(appV) appV.hidden=false }catch(_){}
     const who = document.getElementById("projWho"); if(who) who.textContent = me.student.email;
     /* a reload used to land on the marketing hero even though the student was signed in and had a
@@ -3540,6 +3541,26 @@ function projectSig(){
 }
 function stampProject(){ S.genSig=projectSig() }
 function projectStale(){ return !!(S.genSig && S.genSig!==projectSig()) }
+/* A shared school machine keeps the last student's draft text in localStorage under that student's
+   own key: it can never render for the next person, but it sits on the disk where anyone can open
+   devtools and read it. At boot, and whenever the account changes, every draft key that does not
+   belong to the signed-in account is removed. Signed out, none of them survive. */
+function purgeOtherDrafts(){
+  let me="";
+  try{ me=((JSON.parse(localStorage.getItem("munjez.user")||"null")||{}).email||"").toLowerCase() }catch(e){}
+  const doomed=[];
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i); if(!k) continue;
+      if(!/^munjez\.(test\.)?draft\.v1/.test(k)) continue;
+      const m=/:([^:]*@[^:]*)(?:\.(?:ts|tab))?$/.exec(k);
+      const owner=(m? m[1] : "").toLowerCase();
+      if(!me || owner!==me) doomed.push(k);
+    }
+  }catch(e){ return }
+  doomed.forEach(function(k){ try{ localStorage.removeItem(k) }catch(e){} });
+  return doomed.length;
+}
 function load(){
   /* no account signed in means no draft to read: a stale copy from whoever used this browser
      before must never appear on the sign-in screen */
@@ -7240,6 +7261,7 @@ function bind(){
 (function init(){
   /* boot can never brick the tool: a bad saved state falls back to a clean one and says so */
   let had=false;
+  try{ purgeOtherDrafts() }catch(e){}
   try{ had=load() }
   catch(e){
     try{ localStorage.removeItem(KEY) }catch(x){}
