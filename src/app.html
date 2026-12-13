@@ -647,6 +647,10 @@ html.dark .modal .mbox{background:#161c21;border-color:#242d34}
 
 <div id="authGate" hidden>
   <div class="authcard">
+    <div class="authbrand" style="text-align:center;margin-bottom:14px">
+      <div style="font-size:26px;font-weight:800;letter-spacing:0;color:var(--navy)">مُنجِز <span style="font-size:15px;font-weight:600;color:var(--ink2)">Munjez</span></div>
+      <p class="sub" style="margin:6px 0 0;line-height:1.8">مساعد مشروعات البكالوريا المصرية للصف الثاني الثانوي: بتختار مادتك وموضوعك، والأداة تكتب معاك البحث كامل وتطلعه PDF أو Word جاهز للتسليم.</p>
+    </div>
     <h2 id="authTitle">تسجيل الدخول</h2>
     <p class="sub" id="authSub">ادخل بحسابك علشان تلاقي مشاريعك على أي جهاز.</p>
     <label for="authEmail">الإيميل</label>
@@ -6265,6 +6269,22 @@ function numberEnHeadings(html){
   });
 }
 
+function sourcesPageHtml(ar){
+  const mine=(S.sources||[]).map(function(x){ return String(x||"").trim() }).filter(Boolean);
+  let body="";
+  if(mine.length){
+    const dig=ar?"٠١٢٣٤٥٦٧٨٩":"0123456789";
+    const num=function(i){ return String(i).split("").map(function(c){ return dig[+c] }).join("") };
+    body=mine.map(function(s,i){ return '<p class="src">'+num(i+1)+". "+esc(s)+"</p>" }).join("");
+  }else{
+    body="<p>"+esc(ar?"اكتب مصادرك هنا بخط إيدك: كل مصدر في سطر، بالعنوان والكاتب أو الجهة.":"Write your sources here by hand: one per line, with the title and the author or body.")+"</p>"+
+      '<p class="src">&nbsp;</p><p class="src">&nbsp;</p><p class="src">&nbsp;</p>';
+  }
+  return "<h2>"+esc(ar?"المصادر":"Sources")+"</h2>"+body+
+    '<p class="meta" style="text-align:start;font-size:12.5px;margin-top:10px">'+
+    esc(ar?"الأداة لا تخترع مصادر ولا تضيف واحدة من عندها: اللي مكتوب فوق هو ما كتبه الطالب بنفسه."
+          :"The tool never invents a source: what is written above is what the student entered.")+"</p>";
+}
 function buildPages(){
   if(typeof isEnglishProject==="function" && isEnglishProject()) syncEnSections();
   if(isEnglishProject()){
@@ -6334,6 +6354,10 @@ function buildPages(){
   if(indivActive()) S.individual.forEach(m=>{ if(m.text) pages.push({cls:"pbreak",html:
     '<h2>'+esc((ar?"البحث الفردي — ":"Individual section — ")+m.name)+'</h2>'+
     '<p class="meta" style="text-align:start;font-size:13px">'+esc(m.role)+'</p>'+renderBody(blankGaps(proofread(sanitizeModel(m.text))),citeMap,order)}) });
+  /* The paper ends with the student's own sources. The tool never invents one, so an empty list is
+     printed as ruled lines to write on, with a plain sentence saying whose list it is. No bracket,
+     and nothing here can block the export. */
+  try{ pages.push({cls:"pbreak",html:sourcesPageHtml(ar)}) }catch(e){}
   const imgp=imgPagesHtml(); if(imgp) pages.push(imgp);
   /* the physics paper carries the document's simulator note as its own part */
   try{ if(String(S.subject)==="الفيزياء"){ const _sim=simNoteHtml(ar); if(_sim) pages.push({cls:"pbreak", html:_sim}) } }catch(e){}
