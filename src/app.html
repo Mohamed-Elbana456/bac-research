@@ -3635,11 +3635,20 @@ const PROVENANCE = {
   "English": "official"
 };
 function provOf(subj){ return PROVENANCE[subj] || "community"; }   /* unknown is never called ministry */
+/* The fallback the owner asked for: one line to switch English off the picker and show it as
+   "coming soon" instead of offering a path that is not yet reliable. Flip to true to enable. */
+const EN_COMING_SOON=false;
 function subjectCardsHtml(){
   const ar=LANG==="ar";
   return SUBJECTS.map(s=>{
     const items=KB.officialQuestions[s.ar]||[];
     const on=S.subject===s.ar;
+    if(EN_COMING_SOON && s.ar==="اللغة الإنجليزية"){
+      return '<button class="subjcard soon" disabled data-subj="'+esc(s.ar)+'">'+
+        '<span class="sn">'+esc(ar?s.ar:s.en)+'</span>'+
+        '<span class="sc">'+(ar?"قريب":"coming soon")+'</span>'+
+        '<span class="ss">'+(ar?"بيتظبط دلوقتي، ومش متاح في النسخة دي":"being finished; not available in this version")+'</span></button>';
+    }
     const src=officialSrc(s.ar)||"";
     const _p=provOf(s.ar);
     const kind=(_p==="ministry")?(ar?"أسئلة وزارية":"Ministry questions")
