@@ -47,18 +47,27 @@ _RATE = {}
 _RATE_LOCK = threading.Lock()
 
 
+def _peer_ip(handler):
+    return handler.client_address[0] if handler.client_address else "unknown"
+
+
 def _client_ip(handler):
     """The address to rate-limit by.
 
-    A client can send its own X-Forwarded-For, and the first entry is the one it
-    wrote: taking that let anyone reset the login and signup buckets by faking a
-    header. The rightmost entry is the one the proxy appended for the hop it saw,
-    so that is the one that means something here.
+    A client writes its own X-Forwarded-For, and the FIRST entry is the one it
+    wrote: keying on that let anyone reset the login and signup buckets with a
+    fake header. A proxy appends the address it saw, so the entries on the right
+    are the ones nobody can choose. TRUSTED_PROXY_HOPS says how many of them our
+    own infrastructure added (1 on MARFA); anything further left is ignored, and
+    at 0 the header is ignored completely and only the socket address counts.
     """
+    hops = CONFIG.trusted_proxy_hops
+    if hops <= 0:
+        return _peer_ip(handler)
     parts = [p.strip() for p in (handler.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
-    if parts:
-        return parts[-1]
-    return handler.client_address[0] if handler.client_address else "unknown"
+    if len(parts) >= hops:
+        return parts[-hops]
+    return _peer_ip(handler)
 
 
 def rate_limited(bucket, limit, window):
@@ -78,7 +87,8 @@ def rate_limited(bucket, limit, window):
 
 def rate_response(handler, retry_after=60):
     return json_response(handler, 429, {"error": "too many attempts, wait a moment",
-                                        "code": "rate_limited", "retry_after": retry_after})
+                                        "code": "rate_limited", "retry_after": retry_after,
+                                        "counted_as": _client_ip(handler)})
 
 
 # ---------------------------------------------------------------- helpers
@@ -434,6 +444,19 @@ def handle_generate(handler):
                                  "elapsed_ms": int((time.time() - started) * 1000)})
 
 
+def handle_whoami(handler):
+    """Owner-only diagnostic: the address the limiter keys on, and where it came from."""
+    session = require_owner(handler)
+    if not session:
+        return
+    json_response(handler, 200, {
+        "counted_as": _client_ip(handler),
+        "peer": _peer_ip(handler),
+        "x_forwarded_for": handler.headers.get("X-Forwarded-For") or "",
+        "trusted_proxy_hops": CONFIG.trusted_proxy_hops,
+    })
+
+
 def handle_public_settings(handler):
     """The numbers the page needs to aim at: not secrets, and read on every load
     so an owner change reaches the next run without a redeploy."""
@@ -490,6 +513,8 @@ def _admin_get(handler, parts, query):
             "limits": {k: list(v) for k, v in settings_mod.LIMITS.items()},
             "env_cap": CONFIG.daily_calls,
         })
+    if parts == ["whoami"]:
+        return handle_whoami(handler)
     if parts == ["invites"]:
         return json_response(handler, 200, {"invites": admin_views.list_invites(DB),
                                             "mode": settings_mod.get(DB, "signups_mode")})

@@ -32,6 +32,9 @@ class Config:
         # signups and logins are throttled per IP; the ceiling is here so a test run can
         # raise it without editing the handler
         self.signup_per_hour = _int("SIGNUP_PER_HOUR", 5)
+        # how many X-Forwarded-For entries our own infrastructure appended; 0 ignores the
+        # header entirely and keys on the socket address
+        self.trusted_proxy_hops = _int("TRUSTED_PROXY_HOPS", 1)
         self.workers = _int("GENERATE_WORKERS", 6)
         self.session_days = _int("SESSION_DAYS", 30)
         self.max_body = _int("MAX_BODY_BYTES", 12 * 1024 * 1024)
