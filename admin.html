@@ -19,7 +19,9 @@ input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9p
 .btn{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:11px 18px;font:inherit;cursor:pointer;margin-top:14px}
 .btn.gold{background:var(--gold)}
 .muted{color:var(--muted);font-size:13px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:14px}
+@media (max-width:640px){ main{padding:12px} .card{padding:12px} header{padding:12px 14px} table{font-size:12.5px;min-width:520px} }
 th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
 th{font-size:12px;color:var(--muted);font-weight:600}
 tr.row{cursor:pointer}
@@ -66,23 +68,23 @@ tr.row:hover{background:#faf8f2}
     </div>
     <div class="card">
       <h2 style="margin:0 0 10px;font-size:16px">الطلاب</h2>
-      <table>
+      <div class="tw"><table>
         <thead><tr>
           <th>الطالب</th><th>مشاريع</th><th>الأقسام</th><th>النسبة</th><th>كلمات</th>
           <th>آخر نشاط</th><th>تصديرات</th><th>اليوم</th><th>الحالة</th>
         </tr></thead>
         <tbody id="studentRows"></tbody>
-      </table>
+      </table></div>
       <p class="muted" id="emptyStudents" hidden>مفيش طلاب مسجلين لسه.</p>
     </div>
     <div class="card">
       <h2 style="margin:0 0 6px;font-size:16px">أخطاء الخادم</h2>
       <p class="muted" id="errorsSummary" style="margin:0 0 10px">—</p>
       <div id="errorsFlagged"></div>
-      <table>
+      <div class="tw"><table>
         <thead><tr><th>الوقت</th><th>المسار</th><th>الحالة</th><th>الرسالة</th><th>رقم الطلب</th></tr></thead>
         <tbody id="errorRows"></tbody>
-      </table>
+      </table></div>
       <p class="muted" id="emptyErrors" hidden>مفيش أخطاء متسجلة. ده وضع كويس.</p>
     </div>
   </section>
