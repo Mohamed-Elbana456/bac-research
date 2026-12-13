@@ -6398,7 +6398,20 @@ function doPrint(){
   setTimeout(()=>window.print(),400);
 }
 function previewPaper(){
-  const pages=buildPages(), ar=LANG==="ar";
+  /* The preview used to render buildPages() — page GROUPS, not sheets — so it showed 13 where the
+     print path lays the same content out on 17 sheets. It now renders the exact document that
+     prints, so the count the student sees is the count that comes out. */
+  const ar=LANG==="ar";
+  let pages=null;
+  try{
+    if(typeof buildPrintDoc==="function"){
+      buildPrintDoc();
+      const doc=document.getElementById("printdoc");
+      const nodes=doc?Array.prototype.slice.call(doc.querySelectorAll(".pg")):[];
+      if(nodes.length) pages=nodes.map(function(n){ return {html:n.innerHTML} });
+    }
+  }catch(e){}
+  if(!pages) pages=buildPages();
   $("#modalT").textContent = ar?"معاينة الورقة (A4)":"Paper preview (A4)";
   $("#modalB").innerHTML='<div class="note info" style="margin-bottom:12px"><span class="ic"></span><div>'+
     (ar?"دي معاينة المحتوى زي ما هيطلع في الطباعة. عدد الصفحات النهائي وترقيمها بيحددهم المتصفح في نافذة الطباعة."
