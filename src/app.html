@@ -1680,6 +1680,9 @@ let S = {
   step:1, updated:0
 };
 
+/* the shape a brand-new project starts with, frozen here and copied for every new project:
+   nothing a student typed in the previous project may reach a new one */
+const FRESH_STATE = JSON.parse(JSON.stringify(S));
 const $ = (s,r=document) => r.querySelector(s);
 const $$ = (s,r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -3091,7 +3094,7 @@ function normalizeState(o){
   const d=(o&&typeof o==="object")?o:{};
   const arr=x=>Array.isArray(x)?x:[];
   const str=x=>(typeof x==="string"?x:"");
-  const out=Object.assign({}, S, d);
+  const out=Object.assign({}, JSON.parse(JSON.stringify(FRESH_STATE)), d);
   out.v=1;
   out.members=arr(d.members).filter(m=>m&&typeof m==="object").map(m=>({name:str(m.name),role:str(m.role),roleEn:str(m.roleEn),angle:str(m.angle)}));
   /* A state that carries no members used to inherit the members of whatever project was open
@@ -3100,7 +3103,7 @@ function normalizeState(o){
      with empty names. */
   if(!out.members.length) out.members=JSON.parse(JSON.stringify(DEFAULT_MEMBERS));
   if(!out.members.length) out.members=[{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""}];
-  out.sections=(d.sections&&typeof d.sections==="object"&&!Array.isArray(d.sections))?d.sections:(S.sections||{});
+  out.sections=(d.sections&&typeof d.sections==="object"&&!Array.isArray(d.sections))?d.sections:{};
   Object.keys(out.sections).forEach(k=>{ const st=out.sections[k];
     if(!st||typeof st!=="object"){ delete out.sections[k]; return }
     st.text=str(st.text); if(!st.state) st.state=st.text?"ready":"empty" });
@@ -3108,7 +3111,7 @@ function normalizeState(o){
   ["subject","subjectOther","topic","topicSource","mainQuestion","variables","school","teacher","admin","groupName","year","track","plan","pres","level","startDate","dataCaption"].forEach(k=>{ if(typeof d[k]!=="undefined") out[k]=str(d[k]) });
   if(typeof d.group==="number") out.group=d.group; else if(typeof d.group==="string"&&/^[0-9]+$/.test(d.group)) out.group=+d.group;
   if(!out.group) out.group=5;
-  out.data=(d.data&&typeof d.data==="object"&&!Array.isArray(d.data))?Object.assign({headers:[],rows:[[""]],caption:"",chart:"bar"},d.data):(S.data||{headers:[],rows:[[""]],caption:"",chart:"bar"});
+  out.data=(d.data&&typeof d.data==="object"&&!Array.isArray(d.data))?Object.assign({headers:[],rows:[[""]],caption:"",chart:"bar"},d.data):{headers:["",""],rows:[["",""]],caption:"",chart:"bar"};
   out.data.headers=arr(out.data.headers).map(x=>str(x)); if(!out.data.headers.length) out.data.headers=["",""];
   out.data.rows=arr(out.data.rows).map(r=>arr(r).map(x=>str(x))); if(!out.data.rows.length) out.data.rows=[out.data.headers.map(()=>"")];
   out.officialQs=arr(d.officialQs).map(x=>str(x));
@@ -3116,6 +3119,40 @@ function normalizeState(o){
   out.enGov=str(d.enGov);
   return out;
 }
+/* Fills every field a student can type, then starts a new project exactly the way the button does,
+   and asserts nothing personal survived. Run it from the console, or open the page with
+   ?selfcheck=1 and read the console line. */
+function selfCheckBlankState(){
+  const saved=S, fails=[];
+  try{
+    S=normalizeState({});
+    S.school="مدرسة الاختبار"; S.teacher="معلم الاختبار"; S.admin="إدارة الاختبار";
+    S.groupName="مجموعة الاختبار"; S.startDate="2026-12-13"; S.dataCaption="جدول الاختبار";
+    S.subject="التاريخ"; S.topic="موضوع الاختبار"; S.mainQuestion="سؤال الاختبار";
+    S.variables="متغيرات الاختبار"; S.plan="خطة الاختبار"; S.pres="عرض الاختبار";
+    S.track="أدبي"; S.year="2026 / 2027"; S.subjectOther="مادة الاختبار";
+    S.members=S.members.map((m,i)=>Object.assign({},m,{name:"طالب اختبار "+(i+1)}));
+    S.sections={intro:{text:"نص اختبار",state:"ready"}};
+    S.individual=[{name:"طالب اختبار 1",role:"دور",text:"نص فردي",state:"ready"}];
+    S.data={caption:"جدول الاختبار",headers:["أ","ب"],rows:[["1","2"]],chart:"bar"};
+    const fresh=normalizeState({});
+    [["school",fresh.school],["teacher",fresh.teacher],["admin",fresh.admin],
+     ["groupName",fresh.groupName],["startDate",fresh.startDate],["dataCaption",fresh.dataCaption],
+     ["subject",fresh.subject],["subjectOther",fresh.subjectOther],["topic",fresh.topic],
+     ["mainQuestion",fresh.mainQuestion],["variables",fresh.variables],["plan",fresh.plan],
+     ["pres",fresh.pres],["track",fresh.track]
+    ].forEach(function(pair){ if(String(pair[1]||"").trim()!=="") fails.push(pair[0]+" carried over") });
+    (fresh.members||[]).forEach(function(m,i){ if(String(m.name||"").trim()!=="") fails.push("member "+(i+1)+" name carried over") });
+    if(Object.keys(fresh.sections||{}).some(function(k){ return String(((fresh.sections[k]||{}).text)||"").trim()!=="" })) fails.push("section text carried over");
+    if((fresh.individual||[]).some(function(m){ return String(m.text||"").trim()!=="" })) fails.push("student section text carried over");
+    const rows=(fresh.data&&fresh.data.rows)||[];
+    if(rows.some(function(r){ return (r||[]).some(function(c){ return String(c||"").trim()!=="" }) })) fails.push("field data carried over");
+    if(String((fresh.data&&fresh.data.caption)||"").trim()!=="") fails.push("data caption carried over");
+  }finally{ S=saved }
+  return {ok:fails.length===0, fails:fails};
+}
+window.selfCheckBlankState=selfCheckBlankState;
+
 /* ---------- what belongs to which project ----------
    Nothing here is cached by topic and nothing leaves this browser: the only store is one draft
    slot in localStorage under the key below, holding this student's own project. But a draft can
