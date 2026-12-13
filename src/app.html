@@ -6304,6 +6304,13 @@ function exportGuard(){
     const words=(typeof printedWords==="function")? printedWords() : reportWords();
     /* only the floor blocks: a paper that came out longer than the window is still the student's own work and must stay exportable, so it is warned about with its real numbers and let through */
     if(!isEnglishProject() && (sheets>GEN_CFG.sheets_max || words>GEN_CFG.words_max)){ toast((ar? "تنبيه: الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المدى المتوقع بين "+GEN_CFG.sheets_min+" و"+GEN_CFG.sheets_max+" ورقة وبين "+GEN_CFG.words_min+" و"+GEN_CFG.words_max+" كلمة. التصدير ماشي زي ما هو." : "Note: the printed file is "+sheets+" sheets and "+words+" words; the expected range is "+GEN_CFG.sheets_min+"-"+GEN_CFG.sheets_max+" sheets and "+GEN_CFG.words_min+"-"+GEN_CFG.words_max+" words. The export goes ahead."),11000) }
+    if(isEnglishProject() && words<GEN_CFG.words_min){
+      /* the English paper is judged by its own official format and the word floor, never by the
+         15-17 sheet window, and it must not be told it looks short against a label that is not its own */
+      toast((ar? ("الصيغة الإنجليزية مكتملة بأقسامها الأربعة لما التسعة أقسام تتكتب، والحد الأدنى "+GEN_CFG.words_min+" كلمة. المكتوب دلوقتي "+words+" كلمة — ناقص "+(GEN_CFG.words_min-words)+" كلمة. اضغط «ولّد المشروع» وهيتمل.")
+                : ("The English paper is complete by its own four-part format once all nine parts are written, and the floor is "+GEN_CFG.words_min+" words. It currently has "+words+", "+(GEN_CFG.words_min-words)+" short. Press Generate and it will be lengthened.")),11000);
+      return false;
+    }
     if((!isEnglishProject() && sheets<GEN_CFG.sheets_min) || words<GEN_CFG.words_min){
       toast((ar? "الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المطلوب بين "+GEN_CFG.sheets_min+" و"+GEN_CFG.sheets_max+" ورقة وبين "+GEN_CFG.words_min+" و"+GEN_CFG.words_max+" كلمة. ظبّط الطول قبل التصدير."
               : "The printed file is "+sheets+" sheets and "+words+" words; the range is "+GEN_CFG.sheets_min+"-"+GEN_CFG.sheets_max+" sheets and "+GEN_CFG.words_min+"-"+GEN_CFG.words_max+" words. Adjust the length before exporting."),9000);
@@ -6596,7 +6603,10 @@ function renderAudit(){
   /* the tool never invents a source, so it must not demand one either: the student is told plainly
      that they can add their own sources and that the tool will not make any up */
   if(!isEnglishProject() && !(S.sources||[]).length) todos.push(ar?"مصادرك أنت: ضيفها في «مصادرك (اختياري)» في الإعداد لو عايز التقرير يشير لها — الأداة مش بتخترع مصادر من عندها":"Your own sources: add them under “Your sources (optional)” in Setup if you want the report to cite them — the tool never invents a source");
-  if(isEnglishProject()){ if(words<1200) todos.push(ar?"الطول "+words+" كلمة — الصيغة الرسمية محتاجة الأربع أجزاء كاملة":"Length is "+words+" words; the official format needs all four parts written"); }
+  if(isEnglishProject()){
+    if(words<GEN_CFG.words_min) todos.push(ar?("الطول "+words+" كلمة والحد الأدنى "+GEN_CFG.words_min+" — اضغط «ولّد المشروع» وهيتمل"):("Length is "+words+" words against the "+GEN_CFG.words_min+" floor — press Generate and it will be lengthened"));
+    /* no sheet-window line for English: its format is four parts, and a 15-17 label would read as a failure it can never fix honestly */
+  }
   else if(words<3000) todos.push(ar?"الطول "+words+" كلمة والمطلوب ٣٠٠٠–٥٠٠٠":"Length is "+words+" words; the target is 3000–5000");
   if(gaps) todos.push(ar?"فيه "+gaps+" فراغ بيانات لازم تملاه من عملك":"There are "+gaps+" data gaps to fill from your own work");
   if(unsourced) todos.push(ar?"فيه "+unsourced+" رقم/سنة بلا مصدر — شغّل فحص الدقة":"There are "+unsourced+" figures or years without a source — run the accuracy check");
