@@ -2706,10 +2706,10 @@ function topUpPass(){
   /* The floor matters as much as the ceiling: a paper inside the word range can still print at
      thirteen sheets, and the export guard refuses that. So when the words are in but the sheets are
      short, raise the shared aim a step and go again, up to three steps. */
-  if(printedNow>=17 && printedWords()>=wordFloor()){ S.__topUp=0; save(); return Promise.resolve() }
-  if((sharedBudget()-reportWords())<=60 && printedNow>=15 && printedWords()>=wordFloor()){ S.__topUp=0; save(); return Promise.resolve() }
+  if(printedNow>=17){ S.__topUp=0; save(); return Promise.resolve() }
+  if((sharedBudget()-reportWords())<=60 && printedNow>=15 && printedWords()>=topUpAim()){ S.__topUp=0; save(); return Promise.resolve() }
   const n=(S.__topUp=(S.__topUp||0)+1);
-  if(n>3){ S.__topUp=0; save(); return Promise.resolve() }
+  if(n>4){ S.__topUp=0; save(); return Promise.resolve() }
   if(printedNow<15 && (sharedBudget()-reportWords())<=60){
     S.__aimBoost=Math.min(0.36,(Number(S.__aimBoost)||0)+0.12); save();
   }
@@ -2737,10 +2737,16 @@ function topUpPass(){
    "done" line can only appear once the printed count is really over the floor, or once the passes
    are spent and the run says plainly that it fell short. Nothing here pads: every added word is
    written by the model and kept as part of a real section. */
+/* Where the lengthening pass stops. The floor is the rule; the margin is what makes a normal run
+   land there by writing rather than by luck, so the pass aims at the margin and stops at the sheet
+   ceiling: a paper that has reached 17 sheets has no room left, and the floor is already met long
+   before that. */
+function topUpAim(){ return Math.max(wordFloor(), firstPassAim()) }
 async function reachWordFloor(rounds){
   let n=0;
-  while(n<(rounds||3)){
-    if(printedWords()>=wordFloor()) break;
+  while(n<(rounds||4)){
+    if(printedWords()>=topUpAim()) break;
+    try{ if(printPageCount()>=17) break }catch(e){}
     if(AI.stop || S.__paused || S.__stopped) break;
     n++;
     await topUpPass();
