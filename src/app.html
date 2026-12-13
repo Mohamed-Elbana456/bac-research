@@ -3773,10 +3773,23 @@ function renderKB(){
     '<li>'+(ar?"الموضوع لا يتكرر بين مجموعتين في نفس الفصل.":"The same topic cannot repeat within one class.")+'</li>'+
     '<li>'+(ar?"طالب لوحده في مسار: ينفّذ المشروع فردياً.":"A student alone in a track works solo.")+'</li>'+
     '<li>'+(ar?"استخدام الذكاء الاصطناعي مسموح للوصول لمعلومات موثقة، بلا نسخ مباشر.":"AI use is allowed for documented information, without direct copying.")+'</li></ul></div>');
+  /* The panel has to describe the paper the student is actually getting. The English format is the
+     school's four-part assignment with one research per member: it has no 15-17 sheet window, and
+     telling an English student it does is the kind of wrong that makes the whole tool untrusted. */
+  if(isEnglishProject()){
+    h.push('<div class="kb"><h4>'+(ar?"مواصفات التقرير":"Report spec")+' '+srcChip("format")+'</h4><ul>'+
+      '<li>'+(ar?("الصيغة الإنجليزية: <b>أربعة أجزاء مرقّمة</b> — مقدمة، نتائج بأقسامها من A إلى E، توصيات، خلاصة — ومعاها <b>جدولي مقارنة</b> و<b>بحث فردي لكل عضو</b>.")
+                  :("English format: <b>four numbered parts</b> — introduction, findings A to E, recommendations, conclusion — plus <b>two comparison tables</b> and <b>one individual research per member</b>."))+'</li>'+
+      '<li>'+(ar?("<b>الحد الأدنى "+GEN_CFG.words_min+" كلمة</b> للورقة كلها، والأبحاث الفردية محسوبة فيها.")
+                  :("<b>Floor "+GEN_CFG.words_min+" words</b> for the whole paper, individual researches included."))+'</li>'+
+      '<li>'+(ar?"نافذة ١٥–١٧ ورقة بتاعة إطار الوزارة للمواد التانية، مش بتتطبق على الصيغة الإنجليزية.":"The 15-17 sheet window belongs to the framework report for the other subjects and does not apply to the English format.")+'</li>'+
+      '<li>'+(ar?"الكتابة بالكمبيوتر مسموحة (Word) وطباعة A4.":"Typing in Word and printing on A4 is allowed.")+'</li></ul></div>');
+  } else {
   h.push('<div class="kb"><h4>'+(ar?"مواصفات التقرير":"Report spec")+' '+srcChip("format")+'</h4><ul>'+
     '<li>'+(ar?("<b>"+GEN_CFG.words_min+"–"+GEN_CFG.words_max+" كلمة</b>، أي <b>"+GEN_CFG.sheets_min+"–"+GEN_CFG.sheets_max+" صفحة</b> على ورق A4."):("<b>"+GEN_CFG.words_min+"–"+GEN_CFG.words_max+" words</b>, i.e. <b>"+GEN_CFG.sheets_min+"–"+GEN_CFG.sheets_max+" pages</b> on A4."))+'</li>'+
     '<li>'+(ar?"الكتابة بالكمبيوتر مسموحة (Word) وطباعة A4 — مفيش إلزام بالخط اليدوي.":"Typing in Word and printing on A4 is allowed; handwriting is not required.")+'</li>'+
     '<li>'+(ar?"التوزيع المقترح لمجموعة من ٥: غلاف + فهرس + مقدمة + ١٠ صفحات أبحاث فردية + خلاصة + مراجع.":"Suggested split for 5: cover + index + intro + 10 pages of individual work + conclusion + references.")+'</li></ul></div>');
+  }
   h.push('<div class="kb"><h4>'+(ar?"مواعيد الجلسات":"Session dates")+' '+srcChip("dates")+'</h4><table class="tbl">'+
     KB.sessions.map(s=>'<tr><td class="pct" style="white-space:nowrap">'+s.d+'</td><td>'+L(s)+'</td></tr>').join("")+'</table></div>');
   h.push('<div class="kb"><h4>'+(ar?"المواد والمسارات":"Subjects and tracks")+' '+srcChip("subjects")+'</h4><ul>'+
@@ -6785,7 +6798,7 @@ function exportGuard(){
     const emptyInd=(typeof indivActive==="function" && indivActive())
       ? (S.individual||[]).map(function(m,i){ return {i:i, m:m||{}} })
           .filter(function(x){ return !String(x.m.text||"").trim() })
-          .map(function(x){ return (typeof LANG!=="undefined" && LANG==="ar"?"بحث الطالب ":"Student research ")+(x.i+1)+(x.m.name? (" — "+x.m.name) : "") })
+          .map(function(x){ return (paperAr()?"بحث الطالب ":"Student research ")+(x.i+1)+(x.m.name? (" — "+x.m.name) : "") })
       : [];
     if(emptyInd.length){
       toast((ar? ("التصدير واقف: "+emptyInd.length+" أبحاث فردية لسه فاضية ("+emptyInd.join("، ")+"). اضغط «ولّد كل الأقسام» وهيتملوا، وبعدها اطبع."):
