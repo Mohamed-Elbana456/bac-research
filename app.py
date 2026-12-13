@@ -102,6 +102,7 @@ def require_owner(handler, quiet=False):
 
 
 def read_json(handler):
+    handler.body_read = True
     length = int(handler.headers.get("Content-Length") or 0)
     if length <= 0:
         return {}
@@ -271,9 +272,9 @@ def handle_error_report(handler):
     """A failure pushed in from outside the backend, e.g. the Qureo bot."""
     if not report_key():
         return json_response(handler, 503, {"error": "reporting is not configured", "code": "no_report_key"})
+    body = read_json(handler)
     if not key_ok(handler):
         return json_response(handler, 401, {"error": "bad key", "code": "unauthorized"})
-    body = read_json(handler)
     message = str(body.get("message") or "").strip()
     if not message:
         return json_response(handler, 400, {"error": "message is required", "code": "bad_request"})
@@ -449,6 +450,15 @@ class Handler(BaseHTTPRequestHandler):
                                     (self.__dict__.get("student_id_for_error") or None))
             return json_response(self, 500, {"error": "server error", "detail": str(err)[:300],
                                              "request_id": self.request_id})
+        finally:
+            # a request answered before its body was read leaves bytes in the socket; on a
+            # kept-alive connection those bytes are parsed as the next request, which is
+            # exactly how a POST with a bad key came back 501 every other time
+            try:
+                if not getattr(self, "body_read", False) and int(self.headers.get("Content-Length") or 0) > 0:
+                    self.close_connection = True
+            except Exception:
+                pass
 
     def _serve_admin_page(self):
         page = os.path.join(HERE, "admin.html")
