@@ -5217,7 +5217,7 @@ function docBlocks(){
     [ar?"اسم المدرسة":"School", S.school||""],
     [ar?"الإدارة التعليمية":"Education administration", S.admin||""],
     [ar?"اسم المعلم / المشرف":"Teacher / supervisor", S.teacher||""],
-    [ar?"اسم المجموعة (اختياري)":"Group name (optional)", S.groupName||""],
+    [ar?"اسم المجموعة":"Group name", S.groupName||""],
     [ar?"تاريخ بدء المشروع":"Project start date", fmtDate(startISO)],
     [ar?"العام الدراسي":"Academic year", S.year||""]
   ].concat(S.members.map((m,i)=>[ar?("اسم الطالب "+(i+1)):("Student "+(i+1)), S.blankNames?"":(m.name||"")]))
@@ -6107,7 +6107,7 @@ function buildPages(){
     [ar?"اسم المدرسة":"School", S.school||""],
     [ar?"الإدارة التعليمية":"Education administration", S.admin||""],
     [ar?"اسم المعلم / المشرف":"Teacher / supervisor", S.teacher||""],
-    [ar?"اسم المجموعة (اختياري)":"Group name (optional)", S.groupName||""],
+    [ar?"اسم المجموعة":"Group name", S.groupName||""],
     /* a date the student never entered is not printed as if it were theirs */
     [ar?"تاريخ بدء المشروع":"Project start date", S.startDate?fmtDate(S.startDate):"________________"],
     [ar?"العام الدراسي":"Academic year", S.year||""]
