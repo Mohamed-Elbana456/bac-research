@@ -22,6 +22,7 @@ if HERE not in sys.path:
 
 import admin as admin_views
 import auth
+import errlog
 import projects
 from config import Config
 from db import Db
@@ -306,6 +307,8 @@ def handle_admin(handler, parts, query):
         if not detail:
             return json_response(handler, 404, {"error": "no such student"})
         return json_response(handler, 200, detail)
+    if parts == ["errors"]:
+        return json_response(handler, 200, errlog.summary(DB, limit=50))
     if parts == ["usage"]:
         day = (query.get("day") or [datetime.now(timezone.utc).strftime("%Y-%m-%d")])[0]
         rows = DB.query("SELECT s.email, u.day, u.provider, u.calls, u.tokens FROM usage u "
@@ -326,6 +329,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
         query = parse_qs(parsed.query)
+        # one short id per request, handed to the browser and stored with any error, so a
+        # student can say "it broke, id abc123" and the owner can find that exact request
+        self.request_id = os.urandom(6).hex()
         try:
             if method == "OPTIONS":
                 self.send_response(204)
@@ -372,7 +378,12 @@ class Handler(BaseHTTPRequestHandler):
             return json_response(self, 400, {"error": str(err)[:200]})
         except Exception as err:  # noqa: BLE001
             traceback.print_exc()
-            return json_response(self, 500, {"error": "server error", "detail": str(err)[:300]})
+            # stored, not just printed: MARFA's log disappears with the build dir, and an
+            # error a student hits must still be there tomorrow with its request id
+            errlog.record_exception(DB, self.request_id, path, method, err,
+                                    (self.__dict__.get("student_id_for_error") or None))
+            return json_response(self, 500, {"error": "server error", "detail": str(err)[:300],
+                                             "request_id": self.request_id})
 
     def _serve_admin_page(self):
         page = os.path.join(HERE, "admin.html")
@@ -416,6 +427,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def end_headers(self):
         cors_headers(self)
+        rid = self.__dict__.get("request_id")
+        if rid:
+            self.send_header("X-Request-Id", rid)
+            self.send_header("Access-Control-Expose-Headers", "X-Request-Id")
         super().end_headers()
 
 

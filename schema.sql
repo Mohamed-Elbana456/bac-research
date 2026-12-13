@@ -74,3 +74,17 @@ CREATE TABLE IF NOT EXISTS key_state (
   day_calls INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (provider, key_label)
 );
+
+CREATE TABLE IF NOT EXISTS errors (
+  id TEXT PRIMARY KEY,
+  ts TEXT NOT NULL,
+  request_id TEXT NOT NULL,
+  route TEXT NOT NULL,
+  method TEXT NOT NULL,
+  status INTEGER NOT NULL,
+  message TEXT NOT NULL,
+  detail TEXT,
+  student_id TEXT
+);
+CREATE INDEX IF NOT EXISTS errors_ts ON errors(ts);
+CREATE INDEX IF NOT EXISTS errors_route ON errors(route, message);

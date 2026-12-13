@@ -73,6 +73,16 @@ tr.row:hover{background:#faf8f2}
       </table>
       <p class="muted" id="emptyStudents" hidden>مفيش طلاب مسجلين لسه.</p>
     </div>
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">أخطاء الخادم</h2>
+      <p class="muted" id="errorsSummary" style="margin:0 0 10px">—</p>
+      <div id="errorsFlagged"></div>
+      <table>
+        <thead><tr><th>الوقت</th><th>المسار</th><th>الحالة</th><th>الرسالة</th><th>رقم الطلب</th></tr></thead>
+        <tbody id="errorRows"></tbody>
+      </table>
+      <p class="muted" id="emptyErrors" hidden>مفيش أخطاء متسجلة. ده وضع كويس.</p>
+    </div>
   </section>
 
   <section id="studentView" hidden>
@@ -142,10 +152,35 @@ tr.row:hover{background:#faf8f2}
         '</tr>';
       }).join("");
       $("#emptyStudents").hidden = students.length > 0;
+      loadErrors();
     }).catch(function(e){
       if(e.status === 401 || e.status === 403){ token = ""; localStorage.removeItem("munjez.admin.token"); show("loginView") }
       else { $("#loginErr").textContent = e.message; $("#loginErr").hidden = false }
     });
+  }
+
+  /* Errors the server stored. A repeat, or an error on a route that stops a run, is shown
+     first and in red: an error feed that reads like a log gets skipped. */
+  function loadErrors(){
+    api("/api/admin/errors").then(function(j){
+      var flagged = j.flagged || [], recent = j.recent || [];
+      $("#errorsSummary").textContent = "إجمالي " + (j.total || 0) + " خطأ، النهاردة " + (j.today || 0)
+        + (flagged.length ? " — في " + flagged.length + " خطأ محتاج انتباه" : "");
+      $("#errorsFlagged").innerHTML = flagged.map(function(g){
+        return '<p style="margin:0 0 6px;padding:8px 10px;border-radius:8px;background:#fdecec;color:#8a1c1c">'
+          + '<b dir="ltr">' + esc(g.route) + '</b> — ' + esc(g.reasons.join(" · "))
+          + '<br><span dir="ltr">' + esc(g.message) + '</span>'
+          + '<br><span class="muted">آخر مرة ' + esc(when(g.last_seen)) + ' · رقم الطلب <span dir="ltr">' + esc(g.last_request_id) + '</span></span></p>';
+      }).join("");
+      $("#errorRows").innerHTML = recent.map(function(e){
+        return '<tr><td class="muted">' + esc(when(e.ts)) + '</td>'
+          + '<td dir="ltr">' + esc(e.method + " " + e.route) + '</td>'
+          + '<td>' + esc(e.status) + '</td>'
+          + '<td dir="ltr">' + esc(String(e.message || "").slice(0, 120)) + '</td>'
+          + '<td dir="ltr">' + esc(e.request_id) + '</td></tr>';
+      }).join("");
+      $("#emptyErrors").hidden = recent.length > 0;
+    }).catch(function(){});
   }
 
   function loadStudent(id){
