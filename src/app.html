@@ -3184,6 +3184,9 @@ function projectSig(){
 function stampProject(){ S.genSig=projectSig() }
 function projectStale(){ return !!(S.genSig && S.genSig!==projectSig()) }
 function load(){
+  /* no account signed in means no draft to read: a stale copy from whoever used this browser
+     before must never appear on the sign-in screen */
+  try{ if(!localStorage.getItem("munjez.user")) return false }catch(e){ return false }
   try{ const raw=localStorage.getItem(KEY); if(!raw) return false;
     const d=JSON.parse(raw); if(!d||d.v!==1) return false; S=normalizeState(d);
     /* a draft written before this build carries no stamp: adopt its own project instead of
