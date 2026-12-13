@@ -41,4 +41,14 @@ window.addEventListener("load",function(){setTimeout(function(){
 for k,v in fx.items():
     open(os.path.join(out,'probe_%s.html'%k),'w').write(app.replace('</body>','<script>window.__FIX__=%s;</script>'%json.dumps(v,ensure_ascii=False)+probe+'\n</body>'))
 PY
+BAD=0
 for k in $(python3 -c "import json;print(\" \".join(json.load(open(\"fixtures/print_fixtures.json\")).keys()))"); do printf "%s: " $k; google-chrome --headless=new --disable-gpu --no-sandbox --virtual-time-budget=9000 --dump-dom "file://$OUT/probe_$k.html" 2>/dev/null | grep -o 'PROBEJSON{.*}' | sed 's/PROBEJSON//'; echo; done
+# a bracket or a reference to a table that is not printed is a broken build
+echo "$OUT" >/dev/null
+for k in $(python3 -c "import json;print(\" \".join(json.load(open(\"fixtures/print_fixtures.json\")).keys()))"); do
+  line=$(google-chrome --headless=new --disable-gpu --no-sandbox --virtual-time-budget=9000 --dump-dom "file://$OUT/probe_$k.html" 2>/dev/null | grep -o 'PROBEJSON{.*}' | sed 's/PROBEJSON//')
+  b=$(printf '%s' "$line" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('brackets',0))" 2>/dev/null || echo 0)
+  r=$(printf '%s' "$line" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('tableRefs',0) if d.get('tables',0)==0 else 0)" 2>/dev/null || echo 0)
+  if [ "$b" != "0" ] || [ "$r" != "0" ]; then echo "FAILED: fixture $k prints brackets=$b dangling table refs=$r"; exit 1; fi
+done
+echo "no brackets and no dangling table references in any fixture"

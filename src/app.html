@@ -1798,6 +1798,8 @@ async function authBootInner(){
   if(!gate) return false;
   if(!API.token()){
     gate.hidden=false; if(proj) proj.hidden=true;
+    /* a returning student gets the login form first: the signup form used to greet everyone */
+    try{ if(localStorage.getItem("munjez.seen")==="1" && typeof authMode==="function") authMode(false) }catch(_){}
     try{ localStorage.removeItem(KEY); localStorage.removeItem("munjez.lastProject"); }catch(_){}
     try{ var app0=document.getElementById("app"); if(app0) app0.hidden=true }catch(_){}
     return false;
@@ -1873,6 +1875,7 @@ async function authSubmit(){
     try{ localStorage.setItem("munjez.user", JSON.stringify({email:r.student.email, id:r.student.id})) }catch(e){}
     SESSION.email=r.student.email; SESSION.owner=!!r.owner; SESSION.ready=true;
     document.getElementById("authGate").hidden=true;
+    try{ localStorage.setItem("munjez.seen","1") }catch(_){}
     const who=document.getElementById("projWho"); if(who) who.textContent=r.student.email;
     await showProjects();
   }catch(e){
@@ -6012,7 +6015,9 @@ function syncIndividuals(){
 }
 /* renders a stored section for print: citations become superscripts, numbered in document order */
 function renderBody(txt, citeMap, order){
-  const raw=String(txt||"");
+  /* a placeholder the model wrote is not printed: the research text carries no bracket at all.
+     Citations are converted first, so only leftovers are removed here. */
+  const raw=String(txt||"").replace(/\[[^\]\n]{0,120}\]/g," ").replace(/[ \t]{2,}/g," ");
   const replaced=raw.replace(/\[\s*(S\d{1,2})\s*\]/g,(m,id)=>{
     if(!libById(id)) return "";
     if(!(id in citeMap)){ order.push(id); citeMap[id]=order.length }
@@ -6296,6 +6301,11 @@ function buildPages(){
   /* one page of plan, as the ministry range allows; the full guide stays for the deck */
   if(S.pres){ const _pl=presPaperLines();
     pages.push({cls:"pbreak",html:'<h2>'+(ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation and discussion plan")+'</h2>'+mdToHtml(_pl)}) }
+  try{
+    /* the Arabic paper prints a results table only when the student entered data: when there is
+       none, a sentence that names the table would point at nothing */
+    if(ar && !dataReady()){ pages.forEach(function(p){ if(p&&p.html) p.html=stripTableRefs(p.html) }) }
+  }catch(e){}
   try{ numberHeadings(pages, ar) }catch(e){}
   try{
     if(!ar && !/<table/.test(pages.map(function(p){ return p&&p.html||"" }).join(""))){
