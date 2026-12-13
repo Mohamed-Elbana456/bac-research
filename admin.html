@@ -461,7 +461,7 @@ tr.row:hover{background:#faf8f2}
           return '<div style="margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:10px">' +
             '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
             '<b>' + esc(p.name || "بدون اسم") + '</b>' +
-            '<span class="muted">' + p.progress.sections_done + '/' + p.progress.sections_total + ' قسم — ' + p.progress.words + ' كلمة</span>' +
+            '<span class="muted">' + p.progress.sections_done + '/' + p.progress.sections_total + ' قسم — ' + p.progress.words + ' كلمة (أقسام التقرير المشتركة فقط، من غير الأبحاث الفردية والملاحق)</span>' +
             '<button class="btn sm ghost" data-proj="' + esc(p.project_id) + '">افتح واقرا</button>' +
             '<button class="btn sm danger" data-projdel="' + esc(p.project_id) + '">احذف</button>' +
             '</div>' +
@@ -581,7 +581,7 @@ tr.row:hover{background:#faf8f2}
       $("#projectHead").innerHTML = '<h2 style="margin:0 0 6px;font-size:17px">' + esc(p.name || p.topic || "مشروع") + '</h2>' +
         '<p class="muted" dir="auto">الطالب: <span dir="ltr">' + esc((j.student || {}).email || "") + '</span> — المادة: ' + esc(p.subject || "—") +
         ' — الموضوع: ' + esc(p.topic || "—") + '</p>' +
-        '<p class="muted">' + (p.progress ? (p.progress.sections_done + "/" + p.progress.sections_total + " قسم — " + p.progress.words + " كلمة") : "") +
+        '<p class="muted">' + (p.progress ? (p.progress.sections_done + "/" + p.progress.sections_total + " قسم — " + p.progress.words + " كلمة (أقسام التقرير المشتركة فقط)") : "") +
         ' — نسخة ' + esc(p.version) + ' — آخر تحديث ' + when(p.updated_at) + (p.deleted ? ' — <span class="pill bad">محذوف</span>' : '') + '</p>' +
         '<div class="acts"><button class="btn sm ghost" id="projJson">نزّل JSON المشروع</button></div>';
       $("#projectBody").innerHTML = '<h3 style="margin:0 0 10px;font-size:15px">محتوى المشروع</h3>' +

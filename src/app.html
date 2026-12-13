@@ -1934,6 +1934,9 @@ function pushProject(force){
         SESSION.projectId=made.project.id; SESSION.version=made.project.version||1;
         try{ localStorage.setItem("munjez.lastProject", SESSION.projectId) }catch(e){}
       }
+      /* a project created from "مشروع جديد" is named that until a topic exists; the server keeps a
+         non-empty name, so the topic replaces the placeholder instead of leaving an empty twin */
+      if(String(S.topic||"").trim()) S.projectName=projectName();
       const payload=JSON.parse(JSON.stringify(S));
       const r=await API.save(SESSION.projectId, payload, SESSION.version||1);
       SESSION.version=r.version;
@@ -2568,6 +2571,9 @@ function finalFloorSweep(){
   const shortSecs=[];
   (SECTIONS||[]).forEach(s=>{ if(s.auto) return; const st=S.sections[s.id];
     if(!st || !String(st.text||"").trim()) return;
+    /* the frame written while there is no data table is not a result to be lengthened or rebuilt:
+       rebuilding it is what handed those three sections back to the model */
+    if(st.scaffold) return;
     /* a part already built from the project material is left alone: rebuilding it again and again
        is what kept one appendix cycling forever. It is short by design, and the guide names it. */
     if(st.rebuilt) return;
@@ -2617,6 +2623,7 @@ function topUpPass(){
   const cands=ids.filter(function(id){
     const st=S.sections[id]; if(!st) return false;
     const t=String(st.text||"").trim(); if(!t) return false;
+    if(st.scaffold) return false;   /* a frame is filled by the student, not expanded by the model */
     if(st.state==="err"||st.state==="run"||st.rebuilt) return false;
     return wordCount(t) < Math.round(per*1.25);
   }).sort(function(a,b){ return wordCount(S.sections[a].text)-wordCount(S.sections[b].text) });
@@ -2645,7 +2652,7 @@ function ensureGuideAfterRun(){
 function nameUnfinishedParts(){
   const ar=LANG==="ar";
   const words=(t)=>String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0;
-  const badSecs=SECTIONS.filter(x=>!x.auto && words((S.sections[x.id]||{}).text)<120 && ["err","empty",""].indexOf((S.sections[x.id]||{}).state)>=0 && !Q.jobs.some(j=>j.state==="wait"&&j.ids&&j.ids.indexOf(x.id)>=0));
+  const badSecs=SECTIONS.filter(x=>!x.auto && !((S.sections[x.id]||{}).scaffold) && words((S.sections[x.id]||{}).text)<120 && ["err","empty",""].indexOf((S.sections[x.id]||{}).state)>=0 && !Q.jobs.some(j=>j.state==="wait"&&j.ids&&j.ids.indexOf(x.id)>=0));
   const badStud=indivActive()? S.individual.map((m,i)=>({m,i})).filter(o=>words(o.m.text)<INDIV_FLOOR && o.m.state!=="empty") : [];
   badSecs.forEach(x=>{ if(S.sections[x.id]) S.sections[x.id].state="err" });
   badStud.forEach(o=>{ S.individual[o.i]=Object.assign({},o.m,{state:"err"}) });
@@ -3733,6 +3740,11 @@ function renderSections(){
          : "Official format: Introduction · Findings A-E · Recommendations · Conclusion, then the note and the footer")
     : (total? total+" "+t("words")+" — ":"")+(ar?"المطلوب رسميًا ٣٠٠٠–٥٠٠٠ كلمة للتقرير النهائي (صفحة ٧ من ٢١) + حوالي صفحتين لكل طالب (صفحة ١٠)":"Official: 3,000–5,000 words for the final report (p.7 of 21) plus about two pages per student (p.10)");
   const gp=$("#genProg"), gb=$("#genProgBar");
+  /* say what this number counts, and say the same on the owner's side: the panel number counts the
+     shared report sections only, this one counts everything that prints */
+  if(gp){ const _w0=(typeof printedWords==="function")? printedWords() : reportWords();
+    try{ gp.title = (ar? "الرقم ده بيعد كل اللي بيتطبع: الأقسام المشتركة + الأبحاث الفردية + الملاحق. رقم لوحة المالك بيعد الأقسام المشتركة بس."
+                          : "This number counts everything that prints: shared sections + student sections + annexes. The owner panel counts the shared sections only.") }catch(e){} }
   if(gp){ const _w=(typeof printedWords==="function")? printedWords() : reportWords(), _b=wordBudget();
     /* the English subject is the school's own short assignment, which has no 3,000-5,000 window,
        so the counter must not tell that student they are short of a target that does not apply */
@@ -3741,7 +3753,8 @@ function renderSections(){
       : (ar ? (" \u2014 "+_w+" \u0643\u0644\u0645\u0629 \u0645\u0646 "+_b.min+"\u2013"+_b.max) : (" \u2014 "+_w+" words of "+_b.min.toLocaleString()+"\u2013"+_b.max.toLocaleString()));
     gp.textContent = (ar
       ? (done? (done+" \u0645\u0646 "+all+" \u0623\u0642\u0633\u0627\u0645 \u0627\u062a\u0643\u062a\u0628\u062a") : "\u0644\u0633\u0647 \u0645\u0641\u064a\u0634 \u062d\u0627\u062c\u0629 \u0627\u062a\u0643\u062a\u0628\u062a \u2014 \u0627\u0636\u063a\u0637 \u00ab\u0648\u0644\u0651\u062f \u0643\u0644 \u0627\u0644\u0623\u0642\u0633\u0627\u0645\u00bb")
-      : (done? (done+" of "+all+" sections written") : "Nothing written yet \u2014 press \u201cGenerate every section\u201d")) + _wt;
+      : (done? (done+" of "+all+" sections written") : "Nothing written yet \u2014 press \u201cGenerate every section\u201d")) + _wt
+      + (ar ? " (شاملة الأبحاث الفردية والملاحق)" : " (including student sections and annexes)");
   }
   if(gb) gb.style.width = (all? Math.round(done/all*100):0)+"%";
   try{ renderRebuiltNotice() }catch(e){}
