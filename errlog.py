@@ -31,14 +31,14 @@ def recent_hits(db, route, message, seconds=600):
         return 0
 
 
-def record(db, request_id, route, method, status, message, detail=None, student_id=None):
+def record(db, request_id, route, method, status, message, detail=None, student_id=None, source="server"):
     """Store one error. Never raise: a broken error log must not break a request."""
     try:
         detail = (detail or "")[:8000]
-        db.exec("INSERT INTO errors (id, ts, request_id, route, method, status, message, detail, student_id) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        db.exec("INSERT INTO errors (id, ts, request_id, route, method, status, message, detail, student_id, source) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (request_id, _now(), request_id, route, method, int(status or 500),
-                 str(message or "")[:600], detail, student_id))
+                 str(message or "")[:600], detail, student_id, source))
         return True
     except Exception:
         try:
@@ -58,6 +58,29 @@ def _is_stopping(route, status):
     if int(status or 500) < 500:
         return False
     return any(route.startswith("/api/" + r.strip("/")) or route == r for r in STOPPING_ROUTES)
+
+
+def since(db, cursor=None, limit=200):
+    """Errors newer than a cursor, oldest first, so a poller can keep its place.
+
+    The cursor is the last id it saw: ids are random hex, so ordering is by ts and
+    then by id, and the tuple (ts, id) is what the caller passes back.
+    """
+    limit = max(1, min(int(limit or 200), 500))
+    if cursor:
+        parts = str(cursor).split("|", 1)
+        ts = parts[0]
+        last_id = parts[1] if len(parts) > 1 else ""
+        rows = db.query("SELECT id, ts, request_id, route, method, status, message, detail, student_id, source "
+                        "FROM errors WHERE (ts > ?) OR (ts = ? AND id > ?) ORDER BY ts ASC, id ASC LIMIT ?",
+                        (ts, ts, last_id, limit))
+    else:
+        rows = db.query("SELECT id, ts, request_id, route, method, status, message, detail, student_id, source "
+                        "FROM errors ORDER BY ts ASC, id ASC LIMIT ?", (limit,))
+    next_cursor = None
+    if rows:
+        next_cursor = "%s|%s" % (rows[-1]["ts"], rows[-1]["id"])
+    return {"cursor": next_cursor, "count": len(rows), "errors": rows}
 
 
 def summary(db, hours=24, limit=50):

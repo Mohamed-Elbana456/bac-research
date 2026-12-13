@@ -6,6 +6,7 @@ place where every model call goes so the free keys can be pooled and rotated.
 It runs on MARFA as a Python project (Procfile -> python3 -u server/app.py) and
 on a laptop with no setup beyond `python3 server/app.py`.
 """
+import hmac
 import json
 import os
 import re
@@ -22,7 +23,6 @@ if HERE not in sys.path:
 
 import admin as admin_views
 import auth
-import alerting
 import errlog
 import projects
 from config import Config
@@ -88,13 +88,15 @@ def require_student(handler):
     return session
 
 
-def require_owner(handler):
+def require_owner(handler, quiet=False):
     session = session_of(handler)
     if not session:
-        json_response(handler, 401, {"error": "sign in first", "code": "unauthorized"})
+        if not quiet:
+            json_response(handler, 401, {"error": "sign in first", "code": "unauthorized"})
         return None
     if (session["email"] or "").lower() != CONFIG.owner_email:
-        json_response(handler, 403, {"error": "owner only", "code": "forbidden"})
+        if not quiet:
+            json_response(handler, 403, {"error": "owner only", "code": "forbidden"})
         return None
     return session
 
@@ -232,6 +234,57 @@ def handle_project(handler, project_id, method, sub=None):
     return json_response(handler, 405, {"error": "method not allowed"})
 
 
+REPORT_KEY_ENV = "ERROR_REPORT_KEY"
+
+
+def report_key():
+    return (os.environ.get(REPORT_KEY_ENV) or "").strip()
+
+
+def key_ok(handler):
+    """The shared secret, compared without leaking its length or prefix by timing."""
+    want = report_key()
+    if not want:
+        return False
+    got = (handler.headers.get("X-Error-Key") or "").strip()
+    if not got or len(got) != len(want):
+        return False
+    return hmac.compare_digest(got, want)
+
+
+def handle_error_feed(handler, query):
+    """New errors since a cursor, for a poller that acts on them.
+
+    Authenticated either as the owner (a normal session token) or with the shared
+    secret in X-Error-Key, so a watcher needs no student or owner password.
+    """
+    if not (key_ok(handler) or require_owner(handler, quiet=True)):
+        return json_response(handler, 401, {"error": "authentication required", "code": "unauthorized"})
+    since = (query.get("since") or [""])[0]
+    limit = (query.get("limit") or ["200"])[0]
+    payload = errlog.since(DB, since or None, limit)
+    payload["server_time"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return json_response(handler, 200, payload)
+
+
+def handle_error_report(handler):
+    """A failure pushed in from outside the backend, e.g. the Qureo bot."""
+    if not report_key():
+        return json_response(handler, 503, {"error": "reporting is not configured", "code": "no_report_key"})
+    if not key_ok(handler):
+        return json_response(handler, 401, {"error": "bad key", "code": "unauthorized"})
+    body = read_json(handler)
+    message = str(body.get("message") or "").strip()
+    if not message:
+        return json_response(handler, 400, {"error": "message is required", "code": "bad_request"})
+    rid = str(body.get("request_id") or "").strip() or os.urandom(6).hex()
+    errlog.record(DB, rid, str(body.get("route") or "external")[:200], str(body.get("method") or "POST")[:10],
+                  int(body.get("status") or 500), message,
+                  str(body.get("detail") or "")[:8000], body.get("student_id"),
+                  source=str(body.get("source") or "external")[:40])
+    return json_response(handler, 201, {"ok": True, "request_id": rid})
+
+
 def self_request_id(handler):
     return getattr(handler, "request_id", "") or ""
 
@@ -276,9 +329,8 @@ def handle_generate(handler):
                                             "capacity": POOL.snapshot(), "queue": QUEUE.snapshot()})
     except Exception as err:  # noqa: BLE001
         traceback.print_exc()
-        # a student's run stopped here: the owner gets a message, not a line in a log
+        # a student's run stopped here, so it is stored with the id the browser was given
         errlog.record_exception(DB, self_request_id(handler), "/api/generate", "POST", err, student_id)
-        alerting.generate_failed(self_request_id(handler), student_id, "%s: %s" % (type(err).__name__, err))
         return json_response(handler, 502, {"error": str(err)[:300], "code": "provider_error",
                                             "retry_after": 10, "request_id": self_request_id(handler)})
     POOL.record_usage(DB, student_id, result["provider"].split("/")[0], result.get("tokens") or 0)
@@ -374,6 +426,10 @@ class Handler(BaseHTTPRequestHandler):
                 return json_response(self, 200, {"capacity": POOL.snapshot(), "queue": QUEUE.snapshot()})
             if parts == ["generate"] and method == "POST":
                 return handle_generate(self)
+            if parts == ["errors", "feed"] and method == "GET":
+                return handle_error_feed(self, query)
+            if parts == ["errors", "report"] and method == "POST":
+                return handle_error_report(self)
             if parts == ["projects"] and method in ("GET", "POST"):
                 return handle_projects(self, method)
             if len(parts) >= 2 and parts[0] == "projects":
@@ -391,12 +447,6 @@ class Handler(BaseHTTPRequestHandler):
             # error a student hits must still be there tomorrow with its request id
             errlog.record_exception(DB, self.request_id, path, method, err,
                                     (self.__dict__.get("student_id_for_error") or None))
-            # the owner hears about it himself; a repeat becomes a second, louder message
-            alerting.error(self.request_id, path, method,
-                           "%s: %s" % (type(err).__name__, err), datetime.now(timezone.utc).isoformat(timespec="seconds"))
-            hits = errlog.recent_hits(DB, path, "%s: %s" % (type(err).__name__, err)[:600], 600)
-            if hits >= 3:
-                alerting.repeats(path, "%s: %s" % (type(err).__name__, err), hits)
             return json_response(self, 500, {"error": "server error", "detail": str(err)[:300],
                                              "request_id": self.request_id})
 

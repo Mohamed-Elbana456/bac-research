@@ -84,7 +84,8 @@ CREATE TABLE IF NOT EXISTS errors (
   status INTEGER NOT NULL,
   message TEXT NOT NULL,
   detail TEXT,
-  student_id TEXT
+  student_id TEXT,
+  source TEXT NOT NULL DEFAULT 'server'
 );
 CREATE INDEX IF NOT EXISTS errors_ts ON errors(ts);
 CREATE INDEX IF NOT EXISTS errors_route ON errors(route, message);
