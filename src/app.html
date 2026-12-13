@@ -1774,6 +1774,10 @@ const SESSION = { projectId:"", version:0, email:"", owner:false, ready:false };
 let pushTimer=null, pushBusy=false, pushAgain=false;
 
 async function authBoot(){
+  window.__projectReady=false;
+  try{ return await authBootInner() } finally { window.__projectReady=true }
+}
+async function authBootInner(){
   const gate = document.getElementById("authGate");
   const proj = document.getElementById("projGate");
   if(!gate) return false;
@@ -1795,6 +1799,15 @@ async function authBoot(){
       const last = localStorage.getItem("munjez.lastProject");
       if(last){ await openProject(last); return true }
     }catch(_){}
+    if(S.started){
+      /* a draft on this machine with no remembered project: adopt the account's newest project
+         instead of letting the first save create a second one */
+      try{
+        const list=await API.projects();
+        const first=(list.projects||[])[0];
+        if(first){ await openProject(first.id); return true }
+      }catch(_){}
+    }
     if(!S.started){ try{ await showProjects() }catch(_){} }
     return true;
   }catch(e){
@@ -1925,6 +1938,9 @@ function projectName(){
 }
 function pushProject(force){
   if(!API.token()) return;
+  /* never create a project before the boot has worked out which project this page is: the draft
+     restored from this browser used to look like new work and the first save forked a duplicate */
+  if(!SESSION.projectId && !window.__projectReady) return;
   if(!SESSION.projectId && !hasRealWork()) return;
   clearTimeout(pushTimer);
   const run=async function(){
