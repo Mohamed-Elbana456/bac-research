@@ -20,6 +20,17 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def recent_hits(db, route, message, seconds=600):
+    """How many times this exact route+message has happened in the window."""
+    since = datetime.now(timezone.utc).timestamp() - seconds
+    try:
+        row = db.one("SELECT COUNT(*) AS n FROM errors WHERE route = ? AND message = ? AND ts >= ?",
+                     (route, message, datetime.utcfromtimestamp(since).isoformat(timespec="seconds")))
+        return int((row or {}).get("n") or 0)
+    except Exception:
+        return 0
+
+
 def record(db, request_id, route, method, status, message, detail=None, student_id=None):
     """Store one error. Never raise: a broken error log must not break a request."""
     try:

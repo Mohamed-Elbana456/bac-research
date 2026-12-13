@@ -22,6 +22,7 @@ if HERE not in sys.path:
 
 import admin as admin_views
 import auth
+import alerting
 import errlog
 import projects
 from config import Config
@@ -231,6 +232,10 @@ def handle_project(handler, project_id, method, sub=None):
     return json_response(handler, 405, {"error": "method not allowed"})
 
 
+def self_request_id(handler):
+    return getattr(handler, "request_id", "") or ""
+
+
 def handle_generate(handler):
     session = require_student(handler)
     if not session:
@@ -271,7 +276,11 @@ def handle_generate(handler):
                                             "capacity": POOL.snapshot(), "queue": QUEUE.snapshot()})
     except Exception as err:  # noqa: BLE001
         traceback.print_exc()
-        return json_response(handler, 502, {"error": str(err)[:300], "code": "provider_error", "retry_after": 10})
+        # a student's run stopped here: the owner gets a message, not a line in a log
+        errlog.record_exception(DB, self_request_id(handler), "/api/generate", "POST", err, student_id)
+        alerting.generate_failed(self_request_id(handler), student_id, "%s: %s" % (type(err).__name__, err))
+        return json_response(handler, 502, {"error": str(err)[:300], "code": "provider_error",
+                                            "retry_after": 10, "request_id": self_request_id(handler)})
     POOL.record_usage(DB, student_id, result["provider"].split("/")[0], result.get("tokens") or 0)
     if body.get("project_id"):
         projects.log_event(DB, body["project_id"], student_id, "generate", body.get("section"),
@@ -382,6 +391,12 @@ class Handler(BaseHTTPRequestHandler):
             # error a student hits must still be there tomorrow with its request id
             errlog.record_exception(DB, self.request_id, path, method, err,
                                     (self.__dict__.get("student_id_for_error") or None))
+            # the owner hears about it himself; a repeat becomes a second, louder message
+            alerting.error(self.request_id, path, method,
+                           "%s: %s" % (type(err).__name__, err), datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            hits = errlog.recent_hits(DB, path, "%s: %s" % (type(err).__name__, err)[:600], 600)
+            if hits >= 3:
+                alerting.repeats(path, "%s: %s" % (type(err).__name__, err), hits)
             return json_response(self, 500, {"error": "server error", "detail": str(err)[:300],
                                              "request_id": self.request_id})
 
