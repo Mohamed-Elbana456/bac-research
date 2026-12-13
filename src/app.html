@@ -2571,8 +2571,15 @@ function rebuildShortJob(job){
   });
   (job.indivIdx||[]).forEach(idx=>{
     const m=S.individual[idx]; if(!m) return;
-    /* same rule for a student's own section: empty and flagged, never padded with someone else's words */
-    S.individual[idx]=Object.assign({},m,{text:"", state:"empty", rebuilt:false});
+    /* a short research is kept and flagged, never emptied. Clearing it here ran at the end of every
+       run, so the one part that came back just under the floor was wiped after it had already been
+       written: the same student's research went missing run after run, with no error anywhere, while
+       the paper still passed the word floor because the lengthening pass added the words back to the
+       shared sections. Nothing is padded here either: the text that exists stays, and the part is
+       named as short so it can be written again. */
+    S.individual[idx]=Object.assign({},m,{state:"short", rebuilt:false});
+    S.unfinished=(S.unfinished||[]); const tag=(String(m.name||"").trim()||("طالب "+(idx+1)));
+    if(S.unfinished.indexOf(tag)<0) S.unfinished.push(tag);
   });
   save(); renderSections();
   toast(ar? "الأقسام دي رجعت قصيرة، فمش هنكتب فيها كلام من عندنا: اضغط «ولّد» جنب كل قسم عشان يتكتب تاني، والتصدير واقف لحد ما تتكتب."
