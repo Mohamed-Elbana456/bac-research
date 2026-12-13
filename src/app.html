@@ -4564,7 +4564,11 @@ function individualJob(idxs){
     const src=String(txt||"").replace(/\r/g,"");
     /* the model sometimes titles the part with the student's name instead of its number ("بحث الطالب: أحمد سيد"),
      which used to drop the whole reply: the heading is matched by number or by that student's name */
-  const re=/^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?[ \t]*(?:بحث الطالب|Student section)[ \t]*(?:[0-9٠-٩]+|[^\n]{0,60})?$/gm;
+  /* the number has to be captured, or it is never read: every group here used to be non-capturing,
+     so m[1] was undefined, parseInt(undefined) was NaN for every heading, and the number path never
+     once ran. The only match left was the student's exact name inside the heading, and a reply that
+     resolved to no name, or to another member's name, was dropped in silence. */
+  const re=/^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?[ \t]*(?:بحث الطالب|Student section)[ \t]*((?:[0-9٠-٩]+)|[^\n]{0,60})?$/gm;
     const hits=[]; let m;
     while((m=re.exec(src))){ hits.push({n:parseInt(String(m[1]).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))),10), i:m.index, len:m[0].length}) }
     hits.forEach((h,k)=>{
@@ -4575,11 +4579,24 @@ function individualJob(idxs){
       if(!n){ /* no number in the heading: find the student whose name it carries */
         const head=src.slice(h.i,h.i+h.len);
         const idx=indices.find(function(i){ const nm=String((S.members[i]||{}).name||"").trim(); return nm && head.indexOf(nm)>=0 });
-        if(idx===undefined) return;
+        if(idx===undefined){ h.unresolved=true; return }
         n=idx+1;
       }
-      out[n-1]=body;
+      /* a heading that resolves to a member this job did not ask for keeps its text under that
+         member instead of throwing it away: the student who owns that heading asked for it too */
+      if(n-1>=0 && n-1<S.members.length) out[n-1]=body;
+      else h.unresolved=true;
     });
+    /* one student asked for and the reply carries a heading that resolves to nobody: the first
+       heading's text is that student's research. Dropping it here is what left two of five
+       researches empty on a run that reported no error at all. */
+    if(indices.length===1 && !Object.prototype.hasOwnProperty.call(out, indices[0])){
+      const firstBody=hits.map(function(h,k){
+        const endPos = k+1<hits.length ? hits[k+1].i : src.length;
+        return src.slice(h.i+h.len, endPos).trim();
+      }).filter(Boolean)[0];
+      if(firstBody) out[indices[0]]=firstBody;
+    }
     return out;
   };
   return {label:(ar?"أبحاث فردية ":"Individual sections ")+indices.map(i=>i+1).join("، "),maxTokens:2400,
@@ -4587,7 +4604,9 @@ function individualJob(idxs){
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:(text)=>{
       const got=parseByNumber(text);
-      const loose = Object.keys(got).length? null : splitSections(text);
+      /* the fallback used to be suppressed by any key at all, including one for a student this
+         request never asked about, which is how a whole reply could vanish without a trace */
+      const loose = indices.some(function(i){ return String(got[i]||"").trim() })? null : splitSections(text);
       indices.forEach((idx,k)=>{
         if(!S.individual[idx]) S.individual[idx]={name:S.members[idx].name,role:ar?S.members[idx].role:S.members[idx].roleEn,text:"",state:"empty"};
         let body=got[idx];
@@ -4861,13 +4880,20 @@ function genAll(){
      guiding questions instead, so nothing individual is queued for that subject */
   if(indivActive()){
     syncIndividuals();
-    const need=[]; S.individual.forEach((m,i)=>{ if(!m.text) need.push(i) });
+    const need=[]; S.individual.forEach((m,i)=>{ if(!String(m.text||"").trim()) need.push(i) });
     /* one student per request: two 600-word researches in one reply run past the token cap and come
        back truncated, which then looks like a short research and gets rebuilt for no reason */
     for(let k=0;k<need.length;k+=1){ if(!runRoom(1)) break; Q.push(individualJob(need.slice(k,k+1))) }
   }
   if(!S.pres) Q.push(presJob());
-  if(!Q.jobs.length){ toast(LANG==="ar"?"كل الأقسام موجودة بالفعل":"Every section already exists"); return }
+  if(!Q.jobs.length){
+    /* said truthfully: the button that "does nothing" has to say what it is waiting for */
+    const missingInd=indivActive()? (S.individual||[]).filter(function(m){ return !String((m||{}).text||"").trim() }).length : 0;
+    toast(LANG==="ar"
+      ? (missingInd? ("فاضل "+missingInd+" أبحاث فردية ولسه محتاجة توليد — اضغط توليد تاني بعد لحظة.") : "كل الأقسام موجودة بالفعل")
+      : (missingInd? (missingInd+" student research part(s) are still empty and need generating — press Generate again in a moment.") : "Every section already exists"));
+    return
+  }
   if(skipped.length){
     /* said out loud, not silently dropped: the student sees why the run stopped short */
     toast(LANG==="ar"
@@ -6712,6 +6738,19 @@ function exportGuard(){
      stops here and names what is missing and where it goes, instead of printing holes. */
   try{
     const secs=(typeof SECTIONS!=="undefined"?SECTIONS:[]).filter(function(x){ return !x.auto });
+    /* the five individual researches print inside the paper, so an empty one is a missing section,
+       not a private note: this check used to look only at the shared sections, which is how a paper
+       with three of five student researches exported as if it were complete */
+    const emptyInd=(typeof indivActive==="function" && indivActive())
+      ? (S.individual||[]).map(function(m,i){ return {i:i, m:m||{}} })
+          .filter(function(x){ return !String(x.m.text||"").trim() })
+          .map(function(x){ return (typeof LANG!=="undefined" && LANG==="ar"?"بحث الطالب ":"Student research ")+(x.i+1)+(x.m.name? (" — "+x.m.name) : "") })
+      : [];
+    if(emptyInd.length){
+      toast((ar? ("التصدير واقف: "+emptyInd.length+" أبحاث فردية لسه فاضية ("+emptyInd.join("، ")+"). اضغط «ولّد كل الأقسام» وهيتملوا، وبعدها اطبع."):
+                 ("The export is on hold: "+emptyInd.length+" student research part(s) are still empty ("+emptyInd.join(", ")+"). Press “Generate every section”, they will be written, then export.")), 12000);
+      return false;
+    }
     const empty=secs.filter(function(x){ return !String(((S.sections[x.id]||{}).text)||"").trim() });
     if(empty.length){
       toast((ar? ("التصدير واقف: "+empty.length+" أقسام لسه فاضية ("+empty.map(function(x){ return L(x) }).join("، ")+"). اضغط «ولّد المشروع» وهيتملوا، وبعدها صدّر.")
