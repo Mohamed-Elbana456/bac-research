@@ -2869,7 +2869,9 @@ const Q = {
              next free lane twice, then written from the project's own material and marked. */
           const _txt=_reply, _words=_txt.trim()? _txt.trim().split(/\s+/).filter(Boolean).length : 0;
           const _units=((job.ids&&job.ids.length)||(job.indivIdx&&job.indivIdx.length)||1);
-          const _need=_units*(job.indivIdx?INDIV_FLOOR:120);
+          /* the per-call floor is the part floor, not a fixed 120: the fixed number rejected English
+             replies the part floor already accepts, which is why English sections kept failing */
+          const _need=_units*(job.indivIdx?INDIV_FLOOR:(typeof partFloor==="function"?partFloor():(typeof isEnglishProject==="function"&&isEnglishProject()?80:120)));
           if((job.ids||job.indivIdx) && _words < _need){
             job.__shortTries=(job.__shortTries||0)+1;
             if(job.__shortTries<=2){
