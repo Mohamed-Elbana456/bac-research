@@ -5190,8 +5190,14 @@ function enDocBlocks(){
     if(!has && !which) return;
     blocks.push({t:"h2",text:label(id)});
     if(has) push(proofread(sanitizeModel(enTidyNumbered(st.text))));
-    if(which) blocks.push({t:"tbl",rows:[EN_TABLE_HEADERS[which]].concat(
-      enTableRows(which).map(r=>r.map(c=>String(c==null?"":c).trim()||"—")))});
+    /* a table with no values in it is not a table: 26 em dashes stood in for data the student had
+       not entered, which is a placeholder glyph inside the research text. The same points are
+       written as prose instead, with no invented numbers. */
+    if(which){
+      if(enTableHasData(which)) blocks.push({t:"tbl",rows:[EN_TABLE_HEADERS[which]].concat(
+        enTableRows(which).map(r=>r.map(c=>String(c==null?"":c).trim())))});
+      else push(EN_TABLE_PROSE[which]);
+    }
   };
   part("en_intro"); part("en_find");
   sub("en_a"); sub("en_b","commute"); sub("en_c"); sub("en_d","phone"); sub("en_e");
@@ -5899,9 +5905,17 @@ function chartHtml(){
    footer block. No cover page, no contents page and no roles table: those belong to the ministry
    framework report, not to this assignment, and printing them would break the required shape. */
 function enTableRows(which){ const st=enTablesState(); return (st[which]&&st[which].rows)||[] }
+function enTableHasData(which){
+  return enTableRows(which).some(function(r){ return (r||[]).some(function(c){ return String(c==null?"":c).trim()!=="" }) });
+}
+const EN_TABLE_PROSE={
+  commute:"The comparison looks at how each student travels to school, how long the trip usually takes, and which conditions make it longer or shorter. Travel by bus and travel by car are examined on the same three points, so the difference between the two groups can be described in words instead of being reduced to a single figure.",
+  phone:"The second comparison looks at how often each student uses a phone during study time and what that use changes in their concentration. The students who keep the phone in the room and those who leave it outside are described on the same points, so the two groups can be set against each other directly in the discussion."
+};
 function enTableHtml(which){
   const head=EN_TABLE_HEADERS[which]||[];
-  const cell=v=>{ const s=String(v==null?"":v).trim(); return s? esc(s) : '<span style="color:#9a9a9a">—</span>' };
+  if(!enTableHasData(which)) return '<p>'+esc(EN_TABLE_PROSE[which]||"")+'</p>';
+  const cell=v=>{ const s=String(v==null?"":v).trim(); return s? esc(s) : "" };
   return '<div class="avoid"><table class="tbl enTbl"><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+
     enTableRows(which).map(r=>'<tr>'+r.map(c=>'<td>'+cell(c)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
 }
