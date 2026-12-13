@@ -2567,10 +2567,12 @@ function rebuildShortJob(job){
       if((S.unfinished||[]).indexOf(id)<0){ S.unfinished=(S.unfinished||[]); }
       return;
     }
-    /* never filler: a part the model did not finish is left honestly empty and flagged, so the
-       per-section button writes it again and the export guard stops the paper until it is real.
-       The old code wrote a lead line plus sentences copied from the other sections. */
-    S.sections[id]={text:"", state:"empty", rebuilt:false};
+    /* never filler, and never a wipe either: the text the model did write is kept and flagged short,
+       so the per-section button writes it again and the export guard stops the paper until it is
+       real. Emptying it here is what made the appendix vanish: the appendix request comes back as a
+       whole paper, the appendix slice inside it is a few lines, and the floor sweep deleted it. */
+    const prevText=String((S.sections[id]||{}).text||"");
+    S.sections[id]=Object.assign({}, S.sections[id]||{}, {text:prevText, state: prevText.trim()? "short":"empty", rebuilt:false});
     S.unfinished=(S.unfinished||[]); if(S.unfinished.indexOf(id)<0) S.unfinished.push(id);
   });
   (job.indivIdx||[]).forEach(idx=>{
