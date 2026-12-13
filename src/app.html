@@ -1726,7 +1726,9 @@ function loadGenConfig(){
     return GEN_CFG;
   }).catch(function(){ return GEN_CFG });
 }
-loadGenConfig();
+/* called after this script finishes: API is a const declared further down, and calling the
+   loader here would hit the temporal dead zone and take the rest of the chunk with it */
+setTimeout(loadGenConfig, 0);
 
 const API = {
   base(){ return String(window.API_BASE||"").replace(/\/+$/,"") },
@@ -4229,6 +4231,8 @@ function batchNeeded(b){
 }
 function genAll(){
   if(!guard()) return;
+  /* the owner may have changed the target since this page was opened */
+  try{ loadGenConfig() }catch(e){}
   S.__paused=false; S.__stopped=false; try{ busyStrip(false) }catch(e){}
   /* NOT stamped yet: batchNeeded() reads the old stamp to tell text written for another project
      from this project's own, and stamping first made every stale section look finished. */
