@@ -3669,6 +3669,7 @@ function chips(id,st){
   /* a rebuilt part is local project material, not model output: the chip has to say so, because the
      words look generated and a student would otherwise hand it in as written work */
   if(st.rebuilt) parts.push('<span class="chip warn" data-rebuilt="'+id+'">'+(LANG==="ar"?"مُعاد بناؤه من مادة المشروع":"rebuilt from the project material")+'</span>');
+  if(st.scaffold) parts.push('<span class="chip warn" data-scaffold="'+id+'">'+(LANG==="ar"?"إطار جاهز — كمّله ببياناتك":"frame — fill it with your data")+'</span>');
   return '<span class="chips" data-chips="'+id+'">'+parts.join("")+'</span>';
 }
 function auditBox(batchId){
@@ -4324,6 +4325,40 @@ function guard(){
   if(!S.topic.trim()){ toast(t("needTopic")); go(2); return false }
   return true;
 }
+/* ---------- deterministic scaffold for the three data-dependent sections ----------
+   Asking the model for results/discussion/conclusion when the student has no data produced either
+   invented observations ("أظهرت النتائج", "تم رصد") or future narration ("سيتم قياس"). Neither is a
+   result. With no data table these three are written here, in code: what is measured, how it is read
+   and analysed, and where the student's own numbers go. The text carries no claim about any value,
+   and the model is not asked for these three at all until a data table exists. */
+const SCAFFOLD_IDS=["results","discussion","conclusion"];
+function scaffoldText(id){
+  const ar=(typeof paperAr==="function")? paperAr() : LANG==="ar";
+  const subj=subjectLabel();
+  const q=String(S.mainQuestion||S.topic||"").trim();
+  if(!ar){
+    if(id==="results") return "This section presents the measurements the team collected, recorded in Table 1: [field data: the rows of the table — the value of the independent variable, the matching value of the dependent variable, and the notes for each row].\n\nThe table is read by comparing the dependent variable in each row with the independent variable in the same row, and by following how the readings change from one row to the next.\n\n[field data: Figure 1 — what the horizontal and vertical axes show and the unit used on each]";
+    if(id==="discussion") return "The results are discussed by comparing what Table 1 records with the main question: \u201c"+q+"\u201d. Each row is analysed by setting the value of the dependent variable against the value of the independent variable, and the direction of the change is explained with the law that links them in "+subj+".\n\n[field data: the interpretation of the readings — whether the dependent variable rose, fell or stayed flat as the independent variable changed, and by how much]\n\nThe readings are then compared with the objectives and with the theoretical frame of the earlier sections, and the factors that affect measurement accuracy (instruments, conditions, number of trials) are named when a difference is explained.";
+    return "The conclusion answers the main question directly, on the evidence of Table 1: [field data: the relationship Table 1 shows, in one sentence].\n\nIt then sums up the findings against each objective, states the limits of the study (sample, instruments, conditions), and sets out practical recommendations, each tied to a finding from Table 1 with the action and the body responsible for it.";
+  }
+  if(id==="results") return "يعرض هذا القسم القياسات التي جمعها الفريق، وهي مسجلة في الجدول ١ بالترتيب الآتي: [بيانات ميدانية: صفوف الجدول — قيمة المتغير المستقل، وقيمة المتغير التابع المقابلة لها، والملاحظات في كل صف].\n\nيُقرأ الجدول بمقارنة قيمة المتغير التابع في كل صف بقيمة المتغير المستقل في الصف نفسه، وتُتبع طريقة تغيّر القراءات من صف إلى آخر.\n\n[بيانات ميدانية: الشكل البياني ١ — ما يعرضه المحور الأفقي والمحور الرأسي والوحدة المستخدمة في كل منهما]";
+  if(id==="discussion") return "تُناقش النتائج بمقارنة ما يسجله الجدول ١ بالسؤال الرئيسي: «"+q+"». يُحلَّل كل صف بوضع قيمة المتغير التابع أمام قيمة المتغير المستقل، ويُفسَّر اتجاه التغيّر بالقانون الذي يربط بينهما في "+subj+".\n\n[بيانات ميدانية: تفسير القراءات — هل زاد المتغير التابع أم نقص أم ظل ثابتا مع تغيّر المتغير المستقل، وبأي مقدار]\n\nتُقارن القراءات بعد ذلك بالأهداف وبالإطار النظري في الأقسام السابقة، وتُذكر العوامل التي تؤثر في دقة القياس (أدوات القياس، وظروف التجربة، وعدد المحاولات) عند تفسير أي اختلاف بينها.";
+  return "تجيب الخاتمة السؤال الرئيسي إجابة مباشرة، على أساس ما يسجله الجدول ١: [بيانات ميدانية: العلاقة التي يظهرها الجدول ١ في جملة واحدة].\n\nثم تلخص الخاتمة النتائج أمام كل هدف من أهداف البحث، وتذكر حدود البحث (العينة، والأدوات، وظروف التنفيذ)، وتضع توصيات عملية، كل توصية مربوطة بنتيجة من الجدول ١ ومكتوب أمامها الإجراء والجهة المعنية بتنفيذه.";
+}
+/* fills the three sections that need the student's own numbers, and leaves every other section alone */
+function ensureScaffoldSections(){
+  if(isEnglishProject()) return 0;
+  if(dataReady()) return 0;
+  let made=0;
+  SCAFFOLD_IDS.forEach(function(id){
+    const st=S.sections[id];
+    if(st && String(st.text||"").trim() && st.state!=="scaffold") return;   /* real text stays */
+    S.sections[id]={text:scaffoldText(id),state:"ready",scaffold:true};
+    made++;
+  });
+  if(made) save();
+  return made;
+}
 function buildPlan(regen){
   if(!guard()) return;
   if(typeof stampProject==="function") stampProject();
@@ -4332,6 +4367,8 @@ function buildPlan(regen){
 function batchNeeded(b){
   /* text generated for another topic or team is not this project's text: it is regenerated */
   if(typeof projectStale==="function" && projectStale()) return true;
+  /* the scaffold written while there was no data table is not a result: with data it is replaced */
+  if(typeof SCAFFOLD_IDS!=="undefined" && dataReady() && b.ids.some(id=>S.sections[id] && S.sections[id].scaffold)) return true;
   return b.ids.some(id=>!(S.sections[id]&&S.sections[id].text))
 }
 function genAll(){
@@ -4345,6 +4382,9 @@ function genAll(){
      survive a project change: drop both here, before the work list is built */
   if(typeof projectStale==="function" && projectStale()){ S.plan=""; S.pres=""; S.presBuilt=false }
   S.__repairing=false;
+  /* no data table means no result to report: those three sections are written here, not by the model */
+  const noData = !dataReady() && !isEnglishProject();
+  if(noData){ try{ ensureScaffoldSections() }catch(e){} }
   Q.reset();
   if(!S.plan) Q.push(planJob());
   /* a guide that was only built from the project material is a stopgap, not a result: ask for the
@@ -4364,7 +4404,13 @@ function genAll(){
   let runParts=0;
   const runRoom=(n)=>{ if(runParts+n>GEN_CFG.run_max_parts) return false; runParts+=n; return true };
   const skipped=[];
-  todo.forEach(b=>{ if(runRoom(b.ids.length)){ Q.push(batchJob(b)); if(av) Q.push(verifyJob(b)) } else skipped.push(b) });
+  todo.forEach(b=>{
+    /* a batch that also holds appendix or another real part keeps going, minus the scaffold parts */
+    const ids = noData ? b.ids.filter(id=>SCAFFOLD_IDS.indexOf(id)<0) : b.ids.slice();
+    if(!ids.length) return;
+    const job = (ids.length===b.ids.length) ? b : Object.assign({}, b, {ids:ids});
+    if(runRoom(ids.length)){ Q.push(batchJob(job)); if(av) Q.push(verifyJob(job)) } else skipped.push(b)
+  });
   strays.forEach(s=>{ if(runRoom(1)) Q.push(batchJob({ids:[s.id], ar:L(s), en:s.en, solo:true})) });
   /* the English format has no five student sections: its five lettered findings answer the five
      guiding questions instead, so nothing individual is queued for that subject */
@@ -6625,7 +6671,7 @@ function bind(){
   });
   document.addEventListener("input",e=>{
     const b=e.target.dataset.body, ib=e.target.dataset.indbody;
-    if(b){ S.sections[b]=S.sections[b]||{state:"ready"}; S.sections[b].text=e.target.textContent; S.sections[b].state="ready";
+    if(b){ S.sections[b]=S.sections[b]||{state:"ready"}; S.sections[b].text=e.target.textContent; S.sections[b].state="ready"; delete S.sections[b].scaffold;
       S.sections[b].verified=false; save();
       const w=document.querySelector('[data-wc="'+b+'"]'); if(w) w.textContent=wc(e.target.textContent)+" "+t("words") }
     if(ib){ const i=+ib; if(S.individual[i]){ S.individual[i].text=e.target.textContent; S.individual[i].state="ready"; save() } }
