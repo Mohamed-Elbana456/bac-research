@@ -1912,7 +1912,9 @@ let pushFails = 0;
    server project to save into and the whole paper lived in this browser only. Every path that has
    real work now gets a project on the account the first time it saves. */
 function hasRealWork(){
-  if(String(S.subject||"").trim() || String(S.topic||"").trim()) return true;
+  /* a subject alone is not work: picking a subject and backing out must leave no card behind.
+     The row is created when a topic exists or when something has actually been written. */
+  if(String(S.topic||"").trim()) return true;
   return Object.keys(S.sections||{}).some(function(k){ return String(((S.sections[k]||{}).text)||"").trim() });
 }
 function projectName(){
