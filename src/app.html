@@ -1911,6 +1911,12 @@ document.addEventListener("DOMContentLoaded", function(){
     /* leave nothing of this account on the machine for whoever signs in next */
     try{
       localStorage.removeItem(KEY); localStorage.removeItem(KEY+".ts"); localStorage.removeItem(KEY+".tab");
+      /* the keys this build used before drafts were per account: they hold whatever the last
+         person typed, so they go too */
+      ["munjez.draft.v1","munjez.draft.v1.ts","munjez.draft.v1.tab",
+       "munjez.test.draft.v1","munjez.test.draft.v1.ts","munjez.test.draft.v1.tab"].forEach(function(k){
+        try{ localStorage.removeItem(k) }catch(e){}
+      });
       localStorage.removeItem("munjez.lastProject"); localStorage.removeItem("munjez.user");
     }catch(e){}
     API.setToken(""); SESSION.projectId=""; SESSION.email="";
