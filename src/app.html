@@ -3438,6 +3438,9 @@ function staleStrip(){
 function save(now){
   clearTimeout(saveTimer);
   const doSave=()=>{
+    /* nobody is signed in: this machine has no project to keep. Writing the shared draft key here
+       left an empty scaffold on a school computer after the last student signed out */
+    try{ if(!localStorage.getItem("munjez.user")){ try{ dot("dotSave","") }catch(e){} ; return } }catch(e){}
     /* a save that changes nothing (the boot save of a tab that just opened) must not bump the stamp:
        it would make the tab the student is working in look stale and freeze its saves */
     let _cur=null; try{ _cur=localStorage.getItem(KEY) }catch(e){}
