@@ -2665,7 +2665,7 @@ function topUpPass(){
         .map(function(x){ return {id:x.id, w:(String(((S.sections[x.id]||{}).text)||"").trim().split(/\s+/).filter(Boolean).length)} })
         .filter(function(x){ return x.w>0 && x.w<560 })
         .sort(function(a,b){ return a.w-b.w });
-      if(ids.length){ try{ topUpJob(ids[0].id) }catch(e){} return }
+      if(ids.length){ try{ Q.reset(); Q.push(topUpJob(ids[0].id)); Q.run() }catch(e){} return }
     }
     S.__enTopUp=0; save(); return;
   }
