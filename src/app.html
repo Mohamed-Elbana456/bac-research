@@ -3094,7 +3094,11 @@ function normalizeState(o){
   const out=Object.assign({}, S, d);
   out.v=1;
   out.members=arr(d.members).filter(m=>m&&typeof m==="object").map(m=>({name:str(m.name),role:str(m.role),roleEn:str(m.roleEn),angle:str(m.angle)}));
-  if(!out.members.length) out.members=arr(S.members).slice();
+  /* A state that carries no members used to inherit the members of whatever project was open
+     before, names and all: open a new project after one with a team typed in and the new paper
+     started with that team. Nothing personal is inherited now; a blank state gets the role labels
+     with empty names. */
+  if(!out.members.length) out.members=JSON.parse(JSON.stringify(DEFAULT_MEMBERS));
   if(!out.members.length) out.members=[{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""},{name:"",role:"",roleEn:"",angle:""}];
   out.sections=(d.sections&&typeof d.sections==="object"&&!Array.isArray(d.sections))?d.sections:(S.sections||{});
   Object.keys(out.sections).forEach(k=>{ const st=out.sections[k];
