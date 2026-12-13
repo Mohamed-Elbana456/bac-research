@@ -46,6 +46,8 @@ tr.row:hover{background:#faf8f2}
   <button id="signout" hidden>خروج</button>
 </header>
 <main>
+  <p id="booting" class="muted" style="padding:18px 0">جارٍ التحميل…</p>
+  <noscript><p class="err">الصفحة محتاجة JavaScript. شغّله في المتصفح وافتحها تاني.</p></noscript>
   <section id="loginView" class="card">
     <h2 style="margin:0 0 6px;font-size:17px">دخول المالك</h2>
     <p class="muted">بنفس حساب المنصة (إيميل المالك وكلمة المرور).</p>
@@ -108,6 +110,7 @@ tr.row:hover{background:#faf8f2}
   function when(iso){ if(!iso) return "—"; var d = new Date(iso); if(isNaN(d)) return iso; return d.toLocaleString("ar-EG", {dateStyle:"short", timeStyle:"short"}) }
 
   function show(which){
+    var boot=document.getElementById("booting"); if(boot) boot.hidden=true;
     ["loginView","overviewView","studentView"].forEach(function(id){ $("#" + id).hidden = (id !== which) });
     $("#refresh").hidden = which === "loginView";
     $("#signout").hidden = which === "loginView";
