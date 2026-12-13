@@ -8,9 +8,9 @@ change in the panel takes effect on the next run with no redeploy.
 DEFAULTS = {
     "signups_mode": "open",      # open = anyone, code = an invite code, closed = nobody
     "daily_cap_default": 0,      # 0 means "use DAILY_CALLS_PER_STUDENT from the env"
-    "words_min": 3000,           # the ministry window, checked by the export guard
+    "words_min": 3500,           # the owner's floor: no paper under 3,500 words, checked by the export guard
     "words_max": 5000,
-    "words_target": 3800,        # what the prompts aim at
+    "words_target": 4200,        # what the prompts aim at, so a normal run lands above the floor
     "sheets_min": 15,            # the printed-page window
     "sheets_max": 17,
     "section_words": 220,        # what one generated part is asked for

@@ -1716,7 +1716,7 @@ window.BACKEND_GENERATE = window.BACKEND_GENERATE !== false;
 /* The owner's numbers, read from the backend on every load: the word target, the printed-sheet
    window, the length of one part and how many parts one run may queue. They live in the database,
    so changing one in the panel reaches the next run without a redeploy. */
-const GEN_CFG = {words_min:3000, words_max:5000, words_target:3800, sheets_min:15, sheets_max:17,
+const GEN_CFG = {words_min:3500, words_max:5000, words_target:4200, sheets_min:15, sheets_max:17,
                  section_words:220, run_max_parts:60, signups_mode:"open", daily_cap:200, loaded:false};
 function loadGenConfig(){
   return API.req("/api/settings", {timeout:20000}).then(function(j){
@@ -6266,7 +6266,7 @@ function exportGuard(){
     const words=(typeof printedWords==="function")? printedWords() : reportWords();
     /* only the floor blocks: a paper that came out longer than the window is still the student's own work and must stay exportable, so it is warned about with its real numbers and let through */
     if(!isEnglishProject() && (sheets>GEN_CFG.sheets_max || words>GEN_CFG.words_max)){ toast((ar? "تنبيه: الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المدى المتوقع بين "+GEN_CFG.sheets_min+" و"+GEN_CFG.sheets_max+" ورقة وبين "+GEN_CFG.words_min+" و"+GEN_CFG.words_max+" كلمة. التصدير ماشي زي ما هو." : "Note: the printed file is "+sheets+" sheets and "+words+" words; the expected range is "+GEN_CFG.sheets_min+"-"+GEN_CFG.sheets_max+" sheets and "+GEN_CFG.words_min+"-"+GEN_CFG.words_max+" words. The export goes ahead."),11000) }
-    if(!isEnglishProject() && (sheets<GEN_CFG.sheets_min || words<GEN_CFG.words_min)){
+    if((!isEnglishProject() && sheets<GEN_CFG.sheets_min) || words<GEN_CFG.words_min){
       toast((ar? "الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المطلوب بين "+GEN_CFG.sheets_min+" و"+GEN_CFG.sheets_max+" ورقة وبين "+GEN_CFG.words_min+" و"+GEN_CFG.words_max+" كلمة. ظبّط الطول قبل التصدير."
               : "The printed file is "+sheets+" sheets and "+words+" words; the range is "+GEN_CFG.sheets_min+"-"+GEN_CFG.sheets_max+" sheets and "+GEN_CFG.words_min+"-"+GEN_CFG.words_max+" words. Adjust the length before exporting."),9000);
       return false;
