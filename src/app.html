@@ -1573,7 +1573,13 @@ function sectionShare(id){
   if(!sec||!sec.target) return 0;
   return Math.round(sec.target*sharedBudget()/sum);
 }
-function sectionCap(id){ return Math.round(sectionShare(id)*1.35) }
+function sectionCap(id){
+  const cap=Math.round(sectionShare(id)*1.35);
+  /* the English format has nine short parts and a 3,500-word floor: its parts need room to grow
+     when the lengthening pass has to close the gap */
+  if(typeof isEnglishProject==="function" && isEnglishProject()) return Math.max(cap, 520);
+  return cap;
+}
 /* A student section that runs far past its own target is what pushes the whole printed file past
    the ministry page count. The targets already exist, so keep whole blocks up to the cap, and when
    a single block is longer than the cap take whole sentences out of it: never cut mid-sentence. */
@@ -2639,6 +2645,21 @@ function topUpPass(){
   if(AI.stop || S.__paused || S.__stopped) return;
   const ar=paperAr();
   const printedNow=(typeof printPageCount==="function")? printPageCount() : 0;
+  /* English: nine short parts, and the same 3,500 printed floor as every other subject. The pass
+     extends its shortest parts until the total clears the floor, then stops. */
+  if(isEnglishProject()){
+    const floor=Math.max(3500, Number(GEN_CFG.words_min)||3500);
+    const total=(typeof printedWords==="function")? printedWords() : reportWords();
+    const n=(S.__enTopUp=(S.__enTopUp||0)+1);
+    if(total<floor && n<=4){
+      const ids=(typeof SECTIONS!=="undefined"?SECTIONS:[]).filter(function(x){ return !x.auto })
+        .map(function(x){ return {id:x.id, w:(String(((S.sections[x.id]||{}).text)||"").trim().split(/\s+/).filter(Boolean).length)} })
+        .filter(function(x){ return x.w>0 && x.w<560 })
+        .sort(function(a,b){ return a.w-b.w });
+      if(ids.length){ try{ topUpJob(ids[0].id) }catch(e){} return }
+    }
+    S.__enTopUp=0; save(); return;
+  }
   /* The floor matters as much as the ceiling: a paper inside the word range can still print at
      thirteen sheets, and the export guard refuses that. So when the words are in but the sheets are
      short, raise the shared aim a step and go again, up to three steps. */
@@ -2688,14 +2709,21 @@ function ensureGuideAfterRun(){
 function showShortRunStrip(){
   const old=document.getElementById("runShort");
   const missing=(SECTIONS||[]).filter(function(x){ return !x.auto && !String(((S.sections[x.id]||{}).text)||"").trim() }).map(function(x){ return L(x) });
-  if(!missing.length){ if(old) old.remove(); return }
+  const underFloor=(function(){
+    try{ if(isEnglishProject() || true){ const w=(typeof printedWords==="function")? printedWords() : reportWords(); return (w<Math.max(3500,Number(GEN_CFG.words_min)||3500))? w : 0 } }catch(e){ return 0 }
+    return 0
+  })();
+  if(!missing.length && !underFloor){ if(old) old.remove(); return }
   const ar=LANG==="ar";
   const el=old||document.createElement("div");
   el.id="runShort";
   el.style.cssText="margin:10px 0;padding:10px 12px;border:1px solid #d9b96a;background:#fdf6e3;border-radius:10px;font-size:13.5px;line-height:1.8";
-  el.innerHTML='<b>'+(ar? ("التقرير ناقص "+missing.length+" أقسام: ") : ("The report is missing "+missing.length+" section(s): "))+'</b>'+
-    esc(missing.join(ar?"، ":", "))+
-    ' <button class="btn tiny gold" id="runShortGo">'+(ar?"كمّل الناقص":"Write what is missing")+'</button>';
+  const floorNow=Math.max(3500, Number(GEN_CFG.words_min)||3500);
+  const head=(missing.length
+    ? (ar? ("التقرير ناقص "+missing.length+" أقسام: ") : ("The report is missing "+missing.length+" section(s): "))+esc(missing.join(ar?"، ":", "))
+    : (ar? ("التقرير "+underFloor+" كلمة والحد الأدنى "+floorNow+" — ناقص "+(floorNow-underFloor)+" كلمة. ") : ("The report is "+underFloor+" words and the floor is "+floorNow+" — "+(floorNow-underFloor)+" words short. ")));
+  el.innerHTML='<b>'+head+'</b> '+
+    '<button class="btn tiny gold" id="runShortGo">'+(ar?"كمّل الناقص":"Write what is missing")+'</button>';
   if(!old){ const host=document.querySelector("main")||document.body; host.insertBefore(el, host.firstChild) }
   const go=document.getElementById("runShortGo");
   if(go) go.onclick=function(){
