@@ -31,7 +31,8 @@
 - `DAILY_CALLS_PER_STUDENT` — سقف استدعاءات الطالب في اليوم (افتراضي 200).
 - `GENERATE_WORKERS` — عدد عمال التوليد (افتراضي 6).
 - مفاتيح المزوّدين: `GROQ_API_KEY_1`, `GEMINI_API_KEY_1`, `OPENROUTER_API_KEY_1`, `COHERE_API_KEY_1`, `CLOUDFLARE_API_KEY_1` مع `CLOUDFLARE_ACCOUNT_ID`. أضف `_2`, `_3` لأي مزوّد لتوسيع البركة.
-- `MODELS_<PROVIDER>` — قائمة موديلات مرتّبة (الأولوية للأول) لتغيير موديل دون تعديل الكود.
+- `<PROVIDER>_MODEL` — قائمة موديلات مرتّبة بفاصلة (الأولوية للأول)، مثل `GROQ_MODEL` أو `GEMINI_MODEL`، لتغيير الموديلات دون تعديل الكود.
+- بديل لـ `DATABASE_URL`: `DATABASE_HOST` + `DATABASE_USER` + `DATABASE_PASSWORD` + `DATABASE_NAME` (و`DATABASE_PORT`) — مفيدة لو أردت إدخال كلمة المرور كحقل سرّي وحده.
 
 ## التشغيل محلياً
 
