@@ -209,3 +209,11 @@ def record_export(db, project_id, student_id, kind):
                 ("x" + uuid.uuid4().hex[:20], project_id, student_id, kind, iso()))
     except Exception:
         pass
+
+
+def owns(db, student_id, project_id):
+    """Does this project belong to this student? Events and exports used to be
+    written against any project id, so one student could leave rows on another
+    student's project and in the owner's counters."""
+    row = db.one("SELECT student_id FROM projects WHERE id = ? AND deleted = 0", (project_id,))
+    return bool(row) and row["student_id"] == student_id

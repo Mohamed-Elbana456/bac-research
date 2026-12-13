@@ -70,15 +70,38 @@ def _client_ip(handler):
     return _peer_ip(handler)
 
 
-def rate_limited(bucket, limit, window):
+def _prune(bucket, window, now):
+    hits = [t for t in _RATE.get(bucket, []) if now - t < window]
+    _RATE[bucket] = hits
+    return hits
+
+
+def rate_blocked(bucket, limit, window):
+    """Look, charge nothing. A successful login must not count against the ceiling
+    for that account, or a student who signs in on several devices locks himself out."""
     now = time.time()
     with _RATE_LOCK:
-        hits = [t for t in _RATE.get(bucket, []) if now - t < window]
+        return len(_prune(bucket, window, now)) >= limit
+
+
+def rate_hit(bucket, window=300):
+    now = time.time()
+    with _RATE_LOCK:
+        hits = _prune(bucket, window, now)
+        hits.append(now)
+        if len(_RATE) > 5000:
+            for k in [k for k, v in list(_RATE.items()) if not v or now - v[-1] > window][:1000]:
+                _RATE.pop(k, None)
+
+
+def rate_limited(bucket, limit, window):
+    """Check and charge in one step, for a route where every attempt is a bad one."""
+    now = time.time()
+    with _RATE_LOCK:
+        hits = _prune(bucket, window, now)
         if len(hits) >= limit:
-            _RATE[bucket] = hits
             return True
         hits.append(now)
-        _RATE[bucket] = hits
         if len(_RATE) > 5000:
             for k in [k for k, v in list(_RATE.items()) if not v or now - v[-1] > window][:1000]:
                 _RATE.pop(k, None)
@@ -193,6 +216,31 @@ def read_json(handler):
     return json.loads(raw.decode("utf-8") or "{}")
 
 
+_INFLIGHT = {}
+_INFLIGHT_LOCK = threading.Lock()
+
+
+def inflight_add(student_id, delta):
+    """Calls a student has in flight right now.
+
+    The usage row is only written when a call finishes, so checking the cap
+    against it alone let a burst of parallel requests pass the same check and
+    run past the ceiling. Reserving here closes that gap.
+    """
+    with _INFLIGHT_LOCK:
+        n = _INFLIGHT.get(student_id, 0) + delta
+        if n <= 0:
+            _INFLIGHT.pop(student_id, None)
+            return 0
+        _INFLIGHT[student_id] = n
+        return n
+
+
+def inflight_get(student_id):
+    with _INFLIGHT_LOCK:
+        return _INFLIGHT.get(student_id, 0)
+
+
 def calls_today(student_id):
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     row = DB.one("SELECT COALESCE(SUM(calls), 0) AS n FROM usage WHERE student_id = ? AND day = ?", (student_id, day))
@@ -249,10 +297,15 @@ def handle_login(handler):
     body = read_json(handler)
     email = auth.normalise_email(body.get("email"))
     password = as_text(body.get("password"))
-    if rate_limited("login-ip:" + _client_ip(handler), 30, 300) or rate_limited("login-email:" + email[:120], 10, 300):
+    ip_bucket = "login-ip:" + _client_ip(handler)
+    mail_bucket = "login-email:" + email[:120]
+    if rate_blocked(ip_bucket, 30, 300) or rate_blocked(mail_bucket, 10, 300):
         return rate_response(handler, 120)
     row = DB.one("SELECT id, email, pass_hash, status FROM students WHERE email = ?", (email,))
     if not row or not auth.verify_password(password, row["pass_hash"]):
+        # only a failed attempt is charged, so signing in often never locks a real student out
+        rate_hit(ip_bucket)
+        rate_hit(mail_bucket)
         return json_response(handler, 401, {"error": "wrong email or password", "code": "bad_login"})
     if (row.get("status") or "active") != "active":
         return json_response(handler, 403, {"error": "this account is switched off", "code": "disabled"})
@@ -322,14 +375,23 @@ def handle_project(handler, project_id, method, sub=None):
             return json_response(handler, 404, {"error": "no such project", "code": "not_found"})
         return json_response(handler, 200, {"ok": True})
     if method == "POST" and sub == "events":
+        if not projects.owns(DB, student_id, project_id):
+            return json_response(handler, 404, {"error": "no such project", "code": "not_found"})
+        if rate_limited("events:" + student_id, 240, 3600):
+            return rate_response(handler, 300)
         body = read_json(handler)
-        projects.log_event(DB, project_id, student_id, body.get("kind") or "event",
-                           body.get("section"), body.get("provider"), body.get("ms"),
-                           body.get("ok", True), body.get("detail"))
+        projects.log_event(DB, project_id, student_id, as_text(body.get("kind"))[:60] or "event",
+                           as_text(body.get("section"))[:60], as_text(body.get("provider"))[:60],
+                           as_int(body.get("ms"), None),
+                           body.get("ok", True), as_text(body.get("detail"))[:400])
         return json_response(handler, 200, {"ok": True})
     if method == "POST" and sub == "exports":
+        if not projects.owns(DB, student_id, project_id):
+            return json_response(handler, 404, {"error": "no such project", "code": "not_found"})
+        if rate_limited("exports:" + student_id, 120, 3600):
+            return rate_response(handler, 300)
         body = read_json(handler)
-        projects.record_export(DB, project_id, student_id, body.get("kind") or "export")
+        projects.record_export(DB, project_id, student_id, as_text(body.get("kind"))[:40] or "export")
         return json_response(handler, 200, {"ok": True})
     return json_response(handler, 405, {"error": "method not allowed"})
 
@@ -373,7 +435,13 @@ def handle_error_report(handler):
         return json_response(handler, 503, {"error": "reporting is not configured", "code": "no_report_key"})
     body = read_json(handler)
     if not key_ok(handler):
+        # a flood of guesses is throttled too, not just answered 401 forever
+        if rate_blocked("report-key-bad:" + _client_ip(handler), 30, 60):
+            return rate_response(handler, 60)
+        rate_hit("report-key-bad:" + _client_ip(handler), 60)
         return json_response(handler, 401, {"error": "bad key", "code": "unauthorized"})
+    if rate_limited("report:" + _client_ip(handler), 120, 60):
+        return rate_response(handler, 60)
     message = str(body.get("message") or "").strip()
     if not message:
         return json_response(handler, 400, {"error": "message is required", "code": "bad_request"})
@@ -397,20 +465,33 @@ def handle_generate(handler):
     messages = body.get("messages")
     if not isinstance(messages, list) or not messages:
         return json_response(handler, 400, {"error": "messages are required", "code": "bad_request"})
+    if len(messages) > 60:
+        return json_response(handler, 400, {"error": "too many messages in one request", "code": "prompt_too_big"})
+    total_chars = 0
     for message in messages:
         if not isinstance(message, dict) or "content" not in message:
             return json_response(handler, 400, {"error": "each message needs content", "code": "bad_request"})
+        content = message.get("content")
+        if not isinstance(content, str):
+            return json_response(handler, 400, {"error": "each message needs text content", "code": "bad_request"})
+        total_chars += len(content)
+    if total_chars > 120000:
+        return json_response(handler, 400, {"error": "the prompt is too long for one call", "code": "prompt_too_big",
+                                            "chars": total_chars, "limit": 120000})
     max_tokens = as_int(body.get("max_tokens"), 1500)
     max_tokens = max(64, min(max_tokens, 8000))
     student_id = session["student_id"]
     used = calls_today(student_id)
     cap = settings_mod.cap_for(DB, session, CONFIG.daily_calls)
-    if cap and used >= cap:
+    if cap and used + inflight_get(student_id) >= cap:
         return json_response(handler, 429, {"error": "daily cap reached", "code": "daily_cap",
-                                            "retry_after": 3600, "cap": cap})
+                                            "retry_after": 3600, "cap": cap, "used": used})
     if not POOL.keys:
         return json_response(handler, 503, {"error": "no provider keys configured", "code": "no_keys",
                                             "retry_after": 60})
+    if cap:
+        inflight_add(student_id, 1)
+        handler.reserved_call = True
     job = Job(student_id, messages, max_tokens, as_text(body.get("tag"))[:80])
 
     def note(provider, status, message):
@@ -422,25 +503,29 @@ def handle_generate(handler):
     try:
         result = QUEUE.submit(job, timeout=as_int(body.get("wait"), 200))
     except Busy as busy:
+        _release_call(handler, student_id)
         return json_response(handler, 429, {"error": "all lanes are busy", "code": "busy",
                                             "retry_after": busy.retry_after,
                                             "capacity": POOL.snapshot(), "queue": QUEUE.snapshot()})
     except TimeoutError:
+        _release_call(handler, student_id)
         return json_response(handler, 429, {"error": "the queue is long", "code": "busy", "retry_after": 25,
                                             "capacity": POOL.snapshot(), "queue": QUEUE.snapshot()})
     except Exception as err:  # noqa: BLE001
         traceback.print_exc()
         # a student's run stopped here, so it is stored with the id the browser was given
         errlog.record_exception(DB, self_request_id(handler), "/api/generate", "POST", err, student_id)
+        _release_call(handler, student_id)
         return json_response(handler, 502, {"error": str(err)[:300], "code": "provider_error",
                                             "retry_after": 10, "request_id": self_request_id(handler)})
     POOL.record_usage(DB, student_id, result["provider"].split("/")[0], result.get("tokens") or 0)
     if body.get("project_id"):
         projects.log_event(DB, body["project_id"], student_id, "generate", body.get("section"),
                            result["provider"], result["ms"], True, "tokens=%s" % (result.get("tokens") or 0))
+    _release_call(handler, student_id)
     json_response(handler, 200, {"text": result["text"], "provider": result["provider"], "ms": result["ms"],
                                  "tokens": result.get("tokens") or 0,
-                                 "calls_today": used + 1, "daily_cap": CONFIG.daily_calls,
+                                 "calls_today": used + 1, "daily_cap": cap or CONFIG.daily_calls,
                                  "elapsed_ms": int((time.time() - started) * 1000)})
 
 
@@ -469,6 +554,12 @@ def handle_public_settings(handler):
         "section_words": values["section_words"], "run_max_parts": values["run_max_parts"],
         "daily_cap": settings_mod.cap_for(DB, None, CONFIG.daily_calls),
     })
+
+
+def _release_call(handler, student_id):
+    if getattr(handler, "reserved_call", False):
+        handler.reserved_call = False
+        inflight_add(student_id, -1)
 
 
 def handle_health(handler):

@@ -1854,7 +1854,15 @@ async function showProjects(){
         + '<button class="x" data-del="'+esc(p.id)+'" title="حذف">✕</button></div>';
     }).join("");
   }catch(e){
-    list.innerHTML='<div class="projempty">مش قادر أجيب مشاريعك دلوقتي — السيرفر نايم غالبًا. جرّب تاني بعد لحظة.</div>';
+    /* three different causes used to get the same sentence, and the one it named
+       (a sleeping server) was usually not the cause */
+    const ar=LANG==="ar";
+    const msg = (e.status===401 || e.status===403)
+      ? (ar ? "جلستك خلصت. ادخل تاني علشان تشوف مشاريعك." : "Your session ended. Sign in again to see your projects.")
+      : (e.status>=500 || !e.status)
+        ? (ar ? "السيرفر مش بيرد دلوقتي. جرّب تاني بعد لحظة." : "The server is not answering right now. Try again in a moment.")
+        : (ar ? "مش قادر أجيب مشاريعك دلوقتي. جرّب تاني." : "Could not load your projects. Try again.");
+    list.innerHTML='<div class="projempty">'+msg+'</div>';
   }
 }
 
@@ -1872,6 +1880,10 @@ async function openProject(id){
 /* local first, then the server: the local copy is the cache, the server copy is
    the record. A version clash means another device saved first, so this copy is
    never written over it; the student is shown the newer one instead. */
+/* How many saves in a row have failed. A red dot alone told the student nothing:
+   a paper can look finished on screen while none of it is on the server. After the
+   second failure it says so, and it keeps retrying with a growing pause. */
+let pushFails = 0;
 function pushProject(force){
   if(!API.token() || !SESSION.projectId) return;
   clearTimeout(pushTimer);
@@ -1882,12 +1894,24 @@ function pushProject(force){
       const payload=JSON.parse(JSON.stringify(S));
       const r=await API.save(SESSION.projectId, payload, SESSION.version||1);
       SESSION.version=r.version;
+      pushFails=0;
       try{ dot("dotSave","g") }catch(e){}
     }catch(e){
       if(e.status===409 && e.body && e.body.project){
         try{ showSyncConflict(e.body.project) }catch(_){}
-      } else {
+      } else if(e.status===401 || e.status===403){
+        /* the session ended: saving is impossible until they sign in again, and
+           saying "the server is asleep" here would be a lie */
+        pushFails++;
         try{ dot("dotSave","r") }catch(_){}
+        try{ toast(LANG==="ar" ? "جلستك خلصت — شغلك محفوظ على الجهاز. ادخل تاني علشان يتحفظ على حسابك." : "Your session ended — your work is saved on this device. Sign in again so it reaches your account.", 10000) }catch(_){}
+      } else {
+        pushFails++;
+        try{ dot("dotSave","r") }catch(_){}
+        if(pushFails>=2){
+          try{ toast(LANG==="ar" ? "شغلك مش وصل للسيرفر — بنحاول تاني. سيب الصفحة مفتوحة." : "Your work has not reached the server — retrying. Keep this page open.", 8000) }catch(_){}
+        }
+        setTimeout(function(){ pushProject(true) }, Math.min(30000, 2000*pushFails));
       }
     }finally{
       pushBusy=false;
@@ -1928,7 +1952,14 @@ document.addEventListener("click", function(e){
   if(del){ e.stopPropagation(); const id=del.getAttribute("data-del");
     if(confirm("تحذف المشروع ده؟")){ API.del(id).then(showProjects).catch(function(){}); }
     return }
-  if(row && row.dataset.pid){ openProject(row.dataset.pid).catch(function(err){ alert("مش قادر أفتح المشروع: "+(err.message||"")) }) }
+  if(row && row.dataset.pid){ openProject(row.dataset.pid).catch(function(err){
+    const ar=LANG==="ar";
+    alert((err.status===404)
+      ? (ar ? "المشروع ده مش موجود على حسابك." : "That project is not on your account.")
+      : (err.status===401 || err.status===403)
+        ? (ar ? "جلستك خلصت. ادخل تاني." : "Your session ended. Sign in again.")
+        : (ar ? "مش قادر أفتح المشروع دلوقتي. جرّب تاني." : "Could not open the project right now. Try again."));
+  }) }
 });
 
 document.addEventListener("DOMContentLoaded", function(){
