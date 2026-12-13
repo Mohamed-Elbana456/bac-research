@@ -3010,7 +3010,12 @@ function enFormatRules(){
     "Official format for the English research project (the school's own guidelines). Follow it exactly:",
     "Structure, in this order: 1. Introduction (a topic overview and the main research question); 2. Findings; 3. Recommendations; 4. Conclusion.",
     "Findings answers the topic's own guiding questions, one lettered subsection each, in this order: "+enTopicAngles().map(function(q,i){ return String.fromCharCode(65+i)+") "+q }).join(" | ")+". Every one of them is answered about this topic; nothing from another project's topic may appear.",
-    (enIsSchoolDayTopic()? "Two simple comparison tables sit inside the findings, and the tool prints them from the student's own answers: the commute table (student, way of travel, usual trip time, what changes the time) and the phone-use table." : "No comparison table is printed for this topic: its findings are written as prose about this topic's own points."),
+    (function(){
+      const c=enIsSchoolDayTopic()&&enTableHasData("commute"), p=enIsSchoolDayTopic()&&enTableHasData("phone");
+      if(c&&p) return "Two simple comparison tables sit inside the findings, and the tool prints them from the student's own answers: the commute table (student, way of travel, usual trip time, what changes the time) and the phone-use table.";
+      if(c||p) return "One comparison table ("+(c?"the commute table":"the phone-use table")+") sits inside the findings and is printed from the student's own answers. Do not refer to any other table: the other one is not printed.";
+      return "No table is printed in this paper. Write the findings as prose only, and never refer to a table by number.";
+    })(),
     "Recommendations are a short numbered list of practical changes that answer the fifth question, each one starting with its number and a short bold title, then one or two plain sentences.",
     "The conclusion is a brief wrap-up of the main takeaway, in plain words that answer the main question.",
     "Use the present simple for habits, with clear time and frequency expressions (usually, often, sometimes, every morning, at 6:15 a.m., after school, before bed). Keep that tense consistent in every part; do not slide into the past or the future.",
@@ -3703,56 +3708,67 @@ function renderTopics(){
   else { st.textContent=(ar?"لسه":"Not set"); st.style.background="#eee8da"; st.style.color="#7a6d55" }
 }
 function mdToHtml(txt){
+  /* One pass, in document order: a markdown table becomes a real table wherever it sits, a run of
+     pipe rows is one table whether or not the model wrote a separator line, and no pipe character
+     ever reaches the page. The old version collected tables first and appended them above every
+     paragraph, and dropped any pipe row it could not turn into a table — which is how a whole
+     summary sheet disappeared and the paper lost a hundred words. */
   const lines=String(txt||"").split("\n");
   let out="", inList="", listCount=0;
   const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
   const close=()=>{ if(inList){ out+="</"+inList+">"; inList="" } };
-  /* a markdown table the model wrote is rendered as a real table, never printed as pipes: the
-     English summary sheet used to show "| Student | Way of Travel | ... |:--- |" on the page */
   const isRow=(x)=>/\|/.test(x) && (x.match(/\|/g)||[]).length>=2;
   const isSep=(x)=>/^\s*\|?[\s:\-|]*\|[\s:\-|]*\|?\s*$/.test(x) && !/[\u0621-\u064Aa-zA-Z0-9]/.test(x.replace(/\|/g,""));
   const cells=(x)=>x.replace(/^\|/,"").replace(/\|$/,"").split("|").map(function(c){ return c.trim() });
-  let i=0;
-  while(i<lines.length){
-    if(isRow(lines[i].trim()) && i+1<lines.length && isSep(lines[i+1].trim())){
-      close();
-      const head=cells(lines[i].trim());
-      out+='<table class="tbl"><tr>'+head.map(function(c){ return '<th>'+inline(c)+'</th>' }).join("")+'</tr>';
-      i+=2;
-      while(i<lines.length && isRow(lines[i].trim())){ out+='<tr>'+cells(lines[i].trim()).map(function(c){ return '<td>'+inline(c)+'</td>' }).join("")+'</tr>'; i++ }
-      out+='</table>';
-      continue;
+  const tableFrom=rows=>{
+    const head=rows[0]||[];
+    let h='<table class="tbl"><tr>'+head.map(function(c){ return '<th>'+inline(c)+'</th>' }).join("")+'</tr>';
+    rows.slice(1).forEach(function(r){
+      h+='<tr>'+head.map(function(_,k){ return '<td>'+inline(r[k]||"")+'</td>' }).join("")+'</tr>' });
+    return h+'</table>';
+  };
+  for(let i=0;i<lines.length;i++){
+    const raw=lines[i], l=raw.trim();
+    if(isRow(l)){
+      const rows=[];
+      let j=i;
+      while(j<lines.length && isRow(lines[j].trim())){ const r=lines[j].trim(); if(!isSep(r)) rows.push(cells(r)); j++ }
+      if(rows.length){ close(); out+=tableFrom(rows) }
+      i=j-1; continue;
     }
-    i++;
-  }
-  lines.forEach(raw=>{
-    const l=raw.trim();
-    if(!l){ close(); return }
-    if(isRow(l)) return;   /* handled above, or a stray row that never becomes a table */
-    if(isSep(l)) return;
-    if(/^#{2,4}\s*/.test(l)){ close(); out+="<h3>"+inline(l.replace(/^#{2,4}\s*/,""))+"</h3>"; return }
-    /* a list of more than six items is emitted in chunks: one unbreakable list of 17 items overflowed
-       the A4 text box by 43px and pushed a page into the file that the preview never showed */
-    /* a list of more than six items is emitted as several lists: one unbreakable list of 17 items
-       overflowed the A4 text box by 43px and pushed a page into the file that the preview never showed */
+    if(isSep(l)){ continue }
+    if(!l){ close(); continue }
+    if(/^#{2,4}\s*/.test(l)){ close(); out+="<h3>"+inline(l.replace(/^#{2,4}\s*/,""))+"</h3>"; continue }
     if(/^([-*•]|\d+[.)])\s+/.test(l)){
       listCount=(listCount||0)+1;
       if(listCount>6){ close(); listCount=1 }
     } else { listCount=0 }
-    /* a numbered line stays numbered: the recommendations list is asked for as 1, 2, 3 and a
-       bullet would quietly lose the numbers the official format prints */
     if(/^[-•*]\s+/.test(l)){
       if(inList!=="ul"){ close(); out+="<ul>"; inList="ul" }
-      out+="<li>"+inline(l.replace(/^[-•*]\s+/,""))+"</li>"; return }
+      out+="<li>"+inline(l.replace(/^[-•*]\s+/,""))+"</li>"; continue }
     if(/^\d+[.)]\s+/.test(l)){
       if(inList!=="ol"){ close(); out+="<ol>"; inList="ol" }
-      out+="<li>"+inline(l.replace(/^\d+[.)]\s+/,""))+"</li>"; return }
+      out+="<li>"+inline(l.replace(/^\d+[.)]\s+/,""))+"</li>"; continue }
     close();
     out+="<p>"+inline(l)+"</p>";
-  });
+  }
   close();
   return out;
 }
+/* No sentence may point at a table the paper does not print. When the two comparison tables are
+   absent (no data, or a topic they do not belong to), a sentence that names Table 1 or Table 2 is
+   dropped instead of leaving a dangling reference. */
+function stripTableRefs(html){
+  return String(html||"").replace(/<(p|li)>([\s\S]*?)<\/\1>/g,function(m,tag,body){
+    const txt=body.replace(/<[^>]+>/g,"");
+    const sents=txt.split(/(?<=[.!?\u061F])\s+/);
+    const keep=sents.filter(function(s){ return !/\bTable\s*[12]\b|\u0627\u0644\u062c\u062f\u0648\u0644\s*[\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660]/i.test(s) });
+    if(keep.length===sents.length) return m;
+    if(!keep.length) return "";
+    return "<"+tag+">"+esc(keep.join(" "))+"</"+tag+">";
+  });
+}
+
 function renderPlan(){
   const ar=LANG==="ar";
   if(!S.plan){ $("#planCard").hidden=true; return }
@@ -6135,7 +6151,17 @@ function numberEnHeadings(html){
 
 function buildPages(){
   if(typeof isEnglishProject==="function" && isEnglishProject()) syncEnSections();
-  if(isEnglishProject()) return buildEnPages();
+  if(isEnglishProject()){
+    /* the English paper is built by buildEnPages: it carries the same rule, that no sentence
+       points at a table the document does not print */
+    const eps=buildEnPages();
+    try{
+      if(!/<table/.test(eps.map(function(p){ return p&&p.html||"" }).join(""))){
+        eps.forEach(function(p){ if(p&&p.html) p.html=stripTableRefs(p.html) });
+      }
+    }catch(e){}
+    return eps;
+  }
   const ar=paperAr();
   const subj=subjectLabel();
   const members=S.members.map(m=>m.name||(ar?"طالب":"Student"));
@@ -6198,6 +6224,11 @@ function buildPages(){
   if(S.pres){ const _pl=presPaperLines();
     pages.push({cls:"pbreak",html:'<h2>'+(ar?"ملحق: خطة العرض والمناقشة":"Annex: presentation and discussion plan")+'</h2>'+mdToHtml(_pl)}) }
   try{ numberHeadings(pages, ar) }catch(e){}
+  try{
+    if(!ar && !/<table/.test(pages.map(function(p){ return p&&p.html||"" }).join(""))){
+      pages.forEach(function(p){ if(p&&p.html) p.html=stripTableRefs(p.html) });
+    }
+  }catch(e){}
   return pages.map(function(p){ if(p&&p.html) p.html=isolateLatin(p.html); return p });
 }
 /* ================= the paper is laid out first, the contents is read back from it =============
