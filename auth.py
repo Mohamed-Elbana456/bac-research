@@ -48,7 +48,11 @@ def normalise_email(email):
     # a malformed signup into a 500 instead of a clean 400
     if not isinstance(email, str):
         return ""
-    return email.strip().lower()
+    text = email.strip().lower()
+    # a megabyte of text is not an address, and it used to be accepted and stored
+    if len(text) > 254:
+        return ""
+    return text
 
 
 def new_password(length=12):

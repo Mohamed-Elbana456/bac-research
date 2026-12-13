@@ -125,6 +125,32 @@ def json_response(handler, status, payload):
     handler.wfile.write(body)
 
 
+PAGE_ROOT = """<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مُنجِز</title>
+<style>body{font:16px/1.8 system-ui,Tahoma,sans-serif;background:#f4f1ea;color:#16202e;margin:0;
+display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}
+.card{background:#fff;border:1px solid #dcd6c8;border-radius:14px;padding:26px;max-width:520px}
+h1{font-size:20px;margin:0 0 10px}p{margin:0 0 12px;color:#4b5563}
+a{color:#b98b2f;font-weight:700}</style></head><body><div class="card">
+<h1>مُنجِز — خادم المشروعات البحثية</h1>
+<p>الخادم شغال. الصفحة اللي بتستخدمها الطلبة هنا:</p>
+<p><a href="https://mohamed-elbana456.github.io/bac-research/">افتح أداة المشروعات</a></p>
+<p>لوحة المالك: <a href="/admin">/admin</a> — وحالة الخدمة للفحص الآلي: <code>/api/health</code></p>
+</div></body></html>"""
+
+
+def html_response(handler, status, page):
+    body = page.encode("utf-8")
+    handler.send_response(status)
+    handler.send_header("Content-Type", "text/html; charset=utf-8")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.send_header("Cache-Control", "no-store")
+    handler.end_headers()
+    handler.wfile.write(body)
+
+
 def download_response(handler, filename, payload, content_type="application/json; charset=utf-8"):
     """A file the owner asked for, with the browser told to save it."""
     if not isinstance(payload, (bytes, bytearray)):
@@ -271,7 +297,9 @@ def handle_signup(handler):
     password = as_text(body.get("password"))
     if not EMAIL_RE.match(email):
         return json_response(handler, 400, {"error": "that is not a valid email", "code": "bad_email"})
-    if len(password) < 8:
+    if len(password) < 8 or len(password) > 200:
+        # an unbounded password means hashing a megabyte per signup, which is a
+        # cheap way to make the server do expensive work
         return json_response(handler, 400, {"error": "the password needs at least 8 characters", "code": "weak_password"})
     if DB.one("SELECT id FROM students WHERE email = ?", (email,)):
         return json_response(handler, 409, {"error": "this email already has an account", "code": "exists"})
@@ -301,6 +329,11 @@ def handle_login(handler):
     mail_bucket = "login-email:" + email[:120]
     if rate_blocked(ip_bucket, 30, 300) or rate_blocked(mail_bucket, 10, 300):
         return rate_response(handler, 120)
+    if len(password) > 200:
+        # never hand a megabyte to the hash function
+        rate_hit(ip_bucket)
+        rate_hit(mail_bucket)
+        return json_response(handler, 401, {"error": "wrong email or password", "code": "bad_login"})
     row = DB.one("SELECT id, email, pass_hash, status FROM students WHERE email = ?", (email,))
     if not row or not auth.verify_password(password, row["pass_hash"]):
         # only a failed attempt is charged, so signing in often never locks a real student out
@@ -565,6 +598,27 @@ def _release_call(handler, student_id):
 
 
 def handle_health(handler):
+    """Public, and deliberately dull.
+
+    It used to answer with the owner's email, how many provider keys were loaded
+    and their names, the queue depth, the worker count and the storage backend:
+    everything a stranger needs to map the deployment and time an attack. A
+    health probe only needs to know the process answers and the database is
+    reachable. The rest lives behind the owner session at /api/admin/status.
+    """
+    db_ok = True
+    try:
+        DB.one("SELECT 1 AS ok")
+    except Exception:
+        db_ok = False
+    json_response(handler, 200, {"ok": db_ok})
+
+
+def handle_admin_status(handler):
+    """The operational picture, for the owner only."""
+    session = require_owner(handler)
+    if not session:
+        return
     db_ok = True
     try:
         DB.one("SELECT 1 AS ok")
@@ -576,6 +630,7 @@ def handle_health(handler):
         "owner": CONFIG.owner_email,
         "daily_cap": settings_mod.cap_for(DB, None, CONFIG.daily_calls),
         "storage": "postgres" if DB.is_pg else "sqlite",
+        "trusted_proxy_hops": CONFIG.trusted_proxy_hops,
     })
 
 
@@ -606,6 +661,8 @@ def _admin_get(handler, parts, query):
             "limits": {k: list(v) for k, v in settings_mod.LIMITS.items()},
             "env_cap": CONFIG.daily_calls,
         })
+    if parts == ["status"]:
+        return handle_admin_status(handler)
     if parts == ["whoami"]:
         return handle_whoami(handler)
     if parts == ["invites"]:
@@ -794,8 +851,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._serve_admin_page()
 
             if path == "/" and method == "GET":
-                return json_response(self, 200, {"service": "munjez-research", "ok": True,
-                                                 "health": "/api/health"})
+                # a person can be given this address; answer them in kind instead of
+                # handing them machine JSON with no explanation
+                return html_response(self, 200, PAGE_ROOT)
 
             if not path.startswith("/api"):
                 return json_response(self, 404, {"error": "not found"})
@@ -815,6 +873,10 @@ class Handler(BaseHTTPRequestHandler):
             if parts == ["me"] and method == "GET":
                 return handle_me(self)
             if parts == ["capacity"] and method == "GET":
+                # the pool snapshot names the providers and how many keys are ready: that
+                # is the owner's operational picture, not something a student may map
+                if not require_owner(self):
+                    return
                 return json_response(self, 200, {"capacity": POOL.snapshot(), "queue": QUEUE.snapshot()})
             if parts == ["generate"] and method == "POST":
                 return handle_generate(self)
