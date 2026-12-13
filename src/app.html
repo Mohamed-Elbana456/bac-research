@@ -3294,9 +3294,28 @@ function splitSections(text){
       for(let j=i+1;j<items.length && !items[j].id;j++){ if(items[j].body) extra.push(items[j].body) }
       if(extra.length) body=extra.join("\n\n");
     }
-    out[it.id]=body;
+    out[it.id]=stripStrayTitle(body,it.id);
   });
   return out;
+}
+/* A model reply sometimes opens with the previous section's name as a plain line ("Introduction"
+   under the Findings heading). Printed as it is, the paper shows a stray line inside the section, so
+   a leading bare section title that is not this section's own is dropped. */
+function stripStrayTitle(body,ownId){
+  let b=String(body||"");
+  const bare=function(x){ return norm(String(x||"").replace(/^[0-9\u0660-\u0669]+\s*[.)]\s*/,"").replace(/^[A-Ea-e]\s*[.)]\s*/,"")) };
+  const titles=(typeof SECTIONS!=="undefined"? SECTIONS : []).map(function(s){ return {id:s.id,n:bare(L(s))} });
+  for(let k=0;k<3;k++){
+    const m=/^([^\n]{2,60})\n+/.exec(b);
+    if(!m) break;
+    const line=m[1].replace(/[:：]\s*$/,"").replace(/\*\*/g,"").trim();
+    if(line.split(/\s+/).length>6) break;
+    const hit=titles.filter(function(x){ return x.n===bare(line) })[0];
+    if(!hit) break;
+    if(hit.id===ownId) { b=b.slice(m[0].length); continue }
+    b=b.slice(m[0].length);
+  }
+  return b;
 }
 </script>
 <script>
