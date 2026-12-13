@@ -30,7 +30,9 @@ function row(route, expected, got, ok, note) {
 
 async function signup(email, password) {
   const r = await req("/api/signup", {method: "POST", body: {email: email, password: password}});
-  return {token: (r.body || {}).token, id: ((r.body || {}).student || {}).id, email: email};
+  /* the server lowercases the address, so compare against what it stored, not what we sent */
+  const stored = ((r.body || {}).student || {}).email || email.toLowerCase();
+  return {token: (r.body || {}).token, id: ((r.body || {}).student || {}).id, email: stored};
 }
 
 /* ------------------------------------------------------------------ setup */
