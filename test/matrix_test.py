@@ -12,6 +12,7 @@ coverage list. A failure here is a defect: a 500 where a 400 belongs, a limit
 that does not hold, a button whose route does not do what it says, or a number
 that does not match the database.
 """
+import http.client
 import json
 import os
 import sys
@@ -191,6 +192,20 @@ check("delete: the project is gone afterwards", status == 404, status)
 status, _ = call("/api/projects/%s/rename" % pid, "POST", {"name": "x"}, token=atok)
 check("delete: renaming a deleted project is 404", status == 404, status)
 
+# ============================================================ a save must not wipe the name
+status, named = call("/api/projects", "POST", {"name": "QA-ALPHA-ONLY", "state": {}}, token=atok)
+named_id = ((named.get("project") or {}).get("id")) or ""
+status, _ = call("/api/projects/" + named_id, "PUT", {"state": {"sections": {}}, "version": 1}, token=atok)
+status, after = call("/api/projects/" + named_id, token=atok)
+check("a save that carries no name keeps the stored name",
+      ((after.get("project") or {}).get("name")) == "QA-ALPHA-ONLY",
+      (after.get("project") or {}).get("name"))
+status, _ = call("/api/projects/" + named_id, "PUT", {"state": {"topic": "موضوع جديد"}, "version": 2}, token=atok)
+status, after = call("/api/projects/" + named_id, token=atok)
+check("and a save with a topic but no name still keeps the name",
+      ((after.get("project") or {}).get("name")) == "QA-ALPHA-ONLY",
+      (after.get("project") or {}).get("name"))
+
 # ============================================================ generate field limits
 for name, body, code in [
     ("generate: no messages", {"max_tokens": 100}, "bad_request"),
@@ -203,6 +218,14 @@ for name, body, code in [
     st, bd = call("/api/generate", "POST", body, token=atok)
     ok = (st != 500) if code is None else (is_4xx(st) and bd.get("code") == code)
     check(name, ok, (st, bd.get("code")))
+
+# generate must not take another student's project id
+status, other = call("/api/signup", "POST", {"email": "o%s@example.com" % stamp, "password": "student-pass-1"})
+otok2 = other.get("token", "")
+status, gen = call("/api/generate", "POST",
+                   {"messages": [{"content": "اكتب سطر"}], "max_tokens": 100, "project_id": named_id}, token=otok2)
+check("generate with another student's project id is 404, not a charged call",
+      status == 404 and gen.get("code") == "not_found", (status, gen.get("code")))
 
 # ============================================================ the owner panel, every control
 status, ov = call("/api/admin/overview", token=otok)
@@ -286,6 +309,23 @@ check("numbers: the export never carries a password hash",
       "pass_hash" not in json.dumps(exported), "pass_hash" in json.dumps(exported))
 status, usage = call("/api/admin/usage", token=otok)
 check("numbers: the usage view answers for a day with no rows", status == 200 and isinstance(usage.get("rows"), list), status)
+
+# an unauthenticated admin POST with a body must not poison the connection
+host2 = BASE.split("//", 1)[1].split("/")[0]
+conn2 = http.client.HTTPConnection(host2, timeout=30)
+try:
+    conn2.request("POST", "/api/admin/settings", body=json.dumps({"patch": {"signups_mode": "closed"}}),
+                  headers={"Content-Type": "application/json"})
+    r1 = conn2.getresponse(); r1.read()
+    conn2.request("POST", "/api/admin/settings", body=json.dumps({"patch": {"signups_mode": "closed"}}),
+                  headers={"Content-Type": "application/json"})
+    r2 = conn2.getresponse(); r2.read()
+    conn2.request("GET", "/api/settings")
+    r3 = conn2.getresponse(); r3.read()
+    check("an unauthenticated admin POST does not break the next request on the connection",
+          r1.status == 401 and r2.status == 401 and r3.status == 200, (r1.status, r2.status, r3.status))
+finally:
+    conn2.close()
 
 # ============================================================ export shape
 status, body = call("/api/admin/export?assets=1", token=otok, raw=True)

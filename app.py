@@ -521,6 +521,10 @@ def handle_generate(handler):
     if cap and used + inflight_get(student_id) >= cap:
         return json_response(handler, 429, {"error": "daily cap reached", "code": "daily_cap",
                                             "retry_after": 3600, "cap": cap, "used": used})
+    project_id = as_text(body.get("project_id"))
+    if project_id and not projects.owns(DB, student_id, project_id):
+        # it used to generate and charge the caller for a project that is not theirs
+        return json_response(handler, 404, {"error": "no such project", "code": "not_found"})
     if not POOL.keys:
         return json_response(handler, 503, {"error": "no provider keys configured", "code": "no_keys",
                                             "retry_after": 60})
@@ -641,13 +645,14 @@ def handle_admin(handler, parts, query, method="GET"):
     nothing under /api/admin is reachable with a student's session, whatever the
     route. Every write here also leaves an audit row.
     """
+    body = read_json(handler) if method == "POST" else None
     session = require_owner(handler)
     if not session:
         return
     actor = session["email"]
     if method == "GET":
         return _admin_get(handler, parts, query)
-    return _admin_post(handler, parts, actor, _client_ip(handler))
+    return _admin_post(handler, parts, actor, _client_ip(handler), body)
 
 
 def _admin_get(handler, parts, query):
@@ -699,8 +704,9 @@ def _admin_get(handler, parts, query):
     return json_response(handler, 404, {"error": "unknown admin route"})
 
 
-def _admin_post(handler, parts, actor, ip):
-    body = read_json(handler)
+def _admin_post(handler, parts, actor, ip, body=None):
+    if body is None:
+        body = read_json(handler)
 
     if parts == ["settings"]:
         patch = body.get("patch") if isinstance(body.get("patch"), dict) else body

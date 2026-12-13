@@ -1777,7 +1777,12 @@ async function authBoot(){
   const gate = document.getElementById("authGate");
   const proj = document.getElementById("projGate");
   if(!gate) return false;
-  if(!API.token()){ gate.hidden=false; if(proj) proj.hidden=true; return false }
+  if(!API.token()){
+    gate.hidden=false; if(proj) proj.hidden=true;
+    try{ localStorage.removeItem(KEY); localStorage.removeItem("munjez.lastProject"); }catch(_){}
+    try{ var app0=document.getElementById("app"); if(app0) app0.hidden=true }catch(_){}
+    return false;
+  }
   try{
     const me = await API.me();
     SESSION.email = me.student.email; SESSION.owner = !!me.owner; SESSION.ready = true;
@@ -1785,7 +1790,17 @@ async function authBoot(){
     const who = document.getElementById("projWho"); if(who) who.textContent = me.student.email;
     return true;
   }catch(e){
-    if(e.status===401 || e.status===403){ API.setToken(""); gate.hidden=false; return false }
+    if(e.status===401 || e.status===403){
+      API.setToken("");
+      /* the paper on this machine is not this student's any more: a shared school
+         computer would show the last student's work behind the login overlay */
+      try{ localStorage.removeItem(KEY); localStorage.removeItem("munjez.lastProject"); localStorage.removeItem("munjez.user"); localStorage.removeItem("munjez.draft.v1") }catch(_){}
+      try{ S=normalizeState({}); }catch(_){}
+      try{ document.querySelectorAll(".secbody,.sec textarea").forEach(function(n){ n.value=""; n.textContent="" }) }catch(_){}
+      try{ var app=document.getElementById("app"); if(app) app.hidden=true }catch(_){}
+      gate.hidden=false;
+      return false;
+    }
     gate.hidden=true;   /* backend asleep: the local copy stays usable */
     return true;
   }

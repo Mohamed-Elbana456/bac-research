@@ -164,9 +164,15 @@ def save_project(db, student_id, project_id, state, base_version=None):
     clean, assets = strip_images(state)
     payload = json.dumps(clean, ensure_ascii=False)
     now = iso()
-    db.exec("UPDATE projects SET state = ?, name = ?, subject = ?, topic = ?, version = version + 1, updated_at = ? "
-            "WHERE id = ?",
-            (payload, str(state.get("projectName") or state.get("topic") or "")[:200],
+    # The page sends {state, version} and nothing else, and the name used to be taken from
+    # state.topic: a save before a topic was chosen replaced the stored name with "" and the
+    # card read "بدون اسم". An empty incoming value keeps what is already stored.
+    db.exec("UPDATE projects SET state = ?, "
+            "name = COALESCE(NULLIF(?, ''), name), "
+            "subject = COALESCE(NULLIF(?, ''), subject), "
+            "topic = COALESCE(NULLIF(?, ''), topic), "
+            "version = version + 1, updated_at = ? WHERE id = ?",
+            (payload, str(state.get("projectName") or "")[:200],
              str(state.get("subject") or "")[:200], str(state.get("topic") or "")[:400], now, project_id))
     for asset_id, mime, raw in assets:
         sql = ("INSERT INTO project_assets (id, project_id, mime, bytes, created_at) VALUES (?, ?, ?, ?, ?) "
