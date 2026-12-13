@@ -4181,26 +4181,28 @@ const BATCHES_AR=[
    describe the official document's sample project (wake-up times, commute, phone use) as if it were
    every student's topic, so a reading project came back as a paper about school routines. */
 function enBatchesNow(){
-  /* One brief per section id. A brief that describes two sections while its batch carries one id
-     makes the model write both, the extra text is dropped on the split, the part lands under the
-     per-part floor and the section stays stuck at "run". */
+  /* One brief per section id, and every brief carries the length its section is scored against:
+     a brief that asked for "one short paragraph" made the model write 90 words, the per-part floor
+     rejected the section and the run reported it as failed. */
   const ang=i=>enTopicAngles()[i]||"guiding question "+(i+1);
   const mq=String(S.mainQuestion||S.topic||"").trim()||"the main question";
   const tpc=String(S.topic||"").trim()||"the chosen topic";
   const tbl=enIsSchoolDayTopic();
+  const T=id=>{ const s=SECTIONS_EN.filter(x=>x.id===id)[0]; return s&&s.target? s.target : 250 };
+  const len=id=>" Write about "+T(id)+" words: the section is scored on its length and a much shorter one is rejected.";
   const briefs=[
     {id:"e1", ids:["en_intro"],
-     en:"The introduction: open this topic in the student's own words — "+tpc+" — and end at the main research question: "+mq+". Name the topic's own guiding questions ("+enTopicAngles().join("; ")+") and the four parts that follow. Every sentence is about this topic; no content from any other topic appears."},
+     en:"The introduction: open this topic in the student's own words — "+tpc+" — and end at the main research question: "+mq+". Name the topic's own guiding questions ("+enTopicAngles().join("; ")+") and the four parts that follow. Every sentence is about this topic; no content from any other topic appears."+len("en_intro")},
     {id:"e2", ids:["en_find"],
-     en:"The Findings opener: one short paragraph saying what the student examined for this topic ("+tpc+") and what he compared or observed, so the findings show what actually happens rather than an ideal. Do not answer a guiding question here."},
-    {id:"e2b", ids:["en_a"], en:"Subsection A answers this question about the topic: "+ang(0)+". Write it as complete prose in the present simple, about "+tpc+"."},
-    {id:"e3", ids:["en_b"], en:"Subsection B answers this question about the topic: "+ang(1)+". Write only B."},
-    {id:"e3b", ids:["en_c"], en:"Subsection C answers this question about the topic: "+ang(2)+". Write only C."},
-    {id:"e4", ids:["en_d"], en:"Subsection D answers this question about the topic: "+ang(3)+". Write only D."},
-    {id:"e4b", ids:["en_e"], en:"Subsection E answers this question about the topic: "+ang(4)+". Write only E."},
+     en:"The Findings opener: a full paragraph saying what the student examined for this topic ("+tpc+"), who he asked or what he compared, and what the findings show as a whole rather than as an ideal. Do not answer a guiding question here."+len("en_find")},
+    {id:"e2b", ids:["en_a"], en:"Subsection A answers this question about the topic: "+ang(0)+". Write it as complete prose in the present simple, about "+tpc+"."+len("en_a")},
+    {id:"e3", ids:["en_b"], en:"Subsection B answers this question about the topic: "+ang(1)+". Write only B."+len("en_b")},
+    {id:"e3b", ids:["en_c"], en:"Subsection C answers this question about the topic: "+ang(2)+". Write only C."+len("en_c")},
+    {id:"e4", ids:["en_d"], en:"Subsection D answers this question about the topic: "+ang(3)+". Write only D."+len("en_d")},
+    {id:"e4b", ids:["en_e"], en:"Subsection E answers this question about the topic: "+ang(4)+". Write only E."+len("en_e")},
     {id:"e5", ids:["en_recs"],
-     en:"The recommendations: a short numbered list (1, 2, 3 ...) of practical steps that answer the main question ("+mq+") for this topic, each with a short bold title and one or two plain sentences, opening with one sentence that answers the main question in the student's own words."},
-    {id:"e5b", ids:["en_concl"], en:"The conclusion: two short paragraphs that wrap up the main takeaway and answer the main question ("+mq+") for this topic plainly."}
+     en:"The recommendations: a short numbered list (1, 2, 3 ...) of practical steps that answer the main question ("+mq+") for this topic, each with a short bold title and two or three plain sentences, opening with one sentence that answers the main question in the student's own words."+len("en_recs")},
+    {id:"e5b", ids:["en_concl"], en:"The conclusion: two paragraphs that wrap up the main takeaway and answer the main question ("+mq+") for this topic plainly."+len("en_concl")}
   ];
   if(tbl) briefs[3].en+=" One closing sentence reads Table 1, and subsection D closes by reading Table 2.";
   briefs.forEach(b=>{ b.ar=b.en });
