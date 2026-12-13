@@ -921,6 +921,9 @@ html.dark .modal .mbox{background:#161c21;border-color:#242d34}
           <div><label class="f" for="fStart" data-i18n="fStart">تاريخ بدء المشروع</label><input class="inp" id="fStart" type="date"></div>
         </div>
         <div style="margin-top:12px">
+          <label class="f" for="fSources" data-i18n="fSources">مصادرك (اختياري) — كل مصدر في سطر: العنوان — المؤلف أو الجهة — الرابط</label>
+          <textarea class="inp" id="fSources" rows="3" placeholder="مثال: كتاب الفيزياء للصف الثالث الثانوي — وزارة التربية والتعليم"></textarea>
+          <div class="hintline">الأداة بتشير للمصادر دي بالأرقام [S1]، [S2]، ومش بتضيف أي مصدر من عندها.</div>
           <label class="f" for="fReq" data-i18n="fReq">في حاجة معلمك طالبها؟ (اختياري)</label>
           <textarea class="inp" id="fReq" rows="3" placeholder="مثال: ركّز على الواقع في محافظتي، وأضف استبيان لـ٢٠ طالب."></textarea>
         </div>
@@ -1213,8 +1216,10 @@ const SUBJ_TAGS={
  "الإحصاء":["math","method"],"المحاسبة":["econ","acct"],"إدارة الأعمال":["econ","biz"],
  "البرمجة والذكاء الاصطناعي":["tech","ai","math"]
 };
-function libFor(){ return []; }            /* no external sources exist in this tool */
-function libById(id){ return null; }        /* so any [S#] marker is stripped, never rendered */
+/* The only sources that may be cited are the ones the student typed himself: S1 is his first line,
+   S2 his second, and nothing else exists. A marker pointing at no student source is stripped. */
+function libFor(){ return (S.sources||[]).map(function(x,i){ return {id:"S"+(i+1), ar:x, en:x, u:""} }) }
+function libById(id){ return libFor().filter(function(x){ return x.id===id })[0] || null }
 /* citation helpers: model writes [S7]; we turn it into a superscript and collect it */
 function extractCites(txt){
   const used=[];
@@ -2993,7 +2998,7 @@ function sysPrompt(){
     "٦) لا تكتب عن نفسك ولا تذكر أنك ذكاء اصطناعي، ولا تكرر عنوان القسم داخل النص.",
     "٦أ) اكتب محتوى القسم نفسه، مش كلام عن المشروع: ممنوع «يهدف هذا المشروع إلى»، و«سيتم إجراء»، و«سنتناول في هذا القسم»، و«كما ذكرنا»، وأي جملة تحكي ما سيفعله الفريق بدل ما تشرح المادة العلمية. كل قسم لازم يضيف معلومة جديدة مش موجودة في قسم قبله.",
     "٧) لو المعلومة غير مؤكدة، احذفها بدل أن تقدمها كحقيقة.",
-    "٨) اكتب بلا تشكيل (بدون حركات)، وبلا أي مسافة داخل الكلمة، وبلا أرقام مراجع أو أقواس مصادر.",
+    "٨) اكتب بلا تشكيل (بدون حركات)، وبلا أي مسافة داخل الكلمة، وبلا أرقام مراجع أو أقواس مصادر، إلا لو الطالب كتب مصادر بنفسه: ساعتها الإشارة [S1] مسموحة ومطلوبة بعد الجملة اللي بتعتمد على مصدره.",
     "٩) لو مفيش جدول بيانات من الطالب: قسم النتائج والمناقشة والخاتمة تتكتب كإطار عمل — إيه اللي هيقاس، وإزاي هيتحلل، وفراغات [بيانات ميدانية] في مكانها — وممنوع تماما أي صيغة تقول إن النتائج اترصدت أو ظهرت أو إن الملاحظات أشارت، وممنوع وصف جدول أو رسم بياني كإنه مملوء بأرقام.",
     "١٠) في قسم خطوات التنفيذ اكتب الإجراء نفسه بصيغة الوصف (تُثبَّت المقاومة على الحامل، ويُقاس التيار بالأميتر)، مش سلسلة «سيتم» و«ستتم»."
   ].join("\n");
@@ -3021,6 +3026,14 @@ function sourceBlock(){
      the student typed. No source list, no textbook names, no citations, no URLs are sent to the
      model at all, so nothing outside can reach the output. */
   const ar=paperAr();
+  const mine=(S.sources||[]).filter(function(x){ return String(x||"").trim() });
+  if(mine.length){
+    return (ar
+      ? "مصادر الطالب (وهي الوحيدة المسموح بها):\n"+mine.map(function(x,i){ return "S"+(i+1)+": "+x }).join("\n")+
+        "\nقاعدة إلزامية: تشير للمصدر برقمه بين قوسين مربعين بعد الجملة اللي بتعتمد عليه، زي [S1] أو [S2]. ممنوع أي مصدر تاني، وممنوع تخترع مصدر أو رابط أو رقم مش في القائمة دي، وممنوع تكتب الرابط نفسه داخل النص (الأداة بتطبعه في قسم المراجع)."
+      : "The student's own sources, and the only ones allowed:\n"+mine.map(function(x,i){ return "S"+(i+1)+": "+x }).join("\n")+
+        "\nHard rule: cite a source by its number in square brackets right after the sentence that uses it, like [S1] or [S2]. No other source may appear, never invent a source, link or number that is not on that list, and never write the link itself inside the text (the tool prints it in the references section).");
+  }
   return ar
     ? "قاعدة إلزامية: ممنوع تمامًا استخدام أي مصدر خارجي أو كتاب أو مرجع أو رابط أو اقتباس، وممنوع ذكر أي مصدر أو ترقيم أو هامش. كل ما تكتبه لازم يكون مستخرجًا من سؤال الوزارة الموجود فوق ومن كلام الطالب نفسه فقط. لو المعلومة مش موجودة عندك من الاتنين دول، اكتب إنها محتاجة قياس أو بحث بدل ما تخترعها."
     : "Hard rule: no external source, textbook, reference, link or quotation may be used, and no source may be named or numbered. Everything you write must come from the ministry question above and from the student's own words. If a fact is not available from those two, say it needs to be measured or investigated instead of inventing it.";
@@ -6468,7 +6481,9 @@ function renderAudit(){
   if(!S.school) todos.push(ar?"اكتب اسم المدرسة في الإعداد":"Add the school name in Setup");
   if(named<S.members.length) todos.push(ar?"اكتب أسماء كل أعضاء المجموعة":"Name every group member");
   if(filled<needed) todos.push(ar?"ناقص "+(needed-filled)+" قسم من التقرير":"Still missing "+(needed-filled)+" report sections");
-  if(cites<3 && !isEnglishProject()) todos.push(ar?"لازم ٣ مصادر على الأقل — شغّل فحص الدقة":"At least 3 sources needed — run the accuracy check");
+  /* the tool never invents a source, so it must not demand one either: the student is told plainly
+     that they can add their own sources and that the tool will not make any up */
+  if(!isEnglishProject() && !(S.sources||[]).length) todos.push(ar?"مصادرك أنت: ضيفها في «مصادرك (اختياري)» في الإعداد لو عايز التقرير يشير لها — الأداة مش بتخترع مصادر من عندها":"Your own sources: add them under “Your sources (optional)” in Setup if you want the report to cite them — the tool never invents a source");
   if(isEnglishProject()){ if(words<1200) todos.push(ar?"الطول "+words+" كلمة — الصيغة الرسمية محتاجة الأربع أجزاء كاملة":"Length is "+words+" words; the official format needs all four parts written"); }
   else if(words<3000) todos.push(ar?"الطول "+words+" كلمة والمطلوب ٣٠٠٠–٥٠٠٠":"Length is "+words+" words; the target is 3000–5000");
   if(gaps) todos.push(ar?"فيه "+gaps+" فراغ بيانات لازم تملاه من عملك":"There are "+gaps+" data gaps to fill from your own work");
@@ -6658,6 +6673,7 @@ function bind(){
   $("#fBlankNames").onchange=e=>{ S.blankNames=e.target.checked; save(); renderMembers(); toast(LANG==="ar"?(S.blankNames?"الأسماء هتتساب فاضية للكتابة بالإيد":"الأسماء هتتطبع زي ما كتبتها"):(S.blankNames?"Names will be left blank":"Names will print as typed")) };
   const fl=$("#fLevel"); if(fl) fl.onchange=e=>{ S.level=e.target.value; save() };
   $("#fReq").oninput=e=>{ S.req=e.target.value; save() };
+  { const fs=$("#fSources"); if(fs) fs.oninput=function(ev){ S.sources=String(ev.target.value||"").split("\n").map(function(x){ return x.trim() }).filter(Boolean); save() } }
   $("#fTopic").oninput=e=>{ S.topic=e.target.value; save(); renderTopics() };
   const fg=$("#fGroup"); if(fg) fg.onchange=e=>{
     const n=+e.target.value; S.group=n;
@@ -6813,7 +6829,7 @@ function bind(){
   renderOfficialQs();
   $("#fSchool").value=S.school||""; $("#fTeacher").value=S.teacher||"";
   $("#fYear").value=S.year||"2026 / 2027"; { const fl2=$("#fLevel"); if(fl2) fl2.value=S.level||"std"; }
-  $("#fReq").value=S.req||""; $("#fTopic").value=S.topic||"";
+  $("#fReq").value=S.req||""; $("#fTopic").value=S.topic||""; { const fs0=$("#fSources"); if(fs0) fs0.value=(S.sources||[]).join("\n") }
   { const fg2=$("#fGroup"); if(fg2) fg2.value=String(S.group||5); }
   $("#fAdmin").value=S.admin||""; $("#fGroupName").value=S.groupName||"";
   if(!S.startDate){ S.startDate=new Date().toISOString().slice(0,10); save() }
