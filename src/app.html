@@ -6321,13 +6321,18 @@ function exportGuard(){
     /* an empty labelled field in the table is legitimate and prints as a blank cell; a model-written
        bracket is not, and neither is a hole where a section belongs */
     const gapRe=/\[\s*بيانات ميدانية[^\]]*\]|\[\s*field data[^\]]*\]/;
+    /* An empty data field is not a reason to block: the owner's rule is that a place he has not
+       filled prints as a labelled blank he writes in by hand, exactly like the name and school
+       fields. It is named in a warning he can read and ignore, and the export goes ahead. */
     const gapped=secs.filter(function(x){ return gapRe.test(String(((S.sections[x.id]||{}).text)||"")) });
     if(gapped.length){
-      const dataStep=(ar? "أدخل قياساتك في خطوة «بيانات البحث» (الجدول)، وبعدها اضغط «ولّد المشروع» تاني عشان النتائج والمناقشة والخاتمة يتكتبوا من أرقامك."
-                          : "Enter your readings in the \u201cResearch data\u201d step (the table), then press Generate again so results, discussion and conclusion are written from your numbers.");
-      toast((ar? ("التصدير واقف: فيه "+gapped.length+" أقسام فيها فراغ بيانات لسه مكانه ("+gapped.map(function(x){ return L(x) }).join("، ")+"). "+dataStep)
-                : ("The export is on hold: "+gapped.length+" section(s) still carry a data gap ("+gapped.map(function(x){ return L(x) }).join(", ")+"). "+dataStep)),12000);
-      return false;
+      toast((ar? ("تنبيه قبل الطباعة: "+gapped.length+" أقسام فيها مكان بيانات لسه فاضي ("+gapped.map(function(x){ return L(x) }).join("، ")+") — هيطلع في الملف كخانة فاضية بعنوانها تكتبها بإيدك. التصدير ماشي.")
+                : ("Before you print: "+gapped.length+" section(s) still have an empty data place ("+gapped.map(function(x){ return L(x) }).join(", ")+"). It prints as an empty labelled field you fill in by hand. The export goes ahead.")),9000);
+    }
+    /* the only hard stop is a section with nothing in it where content belongs */
+    const blanks=secs.filter(function(x){ return !String(((S.sections[x.id]||{}).text)||"").trim() && !gapRe.test(String(((S.sections[x.id]||{}).text)||"")) });
+    if(blanks.length && blanks.length!==secs.length){
+      /* already covered by the empty-section check above; kept here so a data place never counts as a hole */
     }
   }catch(e){ console.warn("gapguard",e) }
 
