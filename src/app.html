@@ -2638,15 +2638,7 @@ function topUpJob(id){
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:function(text){ const prev=(S.sections[id]||{}).text||"";
       S.sections[id]={text:capText((prev?prev+"\n\n":"")+clean(text),sectionCap(id)),state:"ready"}; save(); renderSections();
-      /* one extension is not the floor: English keeps extending its shortest parts, one at a time,
-         until the printed total clears 3,500 or the attempts run out */
-      try{
-        if(isEnglishProject()){
-          const w=(typeof printedWords==="function")? printedWords() : reportWords();
-          const floor=Math.max(3500, Number(GEN_CFG.words_min)||3500);
-          if(w<floor && (S.__enTopUp||0)<8) setTimeout(function(){ try{ topUpPass() }catch(e){} }, 700);
-        }
-      }catch(e){} }};
+    }};
 }
 function topUpPass(){
   /* the student stopped, or the run paused itself: a follow-up pass must never restart the work.
@@ -2654,21 +2646,7 @@ function topUpPass(){
   if(AI.stop || S.__paused || S.__stopped) return;
   const ar=paperAr();
   const printedNow=(typeof printPageCount==="function")? printPageCount() : 0;
-  /* English: nine short parts, and the same 3,500 printed floor as every other subject. The pass
-     extends its shortest parts until the total clears the floor, then stops. */
-  if(isEnglishProject()){
-    const floor=Math.max(3500, Number(GEN_CFG.words_min)||3500);
-    const total=(typeof printedWords==="function")? printedWords() : reportWords();
-    const n=(S.__enTopUp=(S.__enTopUp||0)+1);
-    if(total<floor && n<=4){
-      const ids=(typeof SECTIONS!=="undefined"?SECTIONS:[]).filter(function(x){ return !x.auto })
-        .map(function(x){ return {id:x.id, w:(String(((S.sections[x.id]||{}).text)||"").trim().split(/\s+/).filter(Boolean).length)} })
-        .filter(function(x){ return x.w>0 && x.w<560 })
-        .sort(function(a,b){ return a.w-b.w });
-      if(ids.length){ try{ Q.reset(); Q.push(topUpJob(ids[0].id)); Q.run() }catch(e){} return }
-    }
-    S.__enTopUp=0; save(); return;
-  }
+  if(isEnglishProject()) return;   /* English is lengthened inside the run, awaited, before it is called done */
   /* The floor matters as much as the ceiling: a paper inside the word range can still print at
      thirteen sheets, and the export guard refuses that. So when the words are in but the sheets are
      short, raise the shared aim a step and go again, up to three steps. */
@@ -2828,7 +2806,7 @@ const Q = {
     try{ finalFloorSweep() }catch(e){ console.warn("sweep",e) }
     /* the report has to fill the 15-17 page window, and the model returns what it returns: once the
        run is over, the sections that came back short are extended until the word budget is met */
-    try{ setTimeout(function(){ try{ topUpPass() }catch(e){ console.warn("topup",e) } }, 2500) }catch(e){}
+    try{ if(isEnglishProject()){ await enTopUpToFloor() } else { setTimeout(function(){ try{ topUpPass() }catch(e){ console.warn("topup",e) } }, 2500) } }catch(e){ console.warn("topup",e) }
     try{ nameUnfinishedParts() }catch(e){ console.warn("parts",e) }
     /* a run that ends short says so where the student is looking, and stays said: the finished page
        used to look finished with two sections missing */
@@ -4602,6 +4580,26 @@ function autoRepair(){
     else toast(LANG==="ar"?"خلص — كل حاجة جاهزة":"Done — everything is ready",5000);
     try{ renderRebuiltNotice() }catch(e){}
   });
+}
+/* English is lengthened to the floor inside the run, one part at a time, and the run is not called
+   done until it stops: a paper must not keep growing after the student is told it is finished. */
+function enTopUpToFloor(){
+  const floor=Math.max(3500, Number(GEN_CFG.words_min)||3500);
+  let n=0;
+  function step(){
+    let w=0;
+    try{ w=(typeof printedWords==="function")? printedWords() : reportWords() }catch(e){ w=0 }
+    if(w>=floor || n>=8 || AI.stop || S.__paused) return Promise.resolve();
+    n++;
+    const ids=(typeof SECTIONS!=="undefined"?SECTIONS:[]).filter(function(x){ return !x.auto })
+      .map(function(x){ return {id:x.id, w:String(((S.sections[x.id]||{}).text)||"").trim().split(/\s+/).filter(Boolean).length} })
+      .filter(function(x){ return x.w>0 && x.w<560 })
+      .sort(function(a,b){ return a.w-b.w });
+    if(!ids.length) return Promise.resolve();
+    Q.reset(); Q.push(topUpJob(ids[0].id));
+    return Q.run().then(step);
+  }
+  return step();
 }
 /* a section the model merged into its neighbour came back with no text at all */
 function autoRepairEmpty(){
