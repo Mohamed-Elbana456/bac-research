@@ -24,12 +24,16 @@ def overview(db, owner_email, daily_cap=0):
 
     by_student = {}
     for project in projects:
-        entry = by_student.setdefault(project["student_id"], {"projects": 0, "done": 0, "total": 0, "words": 0, "last": ""})
+        entry = by_student.setdefault(project["student_id"], {"projects": 0, "done": 0, "total": 0, "words": 0, "last": "", "short": 0})
         entry["projects"] += 1
         progress = progress_of(project.get("state"))
         entry["done"] += progress["sections_done"]
         entry["total"] += progress["sections_total"]
         entry["words"] += progress["words"]
+        # a paper every section of which is written can still be under the word floor: the page records
+        # that, so the panel says so instead of calling the paper finished
+        short = progress.get("short_of_floor") or 0
+        entry["short"] = max(entry.get("short") or 0, int(short or 0))
         if project["updated_at"] and project["updated_at"] > entry["last"]:
             entry["last"] = project["updated_at"]
 
@@ -47,7 +51,7 @@ def overview(db, owner_email, daily_cap=0):
 
     out = []
     for student in students:
-        stats = by_student.get(student["id"], {"projects": 0, "done": 0, "total": 0, "words": 0, "last": ""})
+        stats = by_student.get(student["id"], {"projects": 0, "done": 0, "total": 0, "words": 0, "last": "", "short": 0})
         pct = round(100.0 * stats["done"] / stats["total"]) if stats["total"] else 0
         out.append({
             "id": student["id"],
@@ -59,6 +63,7 @@ def overview(db, owner_email, daily_cap=0):
             "sections_total": stats["total"],
             "percent": pct,
             "words": stats["words"],
+            "short_of_floor": int(stats.get("short") or 0),
             "last_activity": stats["last"],
             "exports": export_counts.get(student["id"], 0),
             "calls_today": usage_today.get(student["id"], 0),

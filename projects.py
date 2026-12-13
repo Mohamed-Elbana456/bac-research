@@ -99,7 +99,12 @@ def progress_of(raw_state):
     for value in sections.values():
         if isinstance(value, dict):
             words += len(re.findall(r"[^\s]+", str(value.get("text") or "")))
-    return {"sections_done": done, "sections_total": total, "sections_running": running, "words": words}
+    # the page records how many words a finished run still fell short of the floor by; the panel and
+    # the student see the same number
+    short = state.get("shortOfFloor") or None
+    short = int(short.get("short") or 0) if isinstance(short, dict) else 0
+    return {"sections_done": done, "sections_total": total, "sections_running": running, "words": words,
+            "short_of_floor": short}
 
 
 def list_projects(db, student_id):

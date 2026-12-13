@@ -237,8 +237,10 @@ tr.row:hover{background:#faf8f2}
       ].map(function(pair){ return '<div class="stat"><b>' + esc(pair[1]) + '</b><span class="muted">' + esc(pair[0]) + '</span></div>' }).join("");
       $("#generatedAt").textContent = "اليوم (UTC): " + (j.today || "") + " — آخر تحديث " + new Date().toLocaleTimeString("ar-EG");
       $("#studentRows").innerHTML = students.map(function(s){
-        var cls = s.status === "blocked" ? "bad" : (s.stuck ? "bad" : (s.percent >= 100 ? "ok" : "warn"));
-        var label = s.status === "blocked" ? "محظور" : (s.stuck ? "متوقف" : (s.percent >= 100 ? "خلص" : (s.projects ? "شغال" : "لسه بدري")));
+        var shortW = s.short_of_floor || 0;
+        var cls = s.status === "blocked" ? "bad" : (s.stuck || shortW ? "bad" : (s.percent >= 100 ? "ok" : "warn"));
+        var label = s.status === "blocked" ? "محظور" : (s.stuck ? "متوقف"
+          : (shortW ? ("ناقص " + shortW + " كلمة") : (s.percent >= 100 ? "خلص" : (s.projects ? "شغال" : "لسه بدري"))));
         return '<tr class="row" data-id="' + esc(s.id) + '">' +
           '<td dir="ltr" style="text-align:left">' + esc(s.email) + '</td>' +
           '<td>' + s.projects + '</td>' +
