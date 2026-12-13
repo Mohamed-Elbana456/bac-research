@@ -2592,7 +2592,7 @@ function enforcePartFloor(job){
       S.sections[id]={text:"",state:"run"}; save(); renderSections();
       Q.push(batchJob({ids:[id],solo:true})); Q.run(); return;
     }
-    if(core){ S.sections[id]=Object.assign({},st,{state:"err"}); save(); renderSections(); return }
+    if(core){ S.sections[id]=Object.assign({},st,{state:"err",why:"short"}); save(); renderSections(); return }
     rebuildShortJob({ids:[id]});
   });
   (job.indivIdx||[]).forEach(idx=>{
@@ -2621,7 +2621,7 @@ function finalFloorSweep(){
     /* a part already built from the project material is left alone: rebuilding it again and again
        is what kept one appendix cycling forever. It is short by design, and the guide names it. */
     if(st.rebuilt) return;
-    if(words(st.text)<partFloor(s.id)){ if(isCorePart(s.id)){ S.sections[s.id]=Object.assign({},st,{state:"err",rebuilt:false}) } else shortSecs.push(s.id) } });
+    if(words(st.text)<partFloor(s.id)){ if(isCorePart(s.id)){ S.sections[s.id]=Object.assign({},st,{state:"err",rebuilt:false,why:"short"}) } else shortSecs.push(s.id) } });
   shortSecs.forEach(id=>{ try{ rebuildShortJob({ids:[id]}) }catch(e){ console.warn("sweep",id,e) } });
   const shortInd=[];
   if(indivActive()) (S.individual||[]).forEach((m,i)=>{ if(!m || m.rebuilt || !String(m.text||"").trim()) return; if(words(m.text)<INDIV_FLOOR) shortInd.push(i) });
@@ -2728,7 +2728,7 @@ function nameUnfinishedParts(){
   const words=(t)=>String(t||"").trim()? String(t).trim().split(/\s+/).filter(Boolean).length : 0;
   const badSecs=SECTIONS.filter(x=>!x.auto && !((S.sections[x.id]||{}).scaffold) && words((S.sections[x.id]||{}).text)<120 && ["err","empty",""].indexOf((S.sections[x.id]||{}).state)>=0 && !Q.jobs.some(j=>j.state==="wait"&&j.ids&&j.ids.indexOf(x.id)>=0));
   const badStud=indivActive()? S.individual.map((m,i)=>({m,i})).filter(o=>words(o.m.text)<INDIV_FLOOR && o.m.state!=="empty") : [];
-  badSecs.forEach(x=>{ if(S.sections[x.id]) S.sections[x.id].state="err" });
+  badSecs.forEach(x=>{ if(S.sections[x.id]){ S.sections[x.id].state="err"; S.sections[x.id].why=S.sections[x.id].why||"short" } });
   badStud.forEach(o=>{ S.individual[o.i]=Object.assign({},o.m,{state:"err"}) });
   S.unfinished=[].concat(badSecs.map(x=>L(x)), badStud.map(o=>o.m.name||("Student "+(o.i+1))));
   save();
