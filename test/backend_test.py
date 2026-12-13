@@ -57,7 +57,9 @@ student_b = "b%s@example.com" % stamp
 
 status, health = call("/api/health")
 check("health answers", status == 200 and health.get("ok"), health)
-check("storage is reported", health.get("storage") in ("postgres", "sqlite"), health.get("storage"))
+# health used to publish the storage backend, the owner's email and the provider key
+# count to anyone; it is a bare status now and the picture lives behind the owner session
+check("health is a bare status, not a deployment map", set(health.keys()) <= {"ok"}, list(health.keys()))
 
 status, signup = call("/api/signup", "POST", {"email": student_a, "password": "student-pass-1"})
 check("signup returns a session", status == 201 and signup.get("token"), signup)
