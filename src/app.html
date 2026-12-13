@@ -3071,7 +3071,11 @@ function ctxBlock(){
     S.variables ? "• المتغيرات المستقلة والتابعة كما هي في ورقة المادة: "+S.variables+" — التزم بيها ولا تغيّرها." : "",
     "• عدد أعضاء المجموعة: "+S.group,
     "• حجم التقرير: "+level,
-    hasData ? "• عند الطالب جدول بيانات ميدانية، أشِر إليه كـ«الجدول ١» فقط. ممنوع ذكر عنوانه أو أسماء أعمدته أو أي رقم منه." : "",
+    hasData ? ("• عند الطالب جدول بيانات ميدانية، وهو بياناته هو: أشِر إليه كـ«الجدول ١»، واستخدم أرقامه زي ما هي بالظبط في النتائج والمناقشة والخاتمة، وممنوع تغييرها أو اختراع رقم غير موجود فيه.\n"+(function(){
+        const d=S.data||{}, rows=(d.rows||[]).filter(function(r){ return (r||[]).some(function(c){ return String(c||"").trim() }) });
+        const head=(d.headers||[]).map(function(h){ return String(h||"").trim()||"?" }).join(" | ");
+        return "  الجدول ١ — "+head+"\n  "+rows.map(function(r){ return (r||[]).map(function(c){ return String(c||"").trim() }).join(" | ") }).join("\n  ");
+      })()) : "",
     S.req? "• طلبات المعلم/الطالب التي يجب مراعاتها: "+S.req : ""
   ] : [
     "Project details:",
@@ -3083,7 +3087,11 @@ function ctxBlock(){
     S.variables ? "• Independent and dependent variables exactly as printed on the subject sheet: "+S.variables+" — keep them unchanged." : "",
     "• Group size: "+S.group,
     "• Report size: "+level,
-    hasData ? "• The student has a field-data table. Refer to it only as “Table 1”. Never name its title, its column headers, or any of its numbers." : "",
+    hasData ? ("• The student has a field-data table and these are his own readings: refer to it as \u201cTable 1\u201d and use its numbers exactly as given in the results, the discussion and the conclusion. Never change a value or invent one that is not in the table.\n"+(function(){
+        const d=S.data||{}, rows=(d.rows||[]).filter(function(r){ return (r||[]).some(function(c){ return String(c||"").trim() }) });
+        const head=(d.headers||[]).map(function(h){ return String(h||"").trim()||"?" }).join(" | ");
+        return "  Table 1 \u2014 "+head+"\n  "+rows.map(function(r){ return (r||[]).map(function(c){ return String(c||"").trim() }).join(" | ") }).join("\n  ");
+      })()) : "",
     S.req? "• Teacher/student requirements to honour: "+S.req : "",
     isEnglishProject()? enFormatContext() : ""
   ];
@@ -6239,6 +6247,27 @@ function exportGuard(){
       return false;
     }
   }catch(e){}
+
+  /* A paper with a [بيانات ميدانية] gap or an empty section is not a finished paper: the export
+     stops here and names what is missing and where it goes, instead of printing holes. */
+  try{
+    const secs=(typeof SECTIONS!=="undefined"?SECTIONS:[]).filter(function(x){ return !x.auto });
+    const empty=secs.filter(function(x){ return !String(((S.sections[x.id]||{}).text)||"").trim() });
+    if(empty.length){
+      toast((ar? ("التصدير واقف: "+empty.length+" أقسام لسه فاضية ("+empty.map(function(x){ return L(x) }).join("، ")+"). اضغط «ولّد المشروع» وهيتملوا، وبعدها صدّر.")
+                : ("The export is on hold: "+empty.length+" section(s) are still empty ("+empty.map(function(x){ return L(x) }).join(", ")+"). Press Generate and they will be written, then export.")),11000);
+      return false;
+    }
+    const gapRe=/\[\s*بيانات ميدانية[^\]]*\]|\[\s*field data[^\]]*\]/;
+    const gapped=secs.filter(function(x){ return gapRe.test(String(((S.sections[x.id]||{}).text)||"")) });
+    if(gapped.length){
+      const dataStep=(ar? "أدخل قياساتك في خطوة «بيانات البحث» (الجدول)، وبعدها اضغط «ولّد المشروع» تاني عشان النتائج والمناقشة والخاتمة يتكتبوا من أرقامك."
+                          : "Enter your readings in the \u201cResearch data\u201d step (the table), then press Generate again so results, discussion and conclusion are written from your numbers.");
+      toast((ar? ("التصدير واقف: فيه "+gapped.length+" أقسام فيها فراغ بيانات لسه مكانه ("+gapped.map(function(x){ return L(x) }).join("، ")+"). "+dataStep)
+                : ("The export is on hold: "+gapped.length+" section(s) still carry a data gap ("+gapped.map(function(x){ return L(x) }).join(", ")+"). "+dataStep)),12000);
+      return false;
+    }
+  }catch(e){ console.warn("gapguard",e) }
 
   /* The team table is the one part nobody generates: it prints what the student typed. A paper
      that carries no names at all is not a finished paper, so it does not export until they are
