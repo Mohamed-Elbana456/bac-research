@@ -133,6 +133,22 @@ def require_owner(handler, quiet=False):
     return session
 
 
+def as_text(value, default=""):
+    """A JSON field that must be a string. Anything else becomes the default,
+    so a malformed body gets a 400 from the checks below instead of a 500."""
+    return value if isinstance(value, str) else default
+
+
+def as_int(value, default):
+    if isinstance(value, bool):
+        return default
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
+        return int(value.strip())
+    return default
+
+
 def read_json(handler):
     handler.body_read = True
     length = int(handler.headers.get("Content-Length") or 0)
@@ -167,7 +183,7 @@ def handle_signup(handler):
     if rate_limited("signup:" + _client_ip(handler), 5, 3600):
         return rate_response(handler, 600)
     email = auth.normalise_email(body.get("email"))
-    password = str(body.get("password") or "")
+    password = as_text(body.get("password"))
     if not EMAIL_RE.match(email):
         return json_response(handler, 400, {"error": "that is not a valid email", "code": "bad_email"})
     if len(password) < 8:
@@ -185,7 +201,7 @@ def handle_signup(handler):
 def handle_login(handler):
     body = read_json(handler)
     email = auth.normalise_email(body.get("email"))
-    password = str(body.get("password") or "")
+    password = as_text(body.get("password"))
     if rate_limited("login-ip:" + _client_ip(handler), 30, 300) or rate_limited("login-email:" + email[:120], 10, 300):
         return rate_response(handler, 120)
     row = DB.one("SELECT id, email, pass_hash, status FROM students WHERE email = ?", (email,))
@@ -228,7 +244,7 @@ def handle_projects(handler, method):
                                             "capacity": POOL.snapshot()})
     if method == "POST":
         body = read_json(handler)
-        project = projects.create_project(DB, session["student_id"], body.get("name") or "مشروع جديد",
+        project = projects.create_project(DB, session["student_id"], as_text(body.get("name")) or "مشروع جديد",
                                           body.get("state") or {})
         return json_response(handler, 201, {"project": project})
 
@@ -316,7 +332,7 @@ def handle_error_report(handler):
         return json_response(handler, 400, {"error": "message is required", "code": "bad_request"})
     rid = str(body.get("request_id") or "").strip() or os.urandom(6).hex()
     errlog.record(DB, rid, str(body.get("route") or "external")[:200], str(body.get("method") or "POST")[:10],
-                  int(body.get("status") or 500), message,
+                  as_int(body.get("status"), 500), message,
                   str(body.get("detail") or "")[:8000], body.get("student_id"),
                   source=str(body.get("source") or "external")[:40])
     return json_response(handler, 201, {"ok": True, "request_id": rid})
@@ -337,7 +353,7 @@ def handle_generate(handler):
     for message in messages:
         if not isinstance(message, dict) or "content" not in message:
             return json_response(handler, 400, {"error": "each message needs content", "code": "bad_request"})
-    max_tokens = int(body.get("max_tokens") or 1500)
+    max_tokens = as_int(body.get("max_tokens"), 1500)
     max_tokens = max(64, min(max_tokens, 8000))
     student_id = session["student_id"]
     used = calls_today(student_id)
@@ -347,7 +363,7 @@ def handle_generate(handler):
     if not POOL.keys:
         return json_response(handler, 503, {"error": "no provider keys configured", "code": "no_keys",
                                             "retry_after": 60})
-    job = Job(student_id, messages, max_tokens, body.get("tag") or "")
+    job = Job(student_id, messages, max_tokens, as_text(body.get("tag"))[:80])
 
     def note(provider, status, message):
         # one line per attempt in MARFA's log: which key, which status, why
@@ -356,7 +372,7 @@ def handle_generate(handler):
     job.on_attempt = note
     started = time.time()
     try:
-        result = QUEUE.submit(job, timeout=int(body.get("wait") or 200))
+        result = QUEUE.submit(job, timeout=as_int(body.get("wait"), 200))
     except Busy as busy:
         return json_response(handler, 429, {"error": "all lanes are busy", "code": "busy",
                                             "retry_after": busy.retry_after,

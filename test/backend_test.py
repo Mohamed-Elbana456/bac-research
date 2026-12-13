@@ -69,6 +69,12 @@ check("duplicate signup refused", status == 409, status)
 status, weak = call("/api/signup", "POST", {"email": "w%s@example.com" % stamp, "password": "short"})
 check("short password refused", status == 400, status)
 
+status, junk = call("/api/signup", "POST", {"email": {"nested": 1}, "password": ["x"]})
+check("a body with the wrong types is a 400, not a 500", status == 400, (status, junk))
+
+status, junk = call("/api/login", "POST", {"email": [1, 2], "password": {"a": 1}})
+check("login with wrong types is refused cleanly", status in (400, 401, 429), (status, junk))
+
 status, bad = call("/api/login", "POST", {"email": student_a, "password": "wrong-pass"})
 check("wrong password refused", status == 401, status)
 

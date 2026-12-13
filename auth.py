@@ -44,4 +44,8 @@ def iso(ts=None):
 
 
 def normalise_email(email):
-    return (email or "").strip().lower()
+    # a JSON body can carry anything here; a dict or a list used to raise and turn
+    # a malformed signup into a 500 instead of a clean 400
+    if not isinstance(email, str):
+        return ""
+    return email.strip().lower()
