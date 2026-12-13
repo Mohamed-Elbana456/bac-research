@@ -2637,7 +2637,16 @@ function topUpJob(id){
   return {label:(ar?"توسيع — ":"Expand — ")+L(sec),maxTokens:900,
     messages:[{role:"system",content:sysPrompt()},{role:"user",content:ask}],
     apply:function(text){ const prev=(S.sections[id]||{}).text||"";
-      S.sections[id]={text:capText((prev?prev+"\n\n":"")+clean(text),sectionCap(id)),state:"ready"}; save(); renderSections() }};
+      S.sections[id]={text:capText((prev?prev+"\n\n":"")+clean(text),sectionCap(id)),state:"ready"}; save(); renderSections();
+      /* one extension is not the floor: English keeps extending its shortest parts, one at a time,
+         until the printed total clears 3,500 or the attempts run out */
+      try{
+        if(isEnglishProject()){
+          const w=(typeof printedWords==="function")? printedWords() : reportWords();
+          const floor=Math.max(3500, Number(GEN_CFG.words_min)||3500);
+          if(w<floor && (S.__enTopUp||0)<8) setTimeout(function(){ try{ topUpPass() }catch(e){} }, 700);
+        }
+      }catch(e){} }};
 }
 function topUpPass(){
   /* the student stopped, or the run paused itself: a follow-up pass must never restart the work.
