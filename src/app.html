@@ -1699,7 +1699,11 @@ function paperLang(){
   if(typeof paperAr==="function" && paperAr()) return "ar";
   return LANG;
 }
-function indivActive(){ return !isEnglishProject() }
+/* Every subject the tool writes carries one research per member: the ministry framework asks for it
+   for the core subjects, and the owner decided the English paper keeps its own four-part format and
+   gains the five researches alongside it. What differs by subject is the prompt and the labels, not
+   whether the part exists. */
+function indivActive(){ return true }
 function syncSections(){
   const want=isEnglishProject()?SECTIONS_EN:SECTIONS_AR;
   if(SECTIONS.length===want.length && SECTIONS.length && SECTIONS[0].id===want[0].id) return;
@@ -4586,14 +4590,19 @@ function individualJob(idxs){
   const indices=(Array.isArray(idxs)?idxs:[idxs]).filter(i=>i>=0&&i<S.members.length);
   const members=indices.map(i=>S.members[i]);
   const heads=indices.map(i=>"### "+(ar?"بحث الطالب ":"Student section ")+(i+1)+((ar?" — ":" — ")+((S.members[i]||{}).name||""))).join("\n");
+  const anglesFor=()=>{
+    if(ar) return S.angles||[];
+    try{ return (typeof enTopicAngles==="function")? enTopicAngles() : [] }catch(e){ return [] }
+  };
+  const angs=anglesFor();
   const who=indices.map((i,k)=>{
-    const m=members[k], ang=(S.angles||[])[i]||"";
+    const m=members[k], ang=angs[i]||"";
     return (i+1)+") "+(m.name||(ar?"طالب "+(i+1):"Student "+(i+1)))+" — "+(ar?m.role:m.roleEn)
       +(ang?(ar?"\n   سؤاله الفرعي (زاويته من وثيقة المادة): "+ang:"\n   his sub-question (angle from the subject sheet): "+ang):"");
   }).join("\n");
   const ask=(ar
     ? ctxBlock()+"\n\n"+heads+"\n\nلكل طالب زاوية واحدة من زوايا البحث الخمس، وهو المسؤول عنها. مفيش قائمة مصادر مسموح بها في المهمة دي، فاكتب من المادة اللي فوق مباشرة، ومترفضش الكتابة ومتطلبش مصادر. اكتب بحث كل طالب ("+indivTarget()+" كلمة، حوالي نصف صفحة) كبحث مصغّر يجيب على سؤال زاويته بالتحديد، بضمير المتكلم، ومحتواه مادة علمية مش حكاية إجراءات:\n• عرّف المفهوم أو الكميات اللي في زاويته تعريفا دقيقا، بالرموز والوحدات زي ما هي في مادة الوزارة.\n• اشرح القانون أو الآلية اللي بتحكم العلاقة اللي بيسأل عنها، وخطوات الاستنتاج أو الحساب.\n• ادّي مثال حسابي توضيحي واحد، بأرقام المثال من عندك وواضح إنها مثال (مش نتيجة تجربة ولا قياس).\n• اربط النتيجة بالسؤال الرئيسي للمشروع في جملة أو جملتين.\n• جملة واحدة في آخر البحث عن دوره في الفريق.\nممنوع تماما: حكاية العملية الإدارية (ناقشت مع الفريق، صغت السؤال، راجعت، سأعرض، كانت مهمتي)، وممنوع تكرار نص زميله أو الخروج عن زاويته، وممنوع أرقام أو نتائج مخترعة؛ أي بيانات يكتبها كفراغ [بيانات ميدانية: …].\n"+who
-    : ctxBlock()+"\n\n"+heads+"\n\nEach student owns one of the five research angles. There is no allowed-sources list in this task: write straight from the material above, and never refuse the task or ask for sources. Write each student's research ("+indivTarget()+" words, about half a page) as a small piece of research answering that student's own sub-question, in the first person, and make it carry content rather than a story of the process:\n• define the concept or quantities of that angle precisely, with the symbols and units used on the subject sheet;\n• explain the law or mechanism behind the relationship the question asks about, and the steps of the reasoning or calculation;\n• give one worked example with numbers you choose clearly as an example (not an experiment result or a measurement);\n• tie the result back to the project's main question in a sentence or two;\n• one closing sentence on their part in the team.\nForbidden: narrating the admin of the work (I discussed with the team, I drafted the question, I reviewed, I will present, my role was), repeating a teammate's text, leaving their own angle, or any invented figure, result or study. No repeating a teammate's text and no leaving their own angle. No invented numbers or results; any data becomes a [field data: …] gap.\n"+who);
+    : ctxBlock()+"\n\n"+heads+"\n\nEach student owns one of the five research angles of this topic ("+String(S.topic||S.mainQuestion||"")+"). There is no allowed-sources list in this task: write straight from the material above, and never refuse the task or ask for sources. Write each student's research ("+indivTarget()+" words, about half a page) as a small piece of research answering that student's own sub-question, in the first person, and make it carry content rather than a story of the process:\n• state the student's own sub-question in one sentence and answer it with two or three concrete points from ordinary school life, in plain English;\n• explain why it happens that way, without quoting any study, statistic or figure that was not given above;\n• give one concrete example from the student's own week, clearly his own observation and not a measurement;\n• tie the result back to the project's main question in a sentence or two;\n• one closing sentence on their part in the team.\nForbidden: narrating the admin of the work (I discussed with the team, I drafted the question, I reviewed, I will present, my role was), repeating a teammate's text, leaving their own angle, or any invented figure, result or study. No repeating a teammate's text and no leaving their own angle. No invented numbers or results; any data becomes a [field data: …] gap.\n"+who);
   /* headings are numbered, so they are matched by number — never by fuzzy text similarity */
   const parseByNumber=(txt)=>{
     const out={};
@@ -6239,8 +6248,9 @@ function syncIndividuals(){
   const prev=S.individual||[];
   S.individual = S.members.map((m,i)=>{
     const p=prev[i];
-    return {name:m.name||(LANG==="ar"?"طالب "+(i+1):"Student "+(i+1)),
-            role:(LANG==="ar"?m.role:m.roleEn),
+    const ar=paperAr();
+    return {name:m.name||(ar?"طالب "+(i+1):"Student "+(i+1)),
+            role:(ar?m.role:m.roleEn)||"",
             text:p?p.text:"", state:p&&p.text?"ready":"empty"};
   });
 }
@@ -6352,6 +6362,13 @@ function buildEnPages(){
     part("en_find")+
     sub("en_a")+sub("en_b","commute")+sub("en_c")+sub("en_d","phone")+sub("en_e")+
     part("en_recs")+part("en_concl")+
+    /* the five researches sit between the conclusion and the closing note, one block per member,
+       in the paper's own language: the English format keeps its four numbered parts untouched */
+    (S.individual||[]).filter(function(m){ return String((m||{}).text||"").trim() }).map(function(m,i){
+      return '<h2 class="enpart">'+esc("Individual Research — "+(m.name||("Student "+(i+1))))+'</h2>'+
+             (m.role? '<p class="enNote">'+esc(m.role)+'</p>' : "")+
+             renderBody(sanitizeModel(m.text), {}, []);
+    }).join("")+
     '<div class="avoid"><p class="enNote"><b>Note:</b> '+esc(enNoteText())+'</p>'+
     enFooterHtml()+'</div>';
   return [{cls:"enpaper", html:numberEnHeadings(html)}];
