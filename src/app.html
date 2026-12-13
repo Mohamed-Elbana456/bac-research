@@ -1543,7 +1543,11 @@ function sharedBudget(){
   const phys=(String(S.subject||"")==="الفيزياء");
   const aim=phys?3450:b.target;
   const annex=phys?590:250;
-  return Math.max(1500, Math.min(b.max, aim-indiv-annex));
+  /* a run can land inside the word range and still print short of the fifteen-sheet floor, because
+     page count is not a straight function of words. The lengthening pass raises this by a step at a
+     time when the printed file is too thin, and every cap follows it. */
+  const boost=1+(Number(S.__aimBoost)||0);
+  return Math.max(1500, Math.min(b.max*boost, (aim-indiv-annex)*boost));
 }
 /* What one shared section may hold once the student sections and the annex are reserved. The
    prompt already asked for a scaled share, but the caps and the top-up pass still measured
@@ -2453,13 +2457,21 @@ function topUpPass(){
   /* the student stopped, or the run paused itself: a follow-up pass must never restart the work.
      Q.run() clears AI.stop on entry, so this guard has to sit before it is called. */
   if(AI.stop || S.__paused || S.__stopped) return;
-  const ar=paperAr(), aim=sharedBudget();
-  const shortOf=aim-reportWords();
-  const printed=(typeof printPageCount==="function")? printPageCount() : 0;
-  /* the window is what prints, so the pass stops on printed sheets as well as on words */
-  if(shortOf<=60 || printed>=17){ S.__topUp=0; save(); return }
+  const ar=paperAr();
+  const printedNow=(typeof printPageCount==="function")? printPageCount() : 0;
+  /* The floor matters as much as the ceiling: a paper inside the word range can still print at
+     thirteen sheets, and the export guard refuses that. So when the words are in but the sheets are
+     short, raise the shared aim a step and go again, up to three steps. */
+  if(printedNow>=17){ S.__topUp=0; save(); return }
+  if((sharedBudget()-reportWords())<=60 && printedNow>=15){ S.__topUp=0; save(); return }
   const n=(S.__topUp=(S.__topUp||0)+1);
   if(n>3){ S.__topUp=0; save(); return }
+  if(printedNow<15 && (sharedBudget()-reportWords())<=60){
+    S.__aimBoost=Math.min(0.36,(Number(S.__aimBoost)||0)+0.12); save();
+  }
+  const aim=sharedBudget();
+  const shortOf=aim-reportWords();
+  const printed=printedNow;
   const ids=SECTIONS.filter(function(x){ return !x.auto }).map(function(x){ return x.id });
   const per=Math.round(aim/(ids.length||12));
   const cands=ids.filter(function(id){
