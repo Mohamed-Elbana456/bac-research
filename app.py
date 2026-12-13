@@ -375,22 +375,24 @@ def handle_project(handler, project_id, method, sub=None):
             return json_response(handler, 404, {"error": "no such project", "code": "not_found"})
         return json_response(handler, 200, {"ok": True})
     if method == "POST" and sub == "events":
+        # the body is read before any early return: a request answered with its body
+        # still in the socket breaks the next request on that same connection
+        body = read_json(handler)
         if not projects.owns(DB, student_id, project_id):
             return json_response(handler, 404, {"error": "no such project", "code": "not_found"})
         if rate_limited("events:" + student_id, 240, 3600):
             return rate_response(handler, 300)
-        body = read_json(handler)
         projects.log_event(DB, project_id, student_id, as_text(body.get("kind"))[:60] or "event",
                            as_text(body.get("section"))[:60], as_text(body.get("provider"))[:60],
                            as_int(body.get("ms"), None),
                            body.get("ok", True), as_text(body.get("detail"))[:400])
         return json_response(handler, 200, {"ok": True})
     if method == "POST" and sub == "exports":
+        body = read_json(handler)
         if not projects.owns(DB, student_id, project_id):
             return json_response(handler, 404, {"error": "no such project", "code": "not_found"})
         if rate_limited("exports:" + student_id, 120, 3600):
             return rate_response(handler, 300)
-        body = read_json(handler)
         projects.record_export(DB, project_id, student_id, as_text(body.get("kind"))[:40] or "export")
         return json_response(handler, 200, {"ok": True})
     return json_response(handler, 405, {"error": "method not allowed"})

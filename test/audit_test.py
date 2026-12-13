@@ -19,6 +19,7 @@ Each check is here because the thing it tests was broken once:
  7. failing to sign in must
  8. the external error-push route must be throttled
 """
+import http.client
 import json
 import os
 import sys
@@ -103,6 +104,23 @@ status, _ = call("/api/projects/%s/exports" % pid, "POST", {"kind": "pdf"}, toke
 check("another student cannot record an export on my project", status == 404, status)
 status, _ = call("/api/projects/%s/events" % pid, "POST", {"kind": "generate", "detail": "x" * 5000}, token=atok)
 check("the owner of the project can", status == 200, status)
+
+# ---- 2b. a route that answers before reading its body must not poison the connection
+host = BASE.split("//", 1)[1].split("/")[0]
+conn = http.client.HTTPConnection(host, timeout=30)
+try:
+    def keepalive_post(path, body, token):
+        conn.request("POST", path, body=json.dumps(body),
+                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + token})
+        r = conn.getresponse()
+        return r.status, r.read()
+    a1 = keepalive_post("/api/projects/%s/events" % pid, {"kind": "x"}, btok)[0]
+    a2 = keepalive_post("/api/projects/%s/exports" % pid, {"kind": "pdf"}, btok)[0]
+    a3 = keepalive_post("/api/projects/%s/exports" % pid, {"kind": "pdf"}, btok)[0]
+    check("a 404 answered without reading the body does not break the next request",
+          a1 == 404 and a2 == 404 and a3 == 404, (a1, a2, a3))
+finally:
+    conn.close()
 
 # ---- 3. those routes are throttled
 statuses = []
