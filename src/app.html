@@ -6049,8 +6049,11 @@ function buildPages(){
   const sessions=KB.sessions.map(s=>'<tr><td style="white-space:nowrap">'+esc(fmtDate(s.d))+'</td><td>'+esc(L(s))+'</td></tr>').join("");
   const citeMap={}, order=[];
 
+  /* a data place prints as a ruled blank the student fills in by hand, never as a sentence in
+     brackets: this also cleans text written before the generator stopped producing them */
+  const blankGaps=(txt)=>String(txt||"").replace(/\[\s*(?:بيانات ميدانية|field data)[^\]]{0,200}\]/g, "________________");
   const sec=(id)=> S.sections[id]&&S.sections[id].text
-    ? '<a class="secmark" data-sec="'+id+'"></a><h2>'+esc(L(SECTIONS.find(s=>s.id===id)))+'</h2>'+renderBody(proofread(sanitizeModel(S.sections[id].text)),citeMap,order) : "";
+    ? '<a class="secmark" data-sec="'+id+'"></a><h2>'+esc(L(SECTIONS.find(s=>s.id===id)))+'</h2>'+renderBody(blankGaps(proofread(sanitizeModel(S.sections[id].text))),citeMap,order) : "";
 
   const coverRows=[
     [ar?"اسم المدرسة":"School", S.school||""],
