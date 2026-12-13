@@ -4049,23 +4049,30 @@ const BATCHES_AR=[
 ];
 /* The English format's batches: the four parts and the five lettered subsections, grouped so a
    reply of two parts still fits the free lanes' token cap. */
+/* One section per request for the lettered findings: a batch of two came back at about 130 words
+   each, under the per-part floor, so the floor retried it and then marked the part failed — that is
+   how "A" kept ending up empty while the same part written alone came out fine. */
 const BATCHES_EN=[
   {id:"e1", ids:["en_intro"],
    ar:"The introduction opens the topic in the student's own words (daily habits, phone use and time management in a normal school day) and ends at the main research question: How can students make a good daily routine? Name the five guiding questions and the four parts that follow.",
    en:"The introduction opens the topic in the student's own words (daily habits, phone use and time management in a normal school day) and ends at the main research question: How can students make a good daily routine? Name the five guiding questions and the four parts that follow."},
-  {id:"e2", ids:["en_find","en_a"],
+  {id:"e2", ids:["en_find"],
    ar:"Findings opener: one short paragraph saying the student watched his own habits and asked six classmates (Students A to F) the same five questions, so the findings show what usually happens rather than an ideal. Then subsection A on wake-up time and morning consistency: the range of wake-up times, what the steady students do in the same order every morning, what the snooze-and-rush students lose, and how the night before decides the morning. Present simple with clear times.",
    en:"Findings opener: one short paragraph saying the student watched his own habits and asked six classmates (Students A to F) the same five questions, so the findings show what usually happens rather than an ideal. Then subsection A on wake-up time and morning consistency: the range of wake-up times, what the steady students do in the same order every morning, what the snooze-and-rush students lose, and how the night before decides the morning. Present simple with clear times."},
-  {id:"e3", ids:["en_b","en_c"],
+  {id:"e3", ids:["en_b"],
    ar:"B: the ways the six students travel (walking, bus or minibus, family car), roughly how long each trip takes, what changes the time, and one closing sentence that reads Table 1. C: homework timing — the short rest almost everyone needs first, then the three habits in the group (right after resting, split into two blocks, late in the evening) and what each habit does to the evening.",
    en:"B: the ways the six students travel (walking, bus or minibus, family car), roughly how long each trip takes, what changes the time, and one closing sentence that reads Table 1. C: homework timing — the short rest almost everyone needs first, then the three habits in the group (right after resting, split into two blocks, late in the evening) and what each habit does to the evening."},
-  {id:"e4", ids:["en_d","en_e"],
+  {id:"e4", ids:["en_d"],
    ar:"D: phone use for school work (short, task-based, put down afterwards) against leisure and scrolling (longer, no stopping point), with one closing sentence that reads Table 2. E: the time-management improvements the classmates agreed on, as two realistic changes with what each one fixes.",
    en:"D: phone use for school work (short, task-based, put down afterwards) against leisure and scrolling (longer, no stopping point), with one closing sentence that reads Table 2. E: the time-management improvements the classmates agreed on, as two realistic changes with what each one fixes."},
-  {id:"e5", ids:["en_recs","en_concl"],
+  {id:"e5", ids:["en_recs"],
    ar:"Recommendations: a short numbered list (1, 2, 3 ...) of practical changes that answer the fifth question, each with a short bold title and one or two plain sentences, opening with one sentence that answers the main question in the student's own words. Conclusion: two short paragraphs that wrap up the main takeaway and answer the main question plainly.",
    en:"Recommendations: a short numbered list (1, 2, 3 ...) of practical changes that answer the fifth question, each with a short bold title and one or two plain sentences, opening with one sentence that answers the main question in the student's own words. Conclusion: two short paragraphs that wrap up the main takeaway and answer the main question plainly."}
 ];
+BATCHES_EN.push({id:"e2b", ids:["en_a"], ar:"Subsection A: wake-up time and how consistent the morning routine is, from the student's own table, in the present simple.", en:"Subsection A: wake-up time and how consistent the morning routine is, from the student's own table, in the present simple."});
+BATCHES_EN.push({id:"e3b", ids:["en_c"], ar:"Subsection C: when students do their homework, from the student's own table.", en:"Subsection C: when students do their homework, from the student's own table."});
+BATCHES_EN.push({id:"e4b", ids:["en_e"], ar:"Subsection E: the time-management improvements the classmates agreed on.", en:"Subsection E: the time-management improvements the classmates agreed on."});
+BATCHES_EN.push({id:"e5b", ids:["en_concl"], ar:"The conclusion: a short wrap-up that answers the main question.", en:"The conclusion: a short wrap-up that answers the main question."});
 const BATCHES=[];
 function syncBatches(){
   const want=isEnglishProject()?BATCHES_EN:BATCHES_AR;
