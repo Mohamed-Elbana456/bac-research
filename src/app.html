@@ -2830,12 +2830,20 @@ const Q = {
     try{
       if(!AI.stop && !S.__paused && typeof genOne==="function"){
         const empty=Object.keys(S.sections||{}).filter(k=>{const st=S.sections[k]; return st && !String(st.text||"").trim() && st.state!=="run"});
+        const emptyInd=(S.individual||[]).map(function(m,i){ return {m:m,i:i} })
+          .filter(function(x){ return x.m && !String(x.m.text||"").trim() && (x.m.state||"")!=="run" });
         if(empty.length && !S.__autoPass){ S.__autoPass=true; save(); genOne(empty[0]); }
-        else if(!empty.length){ S.__autoPass=false; save() }
+        else if(emptyInd.length && !S.__autoIndPass){ S.__autoIndPass=true; save();
+          S.individual[emptyInd[0].i]=Object.assign({},S.individual[emptyInd[0].i],{state:"run"});
+          Q.push(individualJob([emptyInd[0].i])); Q.run(); }
+        else if(!empty.length && !emptyInd.length){ S.__autoPass=false; S.__autoIndPass=false; save() }
       }
     }catch(e){}
     /* end of every run: the guide always exists (parsed, retried, or built from the sections),
        and anything that could not be produced is named instead of silently left as a stub */
+    /* every member keeps an individual entry, so an unwritten part always has its own card and its
+       own generate button instead of vanishing from the report view */
+    try{ syncIndividuals(); save(); renderSections() }catch(e){}
     try{ ensureGuideAfterRun() }catch(e){ console.warn("guide",e) }
     /* the floor is enforced once more over the finished state, so a short appendix cannot survive
        a run just because the job that wrote it never came back through enforcePartFloor */
@@ -3853,7 +3861,9 @@ function stripTableRefs(html){
   return String(html||"").replace(/<(p|li)>([\s\S]*?)<\/\1>/g,function(m,tag,body){
     const txt=body.replace(/<[^>]+>/g,"");
     const sents=txt.split(/(?<=[.!?\u061F])\s+/);
-    const keep=sents.filter(function(s){ return !/\bTable\s*[12]\b|\u0627\u0644\u062c\u062f\u0648\u0644\s*[\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660]/i.test(s) });
+    /* "الجدول المخصص لنتائج..." named no number, so the earlier pattern missed it: any sentence that
+       names a table is dropped when the paper prints none */
+    const keep=sents.filter(function(s){ return !/\bTable\b|\u0627\u0644\u062c\u062f\u0648\u0644|\u062c\u062f\u0648\u0644\s*\u0631\u0642\u0645/i.test(s) });
     if(keep.length===sents.length) return m;
     if(!keep.length) return "";
     return "<"+tag+">"+esc(keep.join(" "))+"</"+tag+">";
