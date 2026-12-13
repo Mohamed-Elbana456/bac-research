@@ -9,6 +9,7 @@ on a laptop with no setup beyond `python3 server/app.py`.
 import hmac
 import json
 import os
+import threading
 import re
 import sys
 import time
@@ -37,6 +38,37 @@ QUEUE = FairQueue(POOL, workers=CONFIG.workers)
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 STARTED = time.time()
+
+# ---------------------------------------------------------------- rate limits
+# In-memory, per process: enough for the shape of attack that matters here, somebody guessing
+# passwords or scripting signups. A restart forgets the counters, which is honest to say out loud.
+_RATE = {}
+_RATE_LOCK = threading.Lock()
+
+
+def _client_ip(handler):
+    fwd = (handler.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    return fwd or handler.client_address[0]
+
+
+def rate_limited(bucket, limit, window):
+    now = time.time()
+    with _RATE_LOCK:
+        hits = [t for t in _RATE.get(bucket, []) if now - t < window]
+        if len(hits) >= limit:
+            _RATE[bucket] = hits
+            return True
+        hits.append(now)
+        _RATE[bucket] = hits
+        if len(_RATE) > 5000:
+            for k in [k for k, v in list(_RATE.items()) if not v or now - v[-1] > window][:1000]:
+                _RATE.pop(k, None)
+    return False
+
+
+def rate_response(handler, retry_after=60):
+    return json_response(handler, 429, {"error": "too many attempts, wait a moment",
+                                        "code": "rate_limited", "retry_after": retry_after})
 
 
 # ---------------------------------------------------------------- helpers
@@ -132,6 +164,8 @@ def new_session(student_id, user_agent):
 # ---------------------------------------------------------------- routes
 def handle_signup(handler):
     body = read_json(handler)
+    if rate_limited("signup:" + _client_ip(handler), 5, 3600):
+        return rate_response(handler, 600)
     email = auth.normalise_email(body.get("email"))
     password = str(body.get("password") or "")
     if not EMAIL_RE.match(email):
@@ -152,6 +186,8 @@ def handle_login(handler):
     body = read_json(handler)
     email = auth.normalise_email(body.get("email"))
     password = str(body.get("password") or "")
+    if rate_limited("login-ip:" + _client_ip(handler), 30, 300) or rate_limited("login-email:" + email[:120], 10, 300):
+        return rate_response(handler, 120)
     row = DB.one("SELECT id, email, pass_hash, status FROM students WHERE email = ?", (email,))
     if not row or not auth.verify_password(password, row["pass_hash"]):
         return json_response(handler, 401, {"error": "wrong email or password", "code": "bad_login"})
@@ -501,6 +537,14 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def end_headers(self):
+        # HTTPS only, and these headers stop sniffing, framing and referrer leaks
+        self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        if self.path.split("?")[0].startswith("/api"):
+            self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
         cors_headers(self)
         rid = self.__dict__.get("request_id")
         if rid:

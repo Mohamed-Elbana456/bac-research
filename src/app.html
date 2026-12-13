@@ -1775,6 +1775,7 @@ async function authSubmit(){
   try{
     const r = window.__authSignup ? await API.signup(email,pass) : await API.login(email,pass);
     API.setToken(r.token);
+    try{ localStorage.setItem("munjez.user", JSON.stringify({email:r.student.email, id:r.student.id})) }catch(e){}
     SESSION.email=r.student.email; SESSION.owner=!!r.owner; SESSION.ready=true;
     document.getElementById("authGate").hidden=true;
     const who=document.getElementById("projWho"); if(who) who.textContent=r.student.email;
@@ -1907,7 +1908,13 @@ document.addEventListener("DOMContentLoaded", function(){
   const out=document.getElementById("projOut");
   if(out) out.onclick=async function(){
     try{ await API.req("/api/logout",{method:"POST"}) }catch(e){}
-    API.setToken(""); SESSION.projectId="";
+    /* leave nothing of this account on the machine for whoever signs in next */
+    try{
+      localStorage.removeItem(KEY); localStorage.removeItem(KEY+".ts"); localStorage.removeItem(KEY+".tab");
+      localStorage.removeItem("munjez.lastProject"); localStorage.removeItem("munjez.user");
+    }catch(e){}
+    API.setToken(""); SESSION.projectId=""; SESSION.email="";
+    try{ S=normalizeState({}); syncSections(); refreshAll() }catch(e){}
     document.getElementById("projGate").hidden=true;
     document.getElementById("authGate").hidden=false;
   };
@@ -3019,7 +3026,17 @@ function splitSections(text){
 /* =========================================================
    6. STORAGE + RENDER  (v2: audit chips, auto refs, data table)
    ========================================================= */
-const KEY=(function(){try{return new URLSearchParams(location.search).get("test")==="1"?"munjez.test.draft.v1":"munjez.draft.v1"}catch(e){return "munjez.draft.v1"}})();
+/* One draft per account. The key used to be global, so the next person to sign in on the same
+   browser opened the previous student's work. It now carries the signed-in account, and signing
+   out removes that account's copy. */
+function DKEY(){
+  let who="";
+  try{ who=(JSON.parse(localStorage.getItem("munjez.user")||"{}").email||"").toLowerCase() }catch(e){}
+  let base="munjez.draft.v1";
+  try{ if(new URLSearchParams(location.search).get("test")==="1") base="munjez.test.draft.v1" }catch(e){}
+  return base+(who?":"+who:"");
+}
+const KEY=DKEY();
 let saveTimer=null;
 /* ---- one writer at a time ----------------------------------------------------------------
    Every change writes the whole project to this browser's storage. With the tool open in two tabs
