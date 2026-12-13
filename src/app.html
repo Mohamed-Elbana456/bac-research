@@ -2775,6 +2775,9 @@ const Q = {
   async run(){
     if(AI.running) return;
     AI.running=true; AI.stop=false; this.t0=Date.now(); this.doneAt=[];
+    /* the per-part retry counters belong to one run: kept in the draft, they ran out across runs
+       and marked parts failed before the new run had asked for them */
+    try{ S.__floorTries={} }catch(e){}
     /* watchdog: the honest stop must arrive while the student is still looking at the screen. Three
        failed parts and a full minute with no text coming from any lane means the service is down, not
        slow. Normal generation streams constantly, so a healthy run never trips this. */
@@ -6062,7 +6065,7 @@ function enTableHtml(which){
     enTableRows(which).map(r=>'<tr>'+r.map(c=>'<td>'+cell(c)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
 }
 function enNoteText(){
-  return "Written in my own words using classmate observations and the project guidelines, using the present simple tense for daily routines and clear time expressions.";
+  return "Written in my own words, using the observations gathered for this project and the school's project guidelines, with clear time and frequency expressions wherever they apply.";
 }
 function enDate(iso){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||""));
