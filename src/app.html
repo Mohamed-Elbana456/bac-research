@@ -3105,8 +3105,8 @@ function sectionPrompt(ids, extra){
   }).join("\n");
   return ctxBlock()+"\n\n"+sourceBlock()+"\n\n"+
     (ar
-      ? "اكتب الأقسام التالية لهذا المشروع البحثي. ابدأ كل قسم بسطر عنوانه بالضبط كما هو مكتوب هنا (بنفس الصيغة بعد ###). ممنوع أي رمز مرجع أو مصدر أو اقتباس، واكتب [بيانات ميدانية: …] مكان أي بيانات خاصة بالطالب:\n"
-      : "Write the following sections of this research project. Start each section with its exact heading line as given (after ###). No source code, source or quotation is allowed anywhere, and write [field data: …] wherever student data belongs:\n")
+      ? "اكتب الأقسام التالية لهذا المشروع البحثي. ابدأ كل قسم بسطر عنوانه بالضبط كما هو مكتوب هنا (بنفس الصيغة بعد ###). ممنوع أي رمز مرجع أو مصدر أو اقتباس. وممنوع تمامًا أي قوس أو فراغ من نوع [بيانات ميدانية: …] أو أي جملة تقول إن بياناتا ستوضع هنا: بيانات الطالب في جدول مطبوع باسمه وأعمدته، فاكتب النص كامل من غير أقواس، وأشِر إلى «الجدول ١» عند الحاجة.\n"
+      : "Write the following sections of this research project. Start each section with its exact heading line as given (after ###). No source code, source or quotation is allowed anywhere. Never write a bracket or gap such as [field data: …] or a sentence saying data goes here: the student's readings print in their own labelled table, so write the prose complete without brackets and refer to \u201cTable 1\u201d when needed.\n")
     +list+"\n\n"+(ar?("\u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u062a\u0642\u0631\u064a\u0631 \u0643\u0644\u0647 \u0644\u0627\u0632\u0645 \u064a\u0642\u0639 \u0628\u064a\u0646 "+wordBudget().min+" \u0648"+wordBudget().max+" \u0643\u0644\u0645\u0629 (\u0648\u062b\u064a\u0642\u0629 \u0627\u0644\u0648\u0632\u0627\u0631\u0629: \u0661\u0665\u2013\u0661\u0666 \u0635\u0641\u062d\u0629 A4)."):("The whole report must land between "+wordBudget().min+" and "+wordBudget().max+" words (ministry document: 15-16 A4 pages)."))+"\n\n"+(extra||"");
 }
 function verifyPrompt(sectionsText){
@@ -3181,6 +3181,9 @@ function dropInstructionLines(t){
 }
 function clean(txt){
   return stripLatinAr(dropInstructionLines(proofread(sanitizeModel(scrub(String(txt||""))))))
+    /* a model-written data gap is not content: it is removed, and the sentence around it stays */
+    .replace(/\[\s*(?:بيانات ميدانية|field data)[^\]]{0,200}\]/g, "")
+    .replace(/[ \t]{2,}/g, " ")
     .replace(/^\s*#{1,6}\s*/gm,"")
     .replace(/\*\*(.+?)\*\*/g,"$1")
     .replace(/^\s*[-*•]\s+/gm,"• ")
@@ -6258,6 +6261,8 @@ function exportGuard(){
                 : ("The export is on hold: "+empty.length+" section(s) are still empty ("+empty.map(function(x){ return L(x) }).join(", ")+"). Press Generate and they will be written, then export.")),11000);
       return false;
     }
+    /* an empty labelled field in the table is legitimate and prints as a blank cell; a model-written
+       bracket is not, and neither is a hole where a section belongs */
     const gapRe=/\[\s*بيانات ميدانية[^\]]*\]|\[\s*field data[^\]]*\]/;
     const gapped=secs.filter(function(x){ return gapRe.test(String(((S.sections[x.id]||{}).text)||"")) });
     if(gapped.length){
