@@ -1827,6 +1827,7 @@ async function authSubmit(){
   }catch(e){
     err.textContent = (e.status===401) ? "الإيميل أو كلمة المرور غلط."
       : (e.status===409 ? "الإيميل ده عليه حساب بالفعل — ادخل بيه."
+      : (e.status===429) ? ("محاولات كتير في وقت قصير — استنى " + Math.max(1, Math.round(((e.body && e.body.retry_after) || 60) / 60)) + " دقيقة وجرّب تاني.")
       : (e.body && e.body.code==="invite_required") ? (e.body.error || "كود الدعوة مش مظبوط.")
       : (e.body && e.body.code==="signups_closed") ? (e.body.error || "التسجيل مقفول دلوقتي.")
       : (e.status===400 ? "الإيميل أو كلمة المرور مش مقبولين."
