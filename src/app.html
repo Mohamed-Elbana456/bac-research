@@ -3170,6 +3170,12 @@ function ctxBlock(){
     offAr,
     S.mainQuestion ? "• السؤال الرئيسي "+(S.topicSource==="official"&&_isMin?"الرسمي":"المعتمد")+" للمشروع: «"+S.mainQuestion+"» — ابنِ كل الأقسام عليه ولا تغيّره." : "",
     S.variables ? "• المتغيرات المستقلة والتابعة كما هي في ورقة المادة: "+S.variables+" — التزم بيها ولا تغيّرها." : "",
+    /* the ministry sheet gives every topic its own زوايا البحث, and the team splits them between
+       members: the shared sections must be written against those same angles, not against a
+       generic set. They used to reach only the plan and the per-student sections. */
+    (S.angles&&S.angles.length)
+      ? "• زوايا البحث الخاصة بالموضوع ده كما هي في ورقة الوزارة (وزّعها الفريق على أعضائه، وكل قسم مشترك لازم يخدمها): "+S.angles.map(function(a,i){ return "("+(i+1)+") "+a }).join(" ; ")+" — متكتبش زاوية من عندك ومتغيّرش صياغتها."
+      : "",
     "• عدد أعضاء المجموعة: "+S.group,
     "• حجم التقرير: "+level,
     hasData ? ("• ممنوع تمامًا أي فراغ [بيانات ميدانية] في أي قسم: البيانات موجودة في الجدول ١، فاكتب الأرقام والتفسير منها مباشرة.\n"+"• عند الطالب جدول بيانات ميدانية، وهو بياناته هو: أشِر إليه كـ«الجدول ١»، واستخدم أرقامه زي ما هي بالظبط في النتائج والمناقشة والخاتمة، وممنوع تغييرها أو اختراع رقم غير موجود فيه.\n"+(function(){
