@@ -4246,13 +4246,13 @@ function presJob(){
      teacher's own guide uses, so a student can hold it in their hand. */
   const guideAsk=ar?
     "\n\nوبعد الثلاث أقسام دي، اكتب «دليل المتحدث» بنفس الترتيب ده بالظبط لكل سلايد، من غير أي كلام زيادة بين السلايدات:\n"+
-    "سلايد ١: العنوان\nالمتحدث: اسم الطالب من الفريق\nالوقت: ٤٠ ثانية\nالكلام: نص قصير بالعامية المصرية يتقال بصوت عالي (٣–٤ جمل).\nنقاط الشرح:\n- نقطة قصيرة ٦–١٢ كلمة — جملة شرح واحدة تحتها\n- نقطة تانية ٦–١٢ كلمة — جملة شرح واحدة\n\n"+
+    "سلايد ١: العنوان\nالمتحدث: اسم الطالب من الفريق\nالوقت: ٤٠ ثانية\nالكلام: نص قصير بالعامية المصرية يتقال بصوت عالي (٣–٤ جمل)، وأول جملة فيه لازم تكون نص السؤال الرئيسي للمشروع زي ما هو مكتوب فوق بالظبط، من غير ما تستبدله بمشكلة البحث ولا بموضوع المشروع.\nنقاط الشرح:\n- نقطة قصيرة ٦–١٢ كلمة — جملة شرح واحدة تحتها\n- نقطة تانية ٦–١٢ كلمة — جملة شرح واحدة\n\n"+
     "قاعدة إجبارية لكل سلايد محتوى (مش الغلاف ومش سلايد الشكر): من ٤ لـ ٥ نقاط، كل نقطة من ٦ لـ ١٢ كلمة، وتحت كل نقطة جملة شرح واحدة بعد الشرطة — والنقاط والشرح من نص المشروع اللي كتبته فوق، مش من معلومات عامة من عندك. ممنوع تخترع أي معلومة مش في أقسام المشروع.\n"+
     "وكررها لكل سلايد لحد ١٢ سلايد كتير. مجموع الأوقات لازم يكون ١٥ دقيقة تقريبًا. أول سلايد غلاف باسم المدرسة وأسماء الفريق، وآخر سلايد الخلاصة. "+
     "أي سلايد فيه رقم أو ادعاء قوي، ضيف في آخر نقاط الشرح سطر يبدأ بـ«الحدود:» يقول إيه اللي مش مثبت أو إيه اللي لسه محتاج تجربة."
     :
     "\n\nAfter those three sections, write a speaker guide in exactly this shape, one block per slide, nothing in between:\n"+
-    "Slide 1: Title\nSpeaker: a team member name\nTime: 40 seconds\nScript: 3-4 plain spoken sentences.\nPoints:\n- a short point of 6-12 words — one supporting sentence under it\n- another point of 6-12 words — one supporting sentence\n\n"+
+    "Slide 1: Title\nSpeaker: a team member name\nTime: 40 seconds\nScript: 3-4 plain spoken sentences, and the first one must be the project's main research question exactly as written above, never the problem statement or the topic title.\nPoints:\n- a short point of 6-12 words — one supporting sentence under it\n- another point of 6-12 words — one supporting sentence\n\n"+
     "Hard rule for every content slide (not the cover, not the closing slide): 4 to 5 points, each 6 to 12 words, each followed by one supporting sentence after the dash. Points and support come from the project text you wrote above, never from your own general knowledge. Do not invent anything that is not in the project sections.\n"+
     "Repeat up to 12 slides. The times must add up to about 15 minutes. Slide 1 is a cover with the school and team names, the last slide is the conclusion. "+
     "For any slide carrying a figure or a strong claim, add a final point line starting with \"Limits:\" saying what is not proven yet.";
@@ -5073,6 +5073,14 @@ function docBlocks(){
 }
 
 /* ---------- DOCX ---------- */
+/* The panel shows a student's exports, and nothing ever wrote them: every export is recorded here,
+   after the file is handed to the browser. A failure to record never blocks the download. */
+function logExport(kind){
+  try{
+    if(!API.token() || !SESSION.projectId) return;
+    API.req("/api/projects/"+SESSION.projectId+"/exports", {method:"POST", body:{kind:kind}}).catch(function(){});
+  }catch(e){}
+}
 function exportDocx(){
   if(typeof exportGuard==="function" && !exportGuard()) return;
   if(!guard()) return;
@@ -5173,6 +5181,7 @@ function exportDocx(){
     {name:"word/styles.xml",data:stylesXml}
   ].concat(media));
   download(zip,"munjez-research.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  logExport("docx");
   toast(LANG==="ar"?"تم تنزيل ملف Word — افتحه وكمّل التعديل":"Word file downloaded — open it and keep editing");
 }
 
@@ -5531,6 +5540,7 @@ function exportPptx(){
       '</Relationships>'});
   });
   download(zipStore(files),"munjez-presentation.pptx","application/vnd.openxmlformats-officedocument.presentationml.presentation");
+  logExport("pptx");
   toast((LANG==="ar"?"تم تنزيل العرض: ":"Deck downloaded: ")+slides.length+(LANG==="ar"?" شريحة":" slides"));
 }
 </script>
