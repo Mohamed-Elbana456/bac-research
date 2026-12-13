@@ -48,8 +48,17 @@ _RATE_LOCK = threading.Lock()
 
 
 def _client_ip(handler):
-    fwd = (handler.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
-    return fwd or handler.client_address[0]
+    """The address to rate-limit by.
+
+    A client can send its own X-Forwarded-For, and the first entry is the one it
+    wrote: taking that let anyone reset the login and signup buckets by faking a
+    header. The rightmost entry is the one the proxy appended for the hop it saw,
+    so that is the one that means something here.
+    """
+    parts = [p.strip() for p in (handler.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+    if parts:
+        return parts[-1]
+    return handler.client_address[0] if handler.client_address else "unknown"
 
 
 def rate_limited(bucket, limit, window):
@@ -194,9 +203,10 @@ def new_session(student_id, user_agent):
 # ---------------------------------------------------------------- routes
 def handle_signup(handler):
     body = read_json(handler)
-    if rate_limited("signup:" + _client_ip(handler), 5, 3600):
+    if rate_limited("signup:" + _client_ip(handler), CONFIG.signup_per_hour, 3600):
         return rate_response(handler, 600)
-    if not settings_mod.get(DB, "signups_open"):
+    mode = settings_mod.get(DB, "signups_mode")
+    if mode == "closed":
         return json_response(handler, 403, {"error": "التسجيل مقفول دلوقتي - جرّب تاني بعدين",
                                             "code": "signups_closed"})
     email = auth.normalise_email(body.get("email"))
@@ -207,9 +217,19 @@ def handle_signup(handler):
         return json_response(handler, 400, {"error": "the password needs at least 8 characters", "code": "weak_password"})
     if DB.one("SELECT id FROM students WHERE email = ?", (email,)):
         return json_response(handler, 409, {"error": "this email already has an account", "code": "exists"})
+    code = as_text(body.get("code")).strip().upper()
+    if mode == "code":
+        problem = admin_views.invite_problem(DB, code)
+        if problem:
+            return json_response(handler, 403, {"error": problem, "code": "invite_required"})
     student_id = "s" + os.urandom(10).hex()
     DB.exec("INSERT INTO students (id, email, pass_hash, created_at, last_login_at, status) VALUES (?, ?, ?, ?, ?, 'active')",
             (student_id, email, auth.hash_password(password), auth.iso(), auth.iso()))
+    if mode == "code":
+        used = admin_views.use_invite(DB, code)
+        admin_views.log_action(DB, email, "invite:use", code,
+                               (used or {}).get("uses", 1) - 1, (used or {}).get("uses", 1),
+                               _client_ip(handler))
     token = new_session(student_id, handler.headers.get("User-Agent"))
     json_response(handler, 201, {"token": token, "student": {"id": student_id, "email": email},
                                  "owner": email == CONFIG.owner_email})
@@ -419,7 +439,7 @@ def handle_public_settings(handler):
     so an owner change reaches the next run without a redeploy."""
     values = settings_mod.all_values(DB)
     json_response(handler, 200, {
-        "signups_open": values["signups_open"],
+        "signups_mode": values["signups_mode"],
         "words_min": values["words_min"], "words_max": values["words_max"],
         "words_target": values["words_target"],
         "sheets_min": values["sheets_min"], "sheets_max": values["sheets_max"],
@@ -470,6 +490,9 @@ def _admin_get(handler, parts, query):
             "limits": {k: list(v) for k, v in settings_mod.LIMITS.items()},
             "env_cap": CONFIG.daily_calls,
         })
+    if parts == ["invites"]:
+        return json_response(handler, 200, {"invites": admin_views.list_invites(DB),
+                                            "mode": settings_mod.get(DB, "signups_mode")})
     if parts == ["actions"]:
         limit = as_int((query.get("limit") or ["200"])[0], 200)
         return json_response(handler, 200, {"actions": admin_views.actions(DB, max(1, min(limit, 2000)))})
@@ -575,6 +598,44 @@ def _admin_post(handler, parts, actor, ip):
             return json_response(handler, 200, {"ok": True, "deleted": bool(removed), "email": row["email"]})
 
         return json_response(handler, 404, {"error": "unknown student action"})
+
+    if parts == ["invites"]:
+        max_uses = body.get("max_uses")
+        if max_uses in (None, "", 0, "0"):
+            max_uses = None
+        else:
+            max_uses = as_int(max_uses, -1)
+            if max_uses < 1 or max_uses > 5000:
+                return json_response(handler, 400, {"error": "the use limit must be between 1 and 5000",
+                                                    "code": "bad_max_uses"})
+        days = body.get("expires_days")
+        minutes = body.get("expires_minutes")
+        expires_at = None
+        if minutes not in (None, "", 0, "0"):
+            minutes = as_int(minutes, -1)
+            if minutes < 1 or minutes > 5256000:
+                return json_response(handler, 400, {"error": "the expiry must be between 1 and 5256000 minutes",
+                                                    "code": "bad_expiry"})
+            expires_at = auth.iso(time.time() + minutes * 60)
+        elif days not in (None, "", 0, "0"):
+            days = as_int(days, -1)
+            if days < 1 or days > 3650:
+                return json_response(handler, 400, {"error": "the expiry must be between 1 and 3650 days",
+                                                    "code": "bad_expiry"})
+            expires_at = auth.iso(time.time() + days * 86400)
+        invite = admin_views.create_invite(DB, actor, max_uses=max_uses, expires_at=expires_at,
+                                           note=as_text(body.get("note")))
+        admin_views.log_action(DB, actor, "invite:create", invite["code"],
+                               "", "max_uses=%s expires=%s" % (max_uses or "unlimited", expires_at or "never"),
+                               ip)
+        return json_response(handler, 201, {"invite": invite})
+
+    if len(parts) == 3 and parts[0] == "invites" and parts[2] == "revoke":
+        row = admin_views.revoke_invite(DB, parts[1])
+        if not row:
+            return json_response(handler, 404, {"error": "no such code"})
+        admin_views.log_action(DB, actor, "invite:revoke", row["code"], "active", "revoked", ip)
+        return json_response(handler, 200, {"ok": True, "code": row["code"]})
 
     if len(parts) == 3 and parts[0] == "projects" and parts[2] == "delete":
         if body.get("confirm") is not True:

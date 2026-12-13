@@ -6,7 +6,7 @@ change in the panel takes effect on the next run with no redeploy.
 """
 
 DEFAULTS = {
-    "signups_open": True,        # can a new student create an account
+    "signups_mode": "open",      # open = anyone, code = an invite code, closed = nobody
     "daily_cap_default": 0,      # 0 means "use DAILY_CALLS_PER_STUDENT from the env"
     "words_min": 3000,           # the ministry window, checked by the export guard
     "words_max": 5000,
@@ -28,13 +28,15 @@ LIMITS = {
     "run_max_parts": (1, 200),
 }
 
-INT_KEYS = tuple(k for k in DEFAULTS if k != "signups_open")
+INT_KEYS = tuple(k for k in DEFAULTS if k not in ("signups_mode",))
+SIGNUP_MODES = ("open", "code", "closed")
 
 
 def _cast(key, raw):
     """A stored value is TEXT in the table; give back the type the code expects."""
-    if key == "signups_open":
-        return str(raw).strip().lower() in ("1", "true", "yes", "on")
+    if key == "signups_mode":
+        text = str(raw).strip().lower()
+        return text if text in SIGNUP_MODES else DEFAULTS[key]
     try:
         return int(str(raw).strip())
     except (TypeError, ValueError):
@@ -63,12 +65,13 @@ def coerce(key, value):
     """Validate one incoming value. Returns (ok, value_or_message)."""
     if key not in DEFAULTS:
         return False, "unknown setting"
-    if key == "signups_open":
+    if key == "signups_mode":
+        text = str(value).strip().lower() if isinstance(value, (str, bool)) else ""
         if isinstance(value, bool):
-            return True, value
-        if isinstance(value, str) and value.strip().lower() in ("1", "true", "yes", "on", "0", "false", "no", "off"):
-            return True, _cast(key, value)
-        return False, "signups_open must be true or false"
+            text = "open" if value else "closed"
+        if text in SIGNUP_MODES:
+            return True, text
+        return False, "signups_mode must be open, code or closed"
     if isinstance(value, bool):
         return False, "%s must be a number" % key
     try:

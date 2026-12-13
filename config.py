@@ -29,6 +29,9 @@ class Config:
         self.origins = _list("ALLOWED_ORIGINS",
                              "https://mohamed-elbana456.github.io,http://localhost:8000,http://127.0.0.1:8000")
         self.daily_calls = _int("DAILY_CALLS_PER_STUDENT", 200)
+        # signups and logins are throttled per IP; the ceiling is here so a test run can
+        # raise it without editing the handler
+        self.signup_per_hour = _int("SIGNUP_PER_HOUR", 5)
         self.workers = _int("GENERATE_WORKERS", 6)
         self.session_days = _int("SESSION_DAYS", 30)
         self.max_body = _int("MAX_BODY_BYTES", 12 * 1024 * 1024)

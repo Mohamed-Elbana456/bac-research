@@ -10,6 +10,7 @@ passed, for the same reason backend_test.py does: it writes real rows.
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -162,17 +163,73 @@ check("export carries the students and the audit log",
       any(s["email"] == student for s in exported.get("students", [])) and len(exported.get("admin_actions", [])) > 0,
       list(exported.keys()))
 
-# ---- signups switch
-status, _ = call("/api/admin/settings", "POST", {"patch": {"signups_open": False}}, token=otok)
-check("owner closes signups", status == 200, status)
-status, closed = call("/api/signup", "POST", {"email": "closed%s@example.com" % stamp, "password": "student-pass-1"})
-check("a new signup is refused while closed", status == 403 and closed.get("code") == "signups_closed", closed)
-status, _ = call("/api/admin/settings", "POST", {"patch": {"signups_open": True}}, token=otok)
-status, reopened = call("/api/signup", "POST", {"email": "open%s@example.com" % stamp, "password": "student-pass-1"})
+# ---- signups: open, invite code, closed
+def signup(email, code=None):
+    body = {"email": email, "password": "student-pass-1"}
+    if code is not None:
+        body["code"] = code
+    return call("/api/signup", "POST", body)
+
+
+def arabic(text):
+    return any("\u0600" <= ch <= "\u06FF" for ch in (text or ""))
+
+
+status, _ = call("/api/admin/settings", "POST", {"patch": {"signups_mode": "code"}}, token=otok)
+check("owner switches signups to invite codes", status == 200, status)
+status, nocode = signup("nocode%s@example.com" % stamp)
+check("a signup without a code is refused, in Arabic",
+      status == 403 and nocode.get("code") == "invite_required" and arabic(nocode.get("error")), nocode)
+
+status, made = call("/api/admin/invites", "POST", {"max_uses": 1, "note": "اختبار"}, token=otok)
+code = ((made.get("invite") or {}).get("code")) or ""
+check("owner creates an invite code", status == 201 and bool(code), made)
+
+status, ok = signup("code%s@example.com" % stamp, code)
+check("a signup with a valid code works", status == 201 and ok.get("token"), ok)
+coded_id = ((ok.get("student") or {}).get("id")) or ""
+
+status, reuse = signup("reuse%s@example.com" % stamp, code)
+check("the same code is refused once it is used up",
+      status == 403 and reuse.get("code") == "invite_required" and "خلص" in (reuse.get("error") or ""), reuse)
+
+status, bad = signup("wrong%s@example.com" % stamp, "ZZZZ-ZZZZ")
+check("an unknown code is refused", status == 403 and "مش موجود" in (bad.get("error") or ""), bad)
+
+status, exp = call("/api/admin/invites", "POST", {"expires_minutes": 1}, token=otok)
+exp_code = ((exp.get("invite") or {}).get("code")) or ""
+check("a code can be created with an expiry", status == 201 and bool(exp_code), exp)
+time.sleep(62)
+status, expired = signup("exp%s@example.com" % stamp, exp_code)
+check("an expired code is refused", status == 403 and "انتهت" in (expired.get("error") or ""), expired)
+
+status, rev = call("/api/admin/invites", "POST", {"max_uses": 3}, token=otok)
+rev_code = ((rev.get("invite") or {}).get("code")) or ""
+status, _ = call("/api/admin/invites/%s/revoke" % rev_code, "POST", {}, token=otok)
+check("owner revokes a code", status == 200, status)
+status, revoked = signup("rev%s@example.com" % stamp, rev_code)
+check("a revoked code is refused", status == 403 and "ملغي" in (revoked.get("error") or ""), revoked)
+
+status, listing = call("/api/admin/invites", token=otok)
+rows = {r["code"]: r for r in listing.get("invites", [])}
+check("the panel lists codes with their uses",
+      rows.get(code, {}).get("uses") == 1 and int(rows.get(rev_code, {}).get("revoked") or 0) == 1,
+      rows.get(code))
+
+status, _ = call("/api/admin/settings", "POST", {"patch": {"signups_mode": "closed"}}, token=otok)
+status, closed = signup("closed%s@example.com" % stamp)
+check("with signups off every signup is refused",
+      status == 403 and closed.get("code") == "signups_closed", closed)
+status, _ = call("/api/admin/settings", "POST", {"patch": {"signups_mode": "open"}}, token=otok)
+status, reopened = signup("open%s@example.com" % stamp)
 check("signups work again once reopened", status == 201, status)
 reopen_id = ((reopened.get("student") or {}).get("id")) or ""
 if reopen_id:
-    call("/api/admin/students/%s/delete" % reopen_id, "POST", {"confirm_email": "open%s@example.com" % stamp}, token=otok)
+    call("/api/admin/students/%s/delete" % reopen_id,
+         "POST", {"confirm_email": "open%s@example.com" % stamp}, token=otok)
+if coded_id:
+    call("/api/admin/students/%s/delete" % coded_id,
+         "POST", {"confirm_email": "code%s@example.com" % stamp}, token=otok)
 
 # ---- delete the student, with its two confirms
 status, _ = call("/api/admin/students/%s/delete" % sid, "POST", {}, token=otok)
@@ -196,7 +253,7 @@ status, actions = call("/api/admin/actions?limit=200", token=otok)
 rows = actions.get("actions") or []
 names = [r.get("action") for r in rows]
 for wanted in ("student:cap", "student:status", "student:password", "project:delete", "student:delete",
-               "setting:words_target", "setting:signups_open"):
+               "setting:words_target", "setting:signups_mode", "invite:create", "invite:use", "invite:revoke"):
     check("audit log has " + wanted, wanted in names, names[:12])
 student_delete = [r for r in rows if r.get("action") == "student:delete"]
 check("the delete row names who did it and from what to what",

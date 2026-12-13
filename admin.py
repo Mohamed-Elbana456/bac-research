@@ -249,3 +249,63 @@ def export_all(db, include_assets=False):
         "errors": _rows(db, "SELECT id, ts, request_id, route, method, status, message, detail, student_id, source FROM errors ORDER BY ts"),
         "admin_actions": actions(db, limit=5000),
     }
+
+
+# ---------------------------------------------------------------- invite codes
+def _new_code():
+    import secrets
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O/1/I: read out loud without a guess
+    return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(2))
+
+
+def create_invite(db, actor, max_uses=None, expires_at=None, note=""):
+    code = _new_code()
+    for _ in range(6):
+        if not db.one("SELECT code FROM invite_codes WHERE code = ?", (code,)):
+            break
+        code = _new_code()
+    db.exec("INSERT INTO invite_codes (code, created_at, created_by, max_uses, uses, expires_at, revoked, note) "
+            "VALUES (?, ?, ?, ?, 0, ?, 0, ?)",
+            (code, _now(), actor or "", max_uses, expires_at, (note or "")[:200]))
+    return db.one("SELECT * FROM invite_codes WHERE code = ?", (code,))
+
+
+def list_invites(db, limit=200):
+    return _rows(db, "SELECT code, created_at, created_by, max_uses, uses, expires_at, revoked, note "
+                     "FROM invite_codes ORDER BY created_at DESC LIMIT ?", (int(limit),))
+
+
+def get_invite(db, code):
+    return db.one("SELECT * FROM invite_codes WHERE code = ?", ((code or "").strip().upper(),))
+
+
+def revoke_invite(db, code):
+    row = get_invite(db, code)
+    if not row:
+        return None
+    db.exec("UPDATE invite_codes SET revoked = 1 WHERE code = ?", (row["code"],))
+    return row
+
+
+def invite_problem(db, code):
+    """None when the code may be used now, otherwise the sentence the student sees."""
+    if not (code or "").strip():
+        return "لازم كود دعوة علشان تعمل حساب. اطلبه من مسؤول المنصة."
+    row = get_invite(db, code)
+    if not row:
+        return "الكود ده مش موجود. راجع الكود اللي معاك."
+    if row.get("revoked"):
+        return "الكود ده ملغي ومش بيشتغل."
+    if row.get("expires_at") and str(row["expires_at"]) < _now():
+        return "الكود ده انتهت صلاحيته."
+    if row.get("max_uses") is not None and int(row.get("uses") or 0) >= int(row["max_uses"]):
+        return "الكود ده خلص عدد مرات الاستخدام."
+    return None
+
+
+def use_invite(db, code):
+    row = get_invite(db, code)
+    if not row:
+        return None
+    db.exec("UPDATE invite_codes SET uses = uses + 1 WHERE code = ?", (row["code"],))
+    return get_invite(db, row["code"])

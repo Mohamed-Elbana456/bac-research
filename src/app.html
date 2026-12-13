@@ -649,6 +649,11 @@ html.dark .modal .mbox{background:#161c21;border-color:#242d34}
     <input id="authEmail" type="email" autocomplete="username" dir="ltr" placeholder="name@example.com">
     <label for="authPass">كلمة المرور</label>
     <input id="authPass" type="password" autocomplete="current-password" dir="ltr" placeholder="8 أحرف على الأقل">
+    <div id="authCodeWrap" hidden>
+      <label for="authCode">كود الدعوة</label>
+      <input id="authCode" type="text" autocomplete="off" dir="ltr" placeholder="XXXX-XXXX">
+      <p class="authnote" id="authCodeNote">الكود بيجي من مسؤول المنصة.</p>
+    </div>
     <button id="authGo">دخول</button>
     <button id="authSwap" class="ghost">معنديش حساب — أعمل واحد</button>
     <div id="authErr" class="autherr" hidden></div>
@@ -1707,7 +1712,7 @@ window.BACKEND_GENERATE = window.BACKEND_GENERATE !== false;
    window, the length of one part and how many parts one run may queue. They live in the database,
    so changing one in the panel reaches the next run without a redeploy. */
 const GEN_CFG = {words_min:3000, words_max:5000, words_target:3800, sheets_min:15, sheets_max:17,
-                 section_words:220, run_max_parts:60, signups_open:true, daily_cap:200, loaded:false};
+                 section_words:220, run_max_parts:60, signups_mode:"open", daily_cap:200, loaded:false};
 function loadGenConfig(){
   return API.req("/api/settings", {timeout:20000}).then(function(j){
     if(!j) return GEN_CFG;
@@ -1723,6 +1728,7 @@ function loadGenConfig(){
         SRC.format.en="Report spec: "+GEN_CFG.words_min+"-"+GEN_CFG.words_max+" words, "+GEN_CFG.sheets_min+"-"+GEN_CFG.sheets_max+" pages, A4";
       }
     }catch(e){}
+    try{ syncSignupMode() }catch(e){}
     return GEN_CFG;
   }).catch(function(){ return GEN_CFG });
 }
@@ -1752,7 +1758,7 @@ const API = {
   },
   me(){ return this.req("/api/me") },
   login(email,password){ return this.req("/api/login",{method:"POST",body:{email:email,password:password}}) },
-  signup(email,password){ return this.req("/api/signup",{method:"POST",body:{email:email,password:password}}) },
+  signup(email,password,code){ return this.req("/api/signup",{method:"POST",body:{email:email,password:password,code:code||""}}) },
   projects(){ return this.req("/api/projects") },
   create(name){ return this.req("/api/projects",{method:"POST",body:{name:name}}) },
   open(id){ return this.req("/api/projects/"+encodeURIComponent(id)) },
@@ -1785,23 +1791,33 @@ async function authBoot(){
   }
 }
 
+/* the invite-code field only exists while the owner has signups set to codes */
+function syncSignupMode(){
+  const wrap=document.getElementById("authCodeWrap");
+  if(wrap) wrap.hidden = !(window.__authSignup && GEN_CFG.signups_mode==="code");
+  const swap=document.getElementById("authSwap");
+  if(swap) swap.hidden = (GEN_CFG.signups_mode==="closed");
+}
 function authMode(signup){
   const t=document.getElementById("authTitle"), sub=document.getElementById("authSub");
   const go=document.getElementById("authGo"), swap=document.getElementById("authSwap");
   window.__authSignup=!!signup;
   if(signup){ t.textContent="حساب جديد"; sub.textContent="اعمل حساب بإيميلك وكلمة مرور، وشغلك يتحفظ عليه."; go.textContent="إنشاء الحساب"; swap.textContent="عندي حساب — أدخل" }
   else { t.textContent="تسجيل الدخول"; sub.textContent="ادخل بحسابك علشان تلاقي مشاريعك على أي جهاز."; go.textContent="دخول"; swap.textContent="معنديش حساب — أعمل واحد" }
+  syncSignupMode();
 }
 
 async function authSubmit(){
   const email=(document.getElementById("authEmail").value||"").trim();
-  const pass=document.getElementById("authPass").value||"";
+  const pass=(document.getElementById("authPass").value||"");
+  const codeEl=document.getElementById("authCode");
+  const code=codeEl ? (codeEl.value||"").trim() : "";
   const err=document.getElementById("authErr");
   err.hidden=true;
   if(!email || pass.length<8){ err.textContent="اكتب إيميل صحيح وكلمة مرور 8 أحرف على الأقل."; err.hidden=false; return }
   const btn=document.getElementById("authGo"); btn.disabled=true;
   try{
-    const r = window.__authSignup ? await API.signup(email,pass) : await API.login(email,pass);
+    const r = window.__authSignup ? await API.signup(email,pass,code) : await API.login(email,pass);
     API.setToken(r.token);
     try{ localStorage.setItem("munjez.user", JSON.stringify({email:r.student.email, id:r.student.id})) }catch(e){}
     SESSION.email=r.student.email; SESSION.owner=!!r.owner; SESSION.ready=true;
@@ -1811,6 +1827,8 @@ async function authSubmit(){
   }catch(e){
     err.textContent = (e.status===401) ? "الإيميل أو كلمة المرور غلط."
       : (e.status===409 ? "الإيميل ده عليه حساب بالفعل — ادخل بيه."
+      : (e.body && e.body.code==="invite_required") ? (e.body.error || "كود الدعوة مش مظبوط.")
+      : (e.body && e.body.code==="signups_closed") ? (e.body.error || "التسجيل مقفول دلوقتي.")
       : (e.status===400 ? "الإيميل أو كلمة المرور مش مقبولين."
       : "مش قادر أوصل للسيرفر دلوقتي — جرّب تاني."));
     err.hidden=false;

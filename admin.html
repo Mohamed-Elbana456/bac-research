@@ -111,6 +111,24 @@ tr.row:hover{background:#faf8f2}
     </div>
 
     <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">أكواد الدعوة</h2>
+      <p class="muted" style="margin:0 0 12px">لما التسجيل يبقى «بكود دعوة»، مفيش حد بيعمل حساب من غير كود. كل كود له حد استخدامات ومدة اختيارية.</p>
+      <div class="setrow">
+        <div><label for="invMax">حد الاستخدامات (فاضي = بلا حد)</label><input id="invMax" type="number" min="1" max="5000" placeholder="مثلاً 5"></div>
+        <div><label for="invDays">تنتهي بعد كام يوم (فاضي = بلا نهاية)</label><input id="invDays" type="number" min="1" max="3650" placeholder="مثلاً 30"></div>
+      </div>
+      <label for="invNote">ملاحظة (اختياري)</label>
+      <input id="invNote" type="text" placeholder="مين الكود ده ليه">
+      <button id="invCreate" class="btn gold">اعمل كود جديد</button>
+      <div id="invOut"></div>
+      <div class="tw" style="margin-top:14px"><table>
+        <thead><tr><th>الكود</th><th>استخدم</th><th>الحد</th><th>ينتهي</th><th>الحالة</th><th>تحكم</th></tr></thead>
+        <tbody id="invRows"></tbody>
+      </table></div>
+      <p class="muted" id="emptyInvites" hidden>لسه مفيش أكواد.</p>
+    </div>
+
+    <div class="card">
       <h2 style="margin:0 0 6px;font-size:16px">تصدير البيانات</h2>
       <p class="muted" style="margin:0 0 12px">ملف JSON فيه الطلاب والمشاريع والاستخدام والتصديرات والأخطاء وسجل عمليات المالك.</p>
       <button id="exportBtn" class="btn">نزّل نسخة كاملة</button>
@@ -225,7 +243,7 @@ tr.row:hover{background:#faf8f2}
         '</tr>';
       }).join("");
       $("#emptyStudents").hidden = students.length > 0;
-      loadSettings(); loadActions(); loadErrors();
+      loadSettings(); loadActions(); loadErrors(); loadInvites();
     }).catch(function(e){
       if(e.status === 401 || e.status === 403){ token = ""; localStorage.removeItem("munjez.admin.token"); show("loginView") }
       else { $("#loginErr").textContent = e.message; $("#loginErr").hidden = false }
@@ -234,7 +252,7 @@ tr.row:hover{background:#faf8f2}
 
   /* ---------------------------------------------------------------- settings */
   var FIELDS = [
-    ["signups_open", "التسجيل مفتوح لطلاب جداد", "switch"],
+    ["signups_mode", "التسجيل", "mode"],
     ["daily_cap_default", "السقف الافتراضي للاستدعاءات/يوم (0 = قيمة البيئة)", "number"],
     ["words_min", "أقل عدد كلمات مسموح", "number"],
     ["words_max", "أكبر عدد كلمات مسموح", "number"],
@@ -250,6 +268,14 @@ tr.row:hover{background:#faf8f2}
       $("#settingsForm").innerHTML = FIELDS.map(function(f){
         var key = f[0], label = f[1], kind = f[2], cur = SETTINGS[key];
         var limits = (j.limits || {})[key] || [];
+        if(kind === "mode"){
+          var modes = [["open", "مفتوح للجميع"], ["code", "بكود دعوة بس"], ["closed", "مقفول تمامًا"]];
+          return '<div style="margin:12px 0"><label for="set_' + key + '">' + esc(label) + '</label>' +
+            '<select id="set_' + key + '">' + modes.map(function(m){
+              return '<option value="' + m[0] + '"' + (cur === m[0] ? " selected" : "") + '>' + esc(m[1]) + '</option>';
+            }).join("") + '</select>' +
+            '<span class="cur">الحالي: ' + esc((modes.filter(function(m){ return m[0] === cur })[0] || ["", cur])[1]) + '</span></div>';
+        }
         if(kind === "switch"){
           return '<div style="margin:12px 0"><label style="display:flex;gap:10px;align-items:center;font-size:14px">' +
             '<input id="set_' + key + '" type="checkbox" style="width:20px;height:20px" ' + (cur ? "checked" : "") + '>' +
@@ -269,6 +295,7 @@ tr.row:hover{background:#faf8f2}
       var el = document.getElementById("set_" + f[0]);
       if(!el) return;
       if(f[2] === "switch") patch[f[0]] = !!el.checked;
+      else if(f[2] === "mode") patch[f[0]] = el.value;
       else patch[f[0]] = Number(el.value);
     });
     $("#settingsMsg").hidden = true; $("#settingsErr").hidden = true;
@@ -320,6 +347,45 @@ tr.row:hover{background:#faf8f2}
       }).join("");
       $("#emptyErrors").hidden = recent.length > 0;
     }).catch(function(){});
+  }
+
+  /* ---------------------------------------------------------------- invite codes */
+  function loadInvites(){
+    api("/api/admin/invites").then(function(j){
+      var rows = j.invites || [];
+      var now = new Date().toISOString();
+      $("#invRows").innerHTML = rows.map(function(v){
+        var expired = v.expires_at && String(v.expires_at) < now;
+        var spent = v.max_uses != null && (v.uses || 0) >= v.max_uses;
+        var state = v.revoked ? ["bad", "ملغي"] : (expired ? ["warn", "منتهي"] : (spent ? ["warn", "خلص"] : ["ok", "شغال"]));
+        return '<tr><td dir="ltr"><b>' + esc(v.code) + '</b>' + (v.note ? '<br><span class="muted">' + esc(v.note) + '</span>' : '') + '</td>' +
+          '<td>' + (v.uses || 0) + '</td>' +
+          '<td>' + (v.max_uses == null ? "بلا حد" : v.max_uses) + '</td>' +
+          '<td class="muted">' + (v.expires_at ? when(v.expires_at) : "بلا نهاية") + '</td>' +
+          '<td><span class="pill ' + state[0] + '">' + state[1] + '</span></td>' +
+          '<td>' + (v.revoked ? "" : '<button class="btn sm danger" data-revoke="' + esc(v.code) + '">إلغاء</button>') + '</td></tr>';
+      }).join("");
+      $("#emptyInvites").hidden = rows.length > 0;
+    }).catch(function(){});
+  }
+  function createInvite(){
+    var body = {};
+    var max = $("#invMax").value.trim(), days = $("#invDays").value.trim(), note = $("#invNote").value.trim();
+    if(max) body.max_uses = Number(max);
+    if(days) body.expires_days = Number(days);
+    if(note) body.note = note;
+    $("#invCreate").disabled = true;
+    post("/api/admin/invites", body).then(function(j){
+      var v = j.invite || {};
+      $("#invOut").innerHTML = '<div class="pwbox"><p class="muted" style="margin:0 0 6px">الكود الجديد — ابعته للطالب:</p>' +
+        '<code id="invVal">' + esc(v.code) + '</code>' +
+        '<div class="acts" style="margin-top:8px"><button class="btn sm ghost" id="invCopy">انسخ</button></div></div>';
+      $("#invCopy").onclick = function(){
+        navigator.clipboard && navigator.clipboard.writeText(v.code).then(function(){ toast("اتنسخ") }, function(){ toast("انسخه بإيدك") });
+      };
+      $("#invMax").value = ""; $("#invDays").value = ""; $("#invNote").value = "";
+      loadInvites(); loadActions();
+    }).catch(function(e){ toast(e.message) }).then(function(){ $("#invCreate").disabled = false });
   }
 
   /* ---------------------------------------------------------------- export */
@@ -517,6 +583,7 @@ tr.row:hover{background:#faf8f2}
   $("#signout").onclick = function(){ token = ""; localStorage.removeItem("munjez.admin.token"); show("loginView") };
   $("#back").onclick = function(){ loadOverview() };
   $("#saveSettings").onclick = saveSettings;
+  $("#invCreate").onclick = createInvite;
   $("#exportBtn").onclick = function(){ exportAll(false) };
   $("#exportAssetsBtn").onclick = function(){ exportAll(true) };
 
@@ -542,6 +609,19 @@ tr.row:hover{background:#faf8f2}
       }
       post("/api/admin/projects/" + encodeURIComponent(pid) + "/delete", {confirm: true}).then(function(){
         toast("المشروع اتحذف"); loadStudent(CURRENT_STUDENT); loadActions();
+      }).catch(function(err){ toast(err.message) });
+      return;
+    }
+    if(t && t.dataset.revoke){
+      e.stopPropagation();
+      var code = t.dataset.revoke;
+      if(t.dataset.confirm !== "1"){
+        t.dataset.confirm = "1"; t.textContent = "متأكد؟ اضغط تاني";
+        setTimeout(function(){ if(t.isConnected){ t.dataset.confirm = ""; t.textContent = "إلغاء" } }, 6000);
+        return;
+      }
+      post("/api/admin/invites/" + encodeURIComponent(code) + "/revoke", {}).then(function(){
+        toast("الكود اتلغى"); loadInvites(); loadActions();
       }).catch(function(err){ toast(err.message) });
       return;
     }

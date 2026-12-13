@@ -112,3 +112,15 @@ CREATE TABLE IF NOT EXISTS admin_actions (
 CREATE INDEX IF NOT EXISTS admin_actions_ts ON admin_actions(created_at);
 
 ALTER TABLE students ADD COLUMN IF NOT EXISTS daily_cap INTEGER;
+
+CREATE TABLE IF NOT EXISTS invite_codes (
+  code TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  created_by TEXT,
+  max_uses INTEGER,
+  uses INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT,
+  revoked INTEGER NOT NULL DEFAULT 0,
+  note TEXT
+);
+CREATE INDEX IF NOT EXISTS invite_codes_created ON invite_codes(created_at);
