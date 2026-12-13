@@ -1820,6 +1820,7 @@ async function authBootInner(){
     const me = await API.me();
     SESSION.email = me.student.email; SESSION.owner = !!me.owner; SESSION.ready = true;
     gate.hidden=true;
+    try{ var appV=document.getElementById("app"); if(appV) appV.hidden=false }catch(_){}
     const who = document.getElementById("projWho"); if(who) who.textContent = me.student.email;
     /* a reload used to land on the marketing hero even though the student was signed in and had a
        project open a second earlier: reopen the project the account last had, and only fall back to
@@ -1851,8 +1852,17 @@ async function authBootInner(){
       gate.hidden=false;
       return false;
     }
-    gate.hidden=true;   /* backend asleep: the local copy stays usable */
-    return true;
+    /* The backend could not confirm who this is. A shared school computer would then show the last
+       student's draft to whoever sits down next, so the paper stays hidden until the account is
+       confirmed; the local copy is kept, not deleted. */
+    gate.hidden=false;
+    try{ var appH=document.getElementById("app"); if(appH) appH.hidden=true }catch(_){}
+    try{ authMode(false) }catch(_){}
+    try{
+      const ttl=document.getElementById("authTitle"), sub=document.getElementById("authSub");
+      if(sub) sub.textContent="مش قادرين نتأكد من حسابك دلوقتي. جرّب تدخل تاني، وشغلك المحفوظ هنا مش هيتمسح.";
+    }catch(_){}
+    return false;
   }
 }
 
@@ -7196,6 +7206,9 @@ function bind(){
     try{ S=normalizeState({}) }catch(x){}
     setTimeout(()=>{ try{ toast(LANG==="ar"?"الحالة المحفوظة كانت تالفة، بدأنا نسخة نضيفة — مشروعك القديم لسه في الملفات لو صدّرته قبل كده":"The saved state was corrupt; started a clean one — your old project is still in any file you exported",8000) }catch(x){} },400);
   }
+  /* a saved account on this machine means the paper belongs to it: nothing paints until authBoot
+     has confirmed that account */
+  try{ if(localStorage.getItem("munjez.user")){ var appX=document.getElementById("app"); if(appX) appX.hidden=true } }catch(_){}
   LANG=S.lang||"ar";
   syncSections();
   renderKB(); fillSelects(); renderReq();
