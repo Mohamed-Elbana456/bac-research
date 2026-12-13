@@ -1630,8 +1630,20 @@ function printedWords(){
   return n;
 }
 /* the plan printed in the paper is one page; the full guide stays in S.pres for the deck */
+/* A speaker line is stamped when the guide is written, so a team that typed its names after
+   generating kept "طالب 1" on every card and in the exported file. The names are substituted at
+   render time, where the real names are known. */
+function withTeamNames(txt){
+  let out=String(txt||"");
+  (S.members||[]).forEach(function(m,i){
+    const nm=String((m||{}).name||"").trim(); if(!nm) return;
+    const re=new RegExp("(?:طالب|الطالب|Student|student)\\s*"+(i+1)+"(?!\\d)","g");
+    out=out.replace(re,nm);
+  });
+  return out;
+}
 function presPaperLines(){
-  const raw=String(S.pres||"").replace(/\r/g,"");
+  const raw=withTeamNames(String(S.pres||"")).replace(/\r/g,"");
   if(!raw.trim()) return "";
   /* one page of plan: take whole lines while they fit, and trim the line that crosses the limit
      rather than stopping at it. Stopping at the first long line printed an annex of 21 words. */
@@ -2689,7 +2701,7 @@ function topUpPass(){
    applied; a run where the presentation never produced slide blocks, or never ran at all, lands
    here instead, and the guide is built from the project's own sections. */
 function ensureGuideAfterRun(){
-  const parsed=(typeof parseSlides==="function")? parseSlides(String(S.pres||"")).length : 0;
+  const parsed=(typeof parseSlides==="function")? parseSlides(withTeamNames(String(S.pres||""))).length : 0;
   if(parsed>=3 && !S.presBuilt) return;
   if(parsed>=3) return;
   S.pres=guideFromSections();
@@ -3081,7 +3093,7 @@ function sysPrompt(){
     "7) If a claim is uncertain, drop it rather than state it.",
     "8) Do not use Arabic diacritics, never put a space inside a word, and never write citation numbers or source brackets.",
     "9) When the student has no data table, the results, discussion and conclusion are written as a scaffold: what will be measured, how it will be analysed, and the [field data] gaps in place. Never write that results were observed, recorded or showed anything, and never describe a table or chart as if it were filled with numbers.",
-    "10) In the procedure section write the procedure itself in descriptive form (the resistor is mounted, the current is read on the ammeter), not a chain of “will be” sentences."
+    "10) In the procedure section write the procedure itself in descriptive form (the apparatus is set up in the stated order, each reading is taken the same way), not a chain of “will be” sentences."
   ];
   if(isEnglishProject()) rules.push(enFormatRules());
   return rules.join("\n");
@@ -3111,18 +3123,28 @@ function ctxBlock(){
   const _srcTxt = (typeof officialSrc==="function" ? (officialSrc(S.subject)||"") : "");
   const _isMin = /وزارة التربية/.test(_srcTxt);
   const _isOffDoc = (typeof provOf==="function") && provOf(S.subject)==="official";
+  /* the sentence names the subject's own document: a physics paper used to be attributed to the
+     English projects document because both were marked "official" */
+  const _enDoc=/_isEnSubject/;
+  const _isEnSubj=(typeof isEnglishProject==="function" && isEnglishProject());
+  const _offDocNameAr=_isEnSubj
+    ? "الوثيقة الرسمية لمشروعات اللغة الإنجليزية للصف الثاني (English Projects for Year Two)"
+    : (_srcTxt||"الوثيقة الرسمية للمادة");
+  const _offDocNameEn=_isEnSubj
+    ? "the official English projects document for Year Two (English Projects for Year Two)"
+    : (_srcTxt||"the subject's own official document");
   const offAr = S.topicSource==="official"
     ? (_isMin
         ? "• السؤال المختار من قايمة أسئلة الوزارة التي سلّمتها المدرسة. لا تنسب السؤال للوزارة إلا بهذه الصيغة."
         : (_isOffDoc
-            ? "• السؤال المختار من الوثيقة الرسمية لمشروعات اللغة الإنجليزية للصف الثاني (English Projects for Year Two). دي وثيقة مشروعات رسمية، مش ورقة أسئلة وزارية: انسبه للوثيقة بالاسم ومتقولش عليه سؤال وزاري."
+            ? "• السؤال المختار من "+_offDocNameAr+". دي وثيقة مشروعات رسمية، مش ورقة أسئلة وزارية: انسبه للوثيقة بالاسم ومتقولش عليه سؤال وزاري."
             : "• السؤال المختار من قايمة مشروعات «مجتمع طلاب الجمهورية» (REPUBLIC STUDENTS COMMUNITY)، ودي مش وثيقة وزارة. لا تنسب السؤال للوزارة ولا تصفه كسؤال وزاري، وانسبه للوثيقة دي بالاسم."))
     : "• تنبيه مهم: السؤال الحالي اقتراح من الأداة وليس سؤال الوزارة. لا تصفه ولا تشِر إليه أبداً بأنه سؤال الوزارة، واكتب الأقسام بحيث يسهل استبداله بسؤال الوزارة الرسمي عند وصوله.";
   const offEn = S.topicSource==="official"
     ? (_isMin
         ? "• The question was chosen from the ministry question list handed out by the school. You may attribute it that way."
         : (_isOffDoc
-            ? "• The question was chosen from the official English projects document for Year Two (English Projects for Year Two). That is an official projects document, not a ministry question sheet: never call it a ministry question; attribute it to that document by name."
+            ? ("• The question was chosen from "+_offDocNameEn+". That is an official projects document, not a ministry question sheet: never call it a ministry question; attribute it to that document by name.")
             : "• The question was chosen from the REPUBLIC STUDENTS COMMUNITY project list (جماعة طلاب الجمهورية). That is not a ministry document: never call it a ministry question; attribute it to that community document by name."))
     : "• Important: the current question is a tool suggestion, not a ministry question. Never describe or refer to it as a ministry question, and write the sections so it can be swapped for the official one when it arrives.";
   const subjName=(typeof isEnglishProject==="function" && isEnglishProject())? "English" : subjectLabel();
@@ -3483,8 +3505,10 @@ window.selfCheckBlankState=selfCheckBlankState;
    different project is never treated as this one's: it is listed on the export card and
    regenerated, and "generate all" does not skip it. */
 function projectSig(){
-  const names=(S.members||[]).map(m=>String(m.name||"").trim()).join("|");
-  return [String(S.subject||""),String(S.topic||"").trim(),String(S.school||"").trim(),names].join("\u00a7").toLowerCase();
+  /* the signature is what the generated text depends on. Team names, the school and the teacher are
+     identification fields typed on the cover: changing them changes no research sentence, and a
+     student who types the names after generating was told the whole paper was for another team. */
+  return [String(S.subject||""),String(S.topic||"").trim(),String(S.mainQuestion||"").trim()].join("\u00a7").toLowerCase();
 }
 function stampProject(){ S.genSig=projectSig() }
 function projectStale(){ return !!(S.genSig && S.genSig!==projectSig()) }
@@ -5054,7 +5078,7 @@ function deckPlan(){
   /* idempotent: fills only blank speaker lines, so a guide that arrived without them is fixed
      before the deck or the printed sheet reads it */
   try{ stampSpeakers() }catch(e){}
-  const guide=(typeof parseSlides==="function")? parseSlides(String(S.pres||"")) : [];
+  const guide=(typeof parseSlides==="function")? parseSlides(withTeamNames(String(S.pres||""))) : [];
   const team=(S.members||[]).map(m=>m.name).filter(Boolean);
   const secNames = ar ? ["التعريف والسؤال","المنهجية والأدلة","النتائج","التحليل والخلاصة","التوصيات"]
                       : ["Framing and question","Method and evidence","Findings","Analysis and conclusion","Recommendations"];
