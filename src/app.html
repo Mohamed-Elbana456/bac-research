@@ -4617,7 +4617,15 @@ function individualJob(idxs){
       indices.forEach((idx,k)=>{
         if(!S.individual[idx]) S.individual[idx]={name:S.members[idx].name,role:ar?S.members[idx].role:S.members[idx].roleEn,text:"",state:"empty"};
         let body=got[idx];
-        if(!body && loose && indices.length===1){ const ks=Object.keys(loose).filter(x=>x!=="__raw"); body=ks.length?loose[ks[0]]:loose.__raw }
+        if(loose && indices.length===1){
+          /* one student was asked for, so the whole reply is that student's research. Taking the
+             first key of the split kept only the words under the model's own first heading and threw
+             away everything after its first subheading: a 1,400-character research arrived as a
+             30-word fragment, went under the floor, and the end-of-run sweep then emptied it. That
+             is how the same student's part kept going missing. */
+          const whole=String(text||"").replace(/^\s*#{1,6}[^\n]*\n+/,"").trim();
+          if(!body || wordCount(whole)>wordCount(body)) body=whole||body;
+        }
         /* one student asked for and the reply carries no heading at all: the whole reply is that
            student's research, and dropping it left the section empty */
         if(!body && indices.length===1 && !/بحث الطالب|Student section/.test(String(text||""))){ body=String(text||"").trim() }
