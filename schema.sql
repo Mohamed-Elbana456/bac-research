@@ -89,3 +89,5 @@ CREATE TABLE IF NOT EXISTS errors (
 );
 CREATE INDEX IF NOT EXISTS errors_ts ON errors(ts);
 CREATE INDEX IF NOT EXISTS errors_route ON errors(route, message);
+
+ALTER TABLE errors ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'server';

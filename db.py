@@ -50,6 +50,10 @@ class Db:
         with self._lock:
             cur = self._conn.cursor()
             for statement in [s.strip() for s in script.split(";") if s.strip()]:
+                # a table that predates a column keeps its old shape, so schema.sql carries
+                # ALTER ... ADD COLUMN IF NOT EXISTS lines; SQLite has no IF NOT EXISTS there
+                if not self.is_pg and statement.upper().startswith("ALTER TABLE"):
+                    continue
                 cur.execute(statement)
             if not self.is_pg:
                 self._conn.commit()
@@ -62,32 +66,52 @@ class Db:
             out.append(dict(row))
         return out
 
+    def _run(self, fn):
+        """Run a statement, and if the connection was closed under us, reconnect once.
+
+        Neon suspends an idle compute and the next statement on the old connection raises
+        "the connection is closed". A student signing up at that moment used to get a 500;
+        the retry belongs here, under every statement, not in the callers that remember.
+        """
+        try:
+            return fn()
+        except Exception as exc:  # noqa: BLE001
+            text = str(exc).lower()
+            if not self.is_pg or ("closed" not in text and "ssl" not in text and "server closed" not in text):
+                raise
+            self.reconnect()
+            return fn()
+
     def query(self, sql, args=()):
-        with self._lock:
-            cur = self._conn.cursor()
-            try:
-                cur.execute(self._sql(sql), args)
-                rows = self._rows(cur)
-                if not self.is_pg:
-                    self._conn.commit()
-                return rows
-            finally:
-                cur.close()
+        def run():
+            with self._lock:
+                cur = self._conn.cursor()
+                try:
+                    cur.execute(self._sql(sql), args)
+                    rows = self._rows(cur)
+                    if not self.is_pg:
+                        self._conn.commit()
+                    return rows
+                finally:
+                    cur.close()
+        return self._run(run)
 
     def one(self, sql, args=()):
         rows = self.query(sql, args)
         return rows[0] if rows else None
 
     def exec(self, sql, args=()):
-        with self._lock:
-            cur = self._conn.cursor()
-            try:
-                cur.execute(self._sql(sql), args)
-                if not self.is_pg:
-                    self._conn.commit()
-                return cur.rowcount
-            finally:
-                cur.close()
+        def run():
+            with self._lock:
+                cur = self._conn.cursor()
+                try:
+                    cur.execute(self._sql(sql), args)
+                    if not self.is_pg:
+                        self._conn.commit()
+                    return cur.rowcount
+                finally:
+                    cur.close()
+        return self._run(run)
 
     def retry(self, fn, tries=3, pause=1.0):
         """A sleeping free instance drops idle Postgres connections; one retry
