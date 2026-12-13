@@ -25,7 +25,20 @@ input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-ra
 .muted{color:var(--muted);font-size:13px}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:14px}
-@media (max-width:640px){ main{padding:12px} .card{padding:12px} header{padding:12px 14px} table{font-size:12.5px;min-width:520px} }
+@media (max-width:640px){
+  main{padding:12px} .card{padding:12px} header{padding:12px 14px}
+  table{font-size:12.5px;min-width:0}
+  /* the columns that are not the point on a phone: keep the student, the state and the
+     two buttons, so فتح and حظر are on screen without a sideways scroll */
+  table th:nth-child(2), table td:nth-child(2),
+  table th:nth-child(4), table td:nth-child(4),
+  table th:nth-child(5), table td:nth-child(5),
+  table th:nth-child(6), table td:nth-child(6),
+  table th:nth-child(7), table td:nth-child(7),
+  table th:nth-child(8), table td:nth-child(8){display:none}
+  .acts{gap:4px}
+  .btn.sm{padding:6px 9px}
+}
 th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
 th{font-size:12px;color:var(--muted);font-weight:600}
 tr.row{cursor:pointer}
@@ -219,7 +232,7 @@ tr.row:hover{background:#faf8f2}
       students.forEach(function(s){ totals.projects += s.projects; totals.done += s.sections_done; totals.total += s.sections_total; totals.today += s.calls_today });
       $("#stats").innerHTML = [
         ["طلاب", totals.students], ["مشاريع", totals.projects],
-        ["أقسام مكتملة", totals.done + (totals.total ? " / " + totals.total : "")],
+        ["أقسام مكتملة", totals.done + (totals.total ? " من " + totals.total : "")],
         ["استدعاءات النهاردة", totals.today], ["السقف الافتراضي/يوم", j.cap || "—"]
       ].map(function(pair){ return '<div class="stat"><b>' + esc(pair[1]) + '</b><span class="muted">' + esc(pair[0]) + '</span></div>' }).join("");
       $("#generatedAt").textContent = "اليوم (UTC): " + (j.today || "") + " — آخر تحديث " + new Date().toLocaleTimeString("ar-EG");
@@ -268,6 +281,15 @@ tr.row:hover{background:#faf8f2}
       $("#settingsForm").innerHTML = FIELDS.map(function(f){
         var key = f[0], label = f[1], kind = f[2], cur = SETTINGS[key];
         var limits = (j.limits || {})[key] || [];
+        if(key === "daily_cap_default"){
+          var shown = (cur === 0 || cur === "0")
+            ? ("افتراضي — " + (j.env_cap || 200) + " (من إعداد البيئة)")
+            : cur;
+          return '<div style="margin:12px 0"><label for="set_' + key + '">' + esc(label) + '</label>' +
+            '<div class="setrow"><input id="set_' + key + '" type="number" value="' + esc(cur) + '"' +
+              (limits.length ? ' min="' + limits[0] + '" max="' + limits[1] + '"' : '') + '>' +
+            '<span class="cur">الحالي: ' + esc(shown) + '</span></div></div>';
+        }
         if(kind === "mode"){
           var modes = [["open", "مفتوح للجميع"], ["code", "بكود دعوة بس"], ["closed", "مقفول تمامًا"]];
           return '<div style="margin:12px 0"><label for="set_' + key + '">' + esc(label) + '</label>' +

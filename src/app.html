@@ -1850,7 +1850,7 @@ async function showProjects(){
       const pr=p.progress||{};
       return '<div class="projrow" data-pid="'+esc(p.id)+'">'
         + '<div class="t"><b>'+esc(p.name||p.topic||"بدون اسم")+'</b>'
-        + '<span>'+esc(p.subject||"")+(p.subject?" · ":"")+esc(pr.sections_done||0)+'/'+esc(pr.sections_total||0)+' أقسام</span></div>'
+        + '<span>'+esc(p.subject||"")+(p.subject?" · ":"")+esc(pr.sections_done||0)+'/'+esc(pr.sections_total||0)+' قسم</span></div>'
         + '<button class="x" data-del="'+esc(p.id)+'" title="حذف">✕</button></div>';
     }).join("");
   }catch(e){
@@ -1965,8 +1965,10 @@ document.addEventListener("click", function(e){
 document.addEventListener("DOMContentLoaded", function(){
   const gate=document.getElementById("authGate");
   if(!gate) return;
-  const go=document.getElementById("authGo"), swap=document.getElementById("authSwap");
-  if(go) go.onclick=authSubmit;
+  /* named goBtn on purpose: `go` is the wizard's step function, and shadowing it here
+     made the new-project handler call an element and throw "go is not a function" */
+  const goBtn=document.getElementById("authGo"), swap=document.getElementById("authSwap");
+  if(goBtn) goBtn.onclick=authSubmit;
   if(swap) swap.onclick=function(){ authMode(!window.__authSignup) };
   const pass=document.getElementById("authPass");
   if(pass) pass.addEventListener("keydown", function(ev){ if(ev.key==="Enter") authSubmit() });
