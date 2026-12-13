@@ -1870,6 +1870,7 @@ async function openProject(id){
   const r = await API.open(id);
   SESSION.projectId=id; SESSION.version=r.project.version||1;
   try{ S = normalizeState(r.project.state||{}) }catch(e){}
+  S.started=true; if(!S.step) S.step=1;
   try{ localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem("munjez.lastProject", id) }catch(e){}
   document.getElementById("projGate").hidden=true;
   LANG=S.lang||LANG||"ar";
@@ -1978,6 +1979,7 @@ document.addEventListener("DOMContentLoaded", function(){
       const r=await API.create("مشروع جديد");
       SESSION.projectId=r.project.id; SESSION.version=r.project.version||1;
       S=normalizeState({});
+      S.started=true; S.step=1;
       try{ localStorage.setItem(KEY, JSON.stringify(S)) }catch(e){}
       document.getElementById("projGate").hidden=true;
       syncSections(); refreshAll(); go(1); buildPrintDoc();
