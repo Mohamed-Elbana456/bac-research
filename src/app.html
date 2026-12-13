@@ -2854,12 +2854,12 @@ const Q = {
             job.__foreign=(job.__foreign||[]).concat([String((out&&out.provider)||p.id)]);
             job.__foreignTries=(job.__foreignTries||0)+1;
             if(job.__foreignTries<=2){ job.state="wait"; job.partial=""; paintQueue(); await new Promise(r=>setTimeout(r,1200)); break }
-            job.state="bad"; Q.__fail(); paintQueue(); this.doneAt.push(Date.now()); break;
+            job.state="bad"; job.reason="foreign"; Q.__fail(); markJobFailed(job,"foreign"); paintQueue(); this.doneAt.push(Date.now()); break;
           }
           if(!_reply.trim()){
             job.__emptyTries=(job.__emptyTries||0)+1;
             if(job.__emptyTries<=2){ job.state="wait"; job.partial=""; paintQueue(); await new Promise(r=>setTimeout(r,1200)); break }
-            job.state="bad"; Q.__fail(); paintQueue(); this.doneAt.push(Date.now()); break;
+            job.state="bad"; job.reason="empty"; Q.__fail(); markJobFailed(job,"empty"); paintQueue(); this.doneAt.push(Date.now()); break;
           }
           /* minimum-content guard, per call: a section that comes back as a stub is a failed call,
              not a success, even when the request returned 200. Under the floor it is retried on the
@@ -2876,7 +2876,7 @@ const Q = {
             }
             if((job.ids||[]).some(isCorePart)){
               /* a core part that came back short is a failed call, not something to fill in locally */
-              job.state="bad"; Q.__fail(); paintQueue(); this.doneAt.push(Date.now()); break;
+              job.state="bad"; job.reason="short"; Q.__fail(); markJobFailed(job,"short"); paintQueue(); this.doneAt.push(Date.now()); break;
             }
             job.state="ok"; Q.__ok(); job.lane=(out.provider||p.id)+":rebuilt";
             rebuildShortJob(job);
@@ -2954,7 +2954,8 @@ const Q = {
             await new Promise(r=>setTimeout(r,4000));
             break;
           }
-          job.state="bad"; Q.__fail(); job.error=e; paintQueue();
+          job.state="bad"; job.reason="network"; Q.__fail(); job.error=e;
+          markJobFailed(job,"network",(e&&(e.message||e.code))||""); paintQueue();
           break;
         }
       }
@@ -3900,6 +3901,35 @@ function auditBox(batchId){
            : '<div><b style="font-size:12.5px">'+t("fixed")+':</b></div>'+mdToHtml(a.changes))+
     '</div>';
 }
+/* A failed section says why, in the student's own language. "Failed" alone leaves a student with
+   nothing to do and no way to tell a cap from a key problem from a reply that was simply too short. */
+function failReasonText(reason,detail){
+  const ar=(typeof paperAr==="function")? paperAr() : LANG==="ar";
+  const d=String(detail||"").trim();
+  const cap=/cap|limit|quota|429/i.test(d);
+  const key=/key|provider|401|403|503|502/i.test(d);
+  const short=/short|floor|length|words/i.test(d);
+  if(reason==="empty") return ar?"الخدمة رجّعت رد فاضي. اضغط «ولّد القسم ده» تاني.":"The service returned an empty reply. Press Generate this section again.";
+  if(reason==="short") return ar?"الرد كان أقصر من الطول المطلوب للقسم، فما اتقبلش. اضغط «ولّد القسم ده» تاني.":"The reply was shorter than this section needs, so it was not accepted. Press Generate this section again.";
+  if(reason==="foreign") return ar?"الرد جه بلغة تانية غير لغة البحث، فما اتقبلش. اضغط «ولّد القسم ده» تاني.":"The reply came back in a different language from the paper, so it was not accepted. Press Generate this section again.";
+  if(reason==="network"){
+    if(cap) return ar?"وصلت لحد الاستخدام اليومي لحسابك. القسم ده يتحاول تاني بكرة، أو اكتبه بنفسك.":"Your account has reached its daily limit. This section can be generated again tomorrow, or you can write it yourself.";
+    if(key) return ar?"خدمة التوليد مش متاحة دلوقتي (مشكلة في مزوّد الخدمة). جرّب تاني بعد شوية.":"The generation service is not available right now (a provider problem). Try again in a little while.";
+    return ar?("مشكلة في الاتصال بالخدمة"+(d?" ("+d.slice(0,80)+")":"")+". جرّب تاني."):("The generation service could not be reached"+(d?" ("+d.slice(0,80)+")":"")+". Try again.");
+  }
+  return ar?"القسم ما اتكتبش. جرّب تاني.":"This section was not written. Try again.";
+}
+function markJobFailed(job,reason,detail){
+  const ids=(job&&job.ids)||[];
+  let touched=false;
+  ids.forEach(function(id){
+    const cur=S.sections[id]||{};
+    if(cur.text&&String(cur.text).trim()) return;      /* written text is never thrown away */
+    S.sections[id]=Object.assign({},cur,{state:"err",why:reason||"unknown",whyDetail:String(detail||"").slice(0,200)});
+    touched=true;
+  });
+  if(touched){ try{ save(true) }catch(e){} try{ renderSections() }catch(e){} }
+}
 function renderSections(){
   const ar=LANG==="ar";
   const box=$("#secList");
@@ -3922,6 +3952,7 @@ function renderSections(){
           '<button class="btn tiny ghost" data-act="expand" data-id="'+s.id+'">+ '+t("expand")+'</button>'
         : '')+
       '</div>';
+    const why=(st.state==="err"&&st.why)? '<div class="sec-why" data-why="'+s.id+'" style="font-size:12.5px;line-height:1.7;color:#8a3b2e;margin:2px 0 8px">'+esc(failReasonText(st.why,st.whyDetail))+'</div>' : "";
     const body = filled
       ? '<div class="sec-b" contenteditable="true" data-body="'+s.id+'">'+esc(st.text)+'</div>'+'<div class="sec-f">'+chips(s.id,st)+'</div>'
       : '<div class="sec-empty"><p>'+(ar
@@ -3930,7 +3961,7 @@ function renderSections(){
           +'</p><div class="row" style="gap:8px"><button class="btn gold" data-act="regen" data-id="'+s.id+'">'+t("genOne")+'</button>'+
             '<button class="lnk" data-write="'+s.id+'">'+(ar?"أو اكتبه بنفسك":"or write it yourself")+'</button></div></div>';
     return (isFirst?auditBox(batch.id):"")+
-      '<div class="sec" data-sec="'+s.id+'">'+head+body+'</div>';
+      '<div class="sec" data-sec="'+s.id+'">'+head+why+body+'</div>';
   }).join("") + refsCard() + individualHtml();
   (S.individual||[]).forEach(m=>{ all++; if(m.text&&m.text.trim()) done++ });
   /* the panel used to add up the shared sections only, so it disagreed with the progress strip
