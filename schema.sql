@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS students (
   pass_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
   last_login_at TEXT,
-  status TEXT NOT NULL DEFAULT 'active'
+  status TEXT NOT NULL DEFAULT 'active',
+  daily_cap INTEGER
 );
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
@@ -91,3 +92,23 @@ CREATE INDEX IF NOT EXISTS errors_ts ON errors(ts);
 CREATE INDEX IF NOT EXISTS errors_route ON errors(route, message);
 
 ALTER TABLE errors ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'server';
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT,
+  updated_at TEXT,
+  updated_by TEXT
+);
+CREATE TABLE IF NOT EXISTS admin_actions (
+  id TEXT PRIMARY KEY,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT,
+  before_value TEXT,
+  after_value TEXT,
+  ip TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS admin_actions_ts ON admin_actions(created_at);
+
+ALTER TABLE students ADD COLUMN IF NOT EXISTS daily_cap INTEGER;

@@ -26,6 +26,7 @@ import admin as admin_views
 import auth
 import errlog
 import projects
+import settings as settings_mod
 from config import Config
 from db import Db
 from pool import Busy, Pool
@@ -82,6 +83,19 @@ def json_response(handler, status, payload):
     handler.wfile.write(body)
 
 
+def download_response(handler, filename, payload, content_type="application/json; charset=utf-8"):
+    """A file the owner asked for, with the browser told to save it."""
+    if not isinstance(payload, (bytes, bytearray)):
+        payload = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+    handler.send_response(200)
+    handler.send_header("Content-Type", content_type)
+    handler.send_header("Content-Length", str(len(payload)))
+    handler.send_header("Content-Disposition", 'attachment; filename="%s"' % filename)
+    handler.send_header("Cache-Control", "no-store")
+    handler.end_headers()
+    handler.wfile.write(payload)
+
+
 def cors_headers(handler):
     origin = handler.headers.get("Origin", "")
     if origin and (origin in CONFIG.origins or "*" in CONFIG.origins):
@@ -99,7 +113,7 @@ def session_of(handler):
     if not token:
         return None
     hashed = auth.token_hash(token, CONFIG.pepper)
-    row = DB.one("SELECT s.id AS session_id, s.student_id, s.expires_at, st.email, st.status "
+    row = DB.one("SELECT s.id AS session_id, s.student_id, s.expires_at, st.email, st.status, st.daily_cap "
                  "FROM sessions s JOIN students st ON st.id = s.student_id WHERE s.token_hash = ?", (hashed,))
     if not row:
         return None
@@ -182,6 +196,9 @@ def handle_signup(handler):
     body = read_json(handler)
     if rate_limited("signup:" + _client_ip(handler), 5, 3600):
         return rate_response(handler, 600)
+    if not settings_mod.get(DB, "signups_open"):
+        return json_response(handler, 403, {"error": "التسجيل مقفول دلوقتي - جرّب تاني بعدين",
+                                            "code": "signups_closed"})
     email = auth.normalise_email(body.get("email"))
     password = as_text(body.get("password"))
     if not EMAIL_RE.match(email):
@@ -357,9 +374,10 @@ def handle_generate(handler):
     max_tokens = max(64, min(max_tokens, 8000))
     student_id = session["student_id"]
     used = calls_today(student_id)
-    if used >= CONFIG.daily_calls:
+    cap = settings_mod.cap_for(DB, session, CONFIG.daily_calls)
+    if cap and used >= cap:
         return json_response(handler, 429, {"error": "daily cap reached", "code": "daily_cap",
-                                            "retry_after": 3600, "cap": CONFIG.daily_calls})
+                                            "retry_after": 3600, "cap": cap})
     if not POOL.keys:
         return json_response(handler, 503, {"error": "no provider keys configured", "code": "no_keys",
                                             "retry_after": 60})
@@ -396,6 +414,20 @@ def handle_generate(handler):
                                  "elapsed_ms": int((time.time() - started) * 1000)})
 
 
+def handle_public_settings(handler):
+    """The numbers the page needs to aim at: not secrets, and read on every load
+    so an owner change reaches the next run without a redeploy."""
+    values = settings_mod.all_values(DB)
+    json_response(handler, 200, {
+        "signups_open": values["signups_open"],
+        "words_min": values["words_min"], "words_max": values["words_max"],
+        "words_target": values["words_target"],
+        "sheets_min": values["sheets_min"], "sheets_max": values["sheets_max"],
+        "section_words": values["section_words"], "run_max_parts": values["run_max_parts"],
+        "daily_cap": settings_mod.cap_for(DB, None, CONFIG.daily_calls),
+    })
+
+
 def handle_health(handler):
     db_ok = True
     try:
@@ -405,21 +437,58 @@ def handle_health(handler):
     json_response(handler, 200, {
         "ok": db_ok, "uptime_s": int(time.time() - STARTED), "db": db_ok,
         "keys": POOL.snapshot(), "queue": QUEUE.snapshot(),
-        "owner": CONFIG.owner_email, "daily_cap": CONFIG.daily_calls,
+        "owner": CONFIG.owner_email,
+        "daily_cap": settings_mod.cap_for(DB, None, CONFIG.daily_calls),
         "storage": "postgres" if DB.is_pg else "sqlite",
     })
 
 
-def handle_admin(handler, parts, query):
+def handle_admin(handler, parts, query, method="GET"):
+    """Owner only, both directions.
+
+    require_owner answers 401 without a session and 403 for a student token, so
+    nothing under /api/admin is reachable with a student's session, whatever the
+    route. Every write here also leaves an audit row.
+    """
     session = require_owner(handler)
     if not session:
         return
+    actor = session["email"]
+    if method == "GET":
+        return _admin_get(handler, parts, query)
+    return _admin_post(handler, parts, actor, _client_ip(handler))
+
+
+def _admin_get(handler, parts, query):
     if parts == ["overview"]:
-        return json_response(handler, 200, admin_views.overview(DB, CONFIG.owner_email, CONFIG.daily_calls))
+        return json_response(handler, 200, admin_views.overview(
+            DB, CONFIG.owner_email, settings_mod.cap_for(DB, None, CONFIG.daily_calls)))
+    if parts == ["settings"]:
+        return json_response(handler, 200, {
+            "settings": settings_mod.all_values(DB),
+            "defaults": settings_mod.DEFAULTS,
+            "limits": {k: list(v) for k, v in settings_mod.LIMITS.items()},
+            "env_cap": CONFIG.daily_calls,
+        })
+    if parts == ["actions"]:
+        limit = as_int((query.get("limit") or ["200"])[0], 200)
+        return json_response(handler, 200, {"actions": admin_views.actions(DB, max(1, min(limit, 2000)))})
+    if parts == ["export"]:
+        with_assets = (query.get("assets") or ["0"])[0] in ("1", "true", "yes")
+        payload = admin_views.export_all(DB, include_assets=with_assets)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
+        return download_response(handler, "munjez-export-%s.json" % stamp, payload)
     if parts and parts[0] == "students" and len(parts) > 1:
         detail = admin_views.student_detail(DB, parts[1])
         if not detail:
             return json_response(handler, 404, {"error": "no such student"})
+        detail["cap"] = settings_mod.cap_for(DB, detail["student"], CONFIG.daily_calls)
+        detail["cap_default"] = settings_mod.cap_for(DB, None, CONFIG.daily_calls)
+        return json_response(handler, 200, detail)
+    if parts and parts[0] == "projects" and len(parts) > 1:
+        detail = admin_views.project_detail(DB, parts[1])
+        if not detail:
+            return json_response(handler, 404, {"error": "no such project"})
         return json_response(handler, 200, detail)
     if parts == ["errors"]:
         return json_response(handler, 200, errlog.summary(DB, limit=50))
@@ -427,7 +496,96 @@ def handle_admin(handler, parts, query):
         day = (query.get("day") or [datetime.now(timezone.utc).strftime("%Y-%m-%d")])[0]
         rows = DB.query("SELECT s.email, u.day, u.provider, u.calls, u.tokens FROM usage u "
                         "JOIN students s ON s.id = u.student_id WHERE u.day = ? ORDER BY u.calls DESC", (day,))
-        return json_response(handler, 200, {"day": day, "rows": rows, "cap": CONFIG.daily_calls})
+        return json_response(handler, 200, {"day": day, "rows": rows,
+                                            "cap": settings_mod.cap_for(DB, None, CONFIG.daily_calls)})
+    return json_response(handler, 404, {"error": "unknown admin route"})
+
+
+def _admin_post(handler, parts, actor, ip):
+    body = read_json(handler)
+
+    if parts == ["settings"]:
+        patch = body.get("patch") if isinstance(body.get("patch"), dict) else body
+        changes, errors = settings_mod.set_many(DB, patch, actor, auth.iso())
+        for key, before, after in changes:
+            admin_views.log_action(DB, actor, "setting:" + key, key, before, after, ip)
+        return json_response(handler, 200 if not errors else 400, {
+            "settings": settings_mod.all_values(DB), "changes": [list(c) for c in changes], "errors": errors})
+
+    if len(parts) == 3 and parts[0] == "students":
+        student_id, action = parts[1], parts[2]
+        row = DB.one("SELECT id, email, status, daily_cap FROM students WHERE id = ?", (student_id,))
+        if not row:
+            return json_response(handler, 404, {"error": "no such student"})
+
+        if action == "password":
+            given = as_text(body.get("password"))
+            password = given or auth.new_password()
+            if len(password) < 8:
+                return json_response(handler, 400, {"error": "the password needs at least 8 characters",
+                                                    "code": "weak_password"})
+            if len(password) > 200:
+                return json_response(handler, 400, {"error": "that password is too long", "code": "weak_password"})
+            admin_views.reset_password(DB, student_id, auth.hash_password(password))
+            admin_views.log_action(DB, actor, "student:password", row["email"], "old password",
+                                   "new password set", ip)
+            # shown once, to the owner, and never stored in clear anywhere
+            return json_response(handler, 200, {"ok": True, "email": row["email"], "password": password,
+                                                "generated": not bool(given),
+                                                "sessions_cleared": True})
+
+        if action == "status":
+            status = as_text(body.get("status"))
+            if status not in ("active", "blocked"):
+                return json_response(handler, 400, {"error": "status must be active or blocked",
+                                                    "code": "bad_status"})
+            admin_views.set_student_status(DB, student_id, status)
+            admin_views.log_action(DB, actor, "student:status", row["email"], row.get("status") or "active",
+                                   status, ip)
+            return json_response(handler, 200, {"ok": True, "status": status})
+
+        if action == "cap":
+            raw = body.get("cap")
+            if raw in (None, "", "default"):
+                admin_views.set_student_cap(DB, student_id, None)
+                admin_views.log_action(DB, actor, "student:cap", row["email"],
+                                       row.get("daily_cap") or "default",
+                                       "default (%d)" % settings_mod.cap_for(DB, None, CONFIG.daily_calls), ip)
+                return json_response(handler, 200, {"ok": True, "cap": None})
+            cap = as_int(raw, -1)
+            if cap < 1 or cap > 5000:
+                return json_response(handler, 400, {"error": "the cap must be between 1 and 5000",
+                                                    "code": "bad_cap"})
+            admin_views.set_student_cap(DB, student_id, cap)
+            admin_views.log_action(DB, actor, "student:cap", row["email"],
+                                   row.get("daily_cap") or "default", cap, ip)
+            return json_response(handler, 200, {"ok": True, "cap": cap})
+
+        if action == "delete":
+            # two explicit confirms: the email typed in the panel, and the owner's session
+            confirm = auth.normalise_email(body.get("confirm_email"))
+            if confirm != (row["email"] or "").lower():
+                return json_response(handler, 400, {"error": "type the student's email to confirm the delete",
+                                                    "code": "confirm_required"})
+            if (row["email"] or "").lower() == CONFIG.owner_email:
+                return json_response(handler, 400, {"error": "this is the owner account, it cannot be deleted",
+                                                    "code": "cannot_delete_owner"})
+            removed = admin_views.delete_student(DB, student_id)
+            admin_views.log_action(DB, actor, "student:delete", row["email"], "account + projects", "deleted", ip)
+            return json_response(handler, 200, {"ok": True, "deleted": bool(removed), "email": row["email"]})
+
+        return json_response(handler, 404, {"error": "unknown student action"})
+
+    if len(parts) == 3 and parts[0] == "projects" and parts[2] == "delete":
+        if body.get("confirm") is not True:
+            return json_response(handler, 400, {"error": "confirm the delete first", "code": "confirm_required"})
+        removed = admin_views.delete_project(DB, parts[1])
+        if not removed:
+            return json_response(handler, 404, {"error": "no such project"})
+        admin_views.log_action(DB, actor, "project:delete", removed["id"],
+                               removed.get("name") or "(no name)", "deleted", ip)
+        return json_response(handler, 200, {"ok": True})
+
     return json_response(handler, 404, {"error": "unknown admin route"})
 
 
@@ -467,6 +625,8 @@ class Handler(BaseHTTPRequestHandler):
 
             if parts == ["health"] and method == "GET":
                 return handle_health(self)
+            if parts == ["settings"] and method == "GET":
+                return handle_public_settings(self)
             if parts == ["signup"] and method == "POST":
                 return handle_signup(self)
             if parts == ["login"] and method == "POST":
@@ -489,8 +649,8 @@ class Handler(BaseHTTPRequestHandler):
                 project_id = parts[1]
                 sub = parts[2] if len(parts) > 2 else None
                 return handle_project(self, project_id, method, sub)
-            if parts and parts[0] == "admin" and method == "GET":
-                return handle_admin(self, parts[1:], query)
+            if parts and parts[0] == "admin" and method in ("GET", "POST"):
+                return handle_admin(self, parts[1:], query, method)
             return json_response(self, 404, {"error": "not found"})
         except ValueError as err:
             return json_response(self, 400, {"error": str(err)[:200]})

@@ -17,7 +17,7 @@ def _rows(db, sql, args=()):
 
 
 def overview(db, owner_email, daily_cap=0):
-    students = _rows(db, "SELECT id, email, created_at, last_login_at, status FROM students ORDER BY created_at DESC")
+    students = _rows(db, "SELECT id, email, created_at, last_login_at, status, daily_cap FROM students ORDER BY created_at DESC")
     projects = _rows(db, "SELECT id, student_id, name, subject, topic, updated_at, state FROM projects WHERE deleted = 0")
     usage = _rows(db, "SELECT student_id, day, SUM(calls) AS calls, SUM(tokens) AS tokens FROM usage GROUP BY student_id, day")
     exports = _rows(db, "SELECT student_id, kind, created_at FROM exports")
@@ -64,6 +64,8 @@ def overview(db, owner_email, daily_cap=0):
             "calls_today": usage_today.get(student["id"], 0),
             "calls_total": usage_total.get(student["id"], 0),
             "stuck": bool(stats["projects"]) and pct < 100 and stats["last"] and _stale(stats["last"], hours=6),
+            "status": student.get("status") or "active",
+            "cap": student.get("daily_cap"),
         })
     return {"students": out, "today": today, "owner": owner_email, "cap": daily_cap}
 
@@ -77,7 +79,7 @@ def _stale(stamp, hours=6):
 
 
 def student_detail(db, student_id):
-    student = db.one("SELECT id, email, created_at, last_login_at, status FROM students WHERE id = ?", (student_id,))
+    student = db.one("SELECT id, email, created_at, last_login_at, status, daily_cap FROM students WHERE id = ?", (student_id,))
     if not student:
         return None
     projects = _rows(db, "SELECT id, name, subject, topic, updated_at, created_at, state, version "
@@ -104,3 +106,146 @@ def student_detail(db, student_id):
                          "progress": progress_of(project.get("state")), "sections": rows})
     return {"student": student, "projects": projects, "sections": sections,
             "exports": exports, "events": events, "usage": usage}
+
+
+# ---------------------------------------------------------------- actions
+def log_action(db, actor, action, target="", before=None, after=None, ip=""):
+    """Every admin change lands here: who, what, from what to what, when."""
+    import os
+    try:
+        db.exec("INSERT INTO admin_actions (id, actor, action, target, before_value, after_value, ip, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                ("aa" + os.urandom(9).hex(), actor or "", action, (target or "")[:200],
+                 _flat(before), _flat(after), (ip or "")[:80], _now()))
+    except Exception:
+        # the log must never be the reason an owner action fails
+        pass
+
+
+def _flat(value):
+    if value is None:
+        return ""
+    text = str(value)
+    return text[:8000]
+
+
+def _now():
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def actions(db, limit=200):
+    return _rows(db, "SELECT id, actor, action, target, before_value, after_value, ip, created_at "
+                     "FROM admin_actions ORDER BY created_at DESC LIMIT ?", (int(limit),))
+
+
+def project_detail(db, project_id):
+    import json
+    row = db.one("SELECT id, student_id, name, subject, topic, state, version, created_at, updated_at, deleted "
+                 "FROM projects WHERE id = ?", (project_id,))
+    if not row:
+        return None
+    try:
+        state = json.loads(row.get("state") or "{}")
+    except Exception:
+        state = {}
+    student = db.one("SELECT id, email FROM students WHERE id = ?", (row["student_id"],)) or {}
+    assets = _rows(db, "SELECT id, mime, created_at FROM project_assets WHERE project_id = ?", (project_id,))
+    project = {k: v for k, v in row.items() if k != "state"}
+    project["progress"] = progress_of(row.get("state"))
+    return {"project": project, "student": student, "state": state, "assets": assets}
+
+
+def delete_project(db, project_id):
+    """Hidden from the student, not erased: a mistake here stays recoverable."""
+    row = db.one("SELECT id, student_id, name FROM projects WHERE id = ? AND deleted = 0", (project_id,))
+    if not row:
+        return None
+    db.exec("UPDATE projects SET deleted = 1, updated_at = ? WHERE id = ?", (_now(), project_id))
+    return row
+
+
+def set_student_status(db, student_id, status):
+    row = db.one("SELECT id, email, status FROM students WHERE id = ?", (student_id,))
+    if not row:
+        return None
+    db.exec("UPDATE students SET status = ? WHERE id = ?", (status, student_id))
+    if status != "active":
+        # a blocked student loses every session at once, not when their token expires
+        db.exec("DELETE FROM sessions WHERE student_id = ?", (student_id,))
+    return row
+
+
+def set_student_cap(db, student_id, cap):
+    row = db.one("SELECT id, email, daily_cap FROM students WHERE id = ?", (student_id,))
+    if not row:
+        return None
+    db.exec("UPDATE students SET daily_cap = ? WHERE id = ?", (cap, student_id))
+    return row
+
+
+def reset_password(db, student_id, new_hash):
+    row = db.one("SELECT id, email FROM students WHERE id = ?", (student_id,))
+    if not row:
+        return None
+    db.exec("UPDATE students SET pass_hash = ? WHERE id = ?", (new_hash, student_id))
+    db.exec("DELETE FROM sessions WHERE student_id = ?", (student_id,))
+    return row
+
+
+def delete_student(db, student_id):
+    """The whole student: account, sessions, projects, photos, events, usage, exports.
+
+    Hard delete, because that is what the owner asked for, and the confirmation
+    step plus the audit row is what makes it safe. The owner's own account is
+    refused by the caller, never here.
+    """
+    row = db.one("SELECT id, email FROM students WHERE id = ?", (student_id,))
+    if not row:
+        return None
+    db.exec("DELETE FROM project_assets WHERE project_id IN (SELECT id FROM projects WHERE student_id = ?)", (student_id,))
+    db.exec("DELETE FROM project_events WHERE student_id = ?", (student_id,))
+    db.exec("DELETE FROM exports WHERE student_id = ?", (student_id,))
+    db.exec("DELETE FROM usage WHERE student_id = ?", (student_id,))
+    db.exec("DELETE FROM sessions WHERE student_id = ?", (student_id,))
+    db.exec("DELETE FROM projects WHERE student_id = ?", (student_id,))
+    db.exec("DELETE FROM students WHERE id = ?", (student_id,))
+    return row
+
+
+def export_all(db, include_assets=False):
+    """Everything, as one JSON-able object: the owner's own backup."""
+    import base64
+    import json
+    students = _rows(db, "SELECT id, email, created_at, last_login_at, status, daily_cap FROM students ORDER BY created_at")
+    projects = _rows(db, "SELECT id, student_id, name, subject, topic, state, version, created_at, updated_at, deleted FROM projects")
+    out_projects = []
+    for project in projects:
+        try:
+            state = json.loads(project.pop("state") or "{}")
+        except Exception:
+            state = {}
+        project["state"] = state
+        out_projects.append(project)
+    assets = []
+    if include_assets:
+        rows = _rows(db, "SELECT id, project_id, mime, bytes, created_at FROM project_assets")
+        for row in rows:
+            raw = row.pop("bytes", None)
+            if isinstance(raw, memoryview):
+                raw = raw.tobytes()
+            row["base64"] = base64.b64encode(raw or b"").decode("ascii")
+            assets.append(row)
+    return {
+        "exported_at": _now(),
+        "students": students,
+        "projects": out_projects,
+        "assets": assets,
+        "assets_included": bool(include_assets),
+        "usage": _rows(db, "SELECT student_id, day, provider, calls, tokens FROM usage ORDER BY day"),
+        "exports": _rows(db, "SELECT id, project_id, student_id, kind, created_at FROM exports ORDER BY created_at"),
+        "project_events": _rows(db, "SELECT id, project_id, student_id, kind, section, provider, ms, ok, detail, created_at "
+                                    "FROM project_events ORDER BY created_at"),
+        "errors": _rows(db, "SELECT id, ts, request_id, route, method, status, message, detail, student_id, source FROM errors ORDER BY ts"),
+        "admin_actions": actions(db, limit=5000),
+    }

@@ -1589,13 +1589,14 @@ function capText(t,max){
   }
   return out.join("\n").trim()||s;
 }
-function indivTarget(){ return (String(S.subject||"")==="الفيزياء")?150:220 }
+function indivTarget(){ return (String(S.subject||"")==="الفيزياء")?Math.round(GEN_CFG.section_words*0.68):GEN_CFG.section_words }
 function wordBudget(){
-  /* 4,600 words fills the ministry page at this typography (12.5pt, 1.9 spacing, 25mm margins)
-     to 17 A4 pages, measured on a generated History project. It sits inside the 3,000-5,000 range
-     the ministry document sets, so the page count is reached with words the student may write. */
-  if(S.level==="long") return {min:5000,max:6500,target:6000};
-  return {min:3000,max:5000,target:3800};
+  /* The window and the aim come from the owner's settings (GEN_CFG), which are read from the
+     backend on load: 4,600 words fills the ministry page at this typography (12.5pt, 1.9 spacing,
+     25mm margins) to 17 A4 pages, measured on a generated History project, and the default aim
+     sits inside the 3,000-5,000 range the ministry document sets. */
+  if(S.level==="long") return {min:Math.max(5000,GEN_CFG.words_min),max:Math.max(6500,GEN_CFG.words_max),target:Math.max(6000,GEN_CFG.words_target)};
+  return {min:GEN_CFG.words_min,max:GEN_CFG.words_max,target:GEN_CFG.words_target};
 }
 /* The ministry range covers the whole research file, so the counter that the guard and the harness
    trust has to count everything that prints: the twelve shared sections, the five individual student
@@ -1701,6 +1702,31 @@ const wc = s => (String(s||"").trim().match(/[\u0600-\u06FF\w\u00C0-\u024F]+/g)|
    ========================================================= */
 window.API_BASE = window.API_BASE || "https://marfa.onrender.com/p/bac-research-d8e4";
 window.BACKEND_GENERATE = window.BACKEND_GENERATE !== false;
+
+/* The owner's numbers, read from the backend on every load: the word target, the printed-sheet
+   window, the length of one part and how many parts one run may queue. They live in the database,
+   so changing one in the panel reaches the next run without a redeploy. */
+const GEN_CFG = {words_min:3000, words_max:5000, words_target:3800, sheets_min:15, sheets_max:17,
+                 section_words:220, run_max_parts:60, signups_open:true, daily_cap:200, loaded:false};
+function loadGenConfig(){
+  return API.req("/api/settings", {timeout:20000}).then(function(j){
+    if(!j) return GEN_CFG;
+    Object.keys(GEN_CFG).forEach(function(k){ if(j[k]!==undefined && j[k]!==null) GEN_CFG[k]=j[k] });
+    GEN_CFG.loaded=true;
+    try{
+      if(typeof L!=="undefined" && L && L.pill3){
+        L.pill3={ar:"<b>"+GEN_CFG.words_min+"–"+GEN_CFG.words_max+"</b> كلمة",
+                 en:"<b>"+GEN_CFG.words_min+"–"+GEN_CFG.words_max+"</b> words"};
+      }
+      if(typeof SRC!=="undefined" && SRC && SRC.format){
+        SRC.format.ar="مواصفات التقرير: "+GEN_CFG.words_min+"–"+GEN_CFG.words_max+" كلمة، "+GEN_CFG.sheets_min+"–"+GEN_CFG.sheets_max+" صفحة، ورق A4";
+        SRC.format.en="Report spec: "+GEN_CFG.words_min+"-"+GEN_CFG.words_max+" words, "+GEN_CFG.sheets_min+"-"+GEN_CFG.sheets_max+" pages, A4";
+      }
+    }catch(e){}
+    return GEN_CFG;
+  }).catch(function(){ return GEN_CFG });
+}
+loadGenConfig();
 
 const API = {
   base(){ return String(window.API_BASE||"").replace(/\/+$/,"") },
@@ -3288,7 +3314,7 @@ function renderKB(){
     '<li>'+(ar?"طالب لوحده في مسار: ينفّذ المشروع فردياً.":"A student alone in a track works solo.")+'</li>'+
     '<li>'+(ar?"استخدام الذكاء الاصطناعي مسموح للوصول لمعلومات موثقة، بلا نسخ مباشر.":"AI use is allowed for documented information, without direct copying.")+'</li></ul></div>');
   h.push('<div class="kb"><h4>'+(ar?"مواصفات التقرير":"Report spec")+' '+srcChip("format")+'</h4><ul>'+
-    '<li>'+(ar?"<b>٣٠٠٠–٥٠٠٠ كلمة</b>، أي <b>١٥–١٦ صفحة</b> على ورق A4.":"<b>3000–5000 words</b>, i.e. <b>15–16 pages</b> on A4.")+'</li>'+
+    '<li>'+(ar?("<b>"+GEN_CFG.words_min+"–"+GEN_CFG.words_max+" كلمة</b>، أي <b>"+GEN_CFG.sheets_min+"–"+GEN_CFG.sheets_max+" صفحة</b> على ورق A4."):("<b>"+GEN_CFG.words_min+"–"+GEN_CFG.words_max+" words</b>, i.e. <b>"+GEN_CFG.sheets_min+"–"+GEN_CFG.sheets_max+" pages</b> on A4."))+'</li>'+
     '<li>'+(ar?"الكتابة بالكمبيوتر مسموحة (Word) وطباعة A4 — مفيش إلزام بالخط اليدوي.":"Typing in Word and printing on A4 is allowed; handwriting is not required.")+'</li>'+
     '<li>'+(ar?"التوزيع المقترح لمجموعة من ٥: غلاف + فهرس + مقدمة + ١٠ صفحات أبحاث فردية + خلاصة + مراجع.":"Suggested split for 5: cover + index + intro + 10 pages of individual work + conclusion + references.")+'</li></ul></div>');
   h.push('<div class="kb"><h4>'+(ar?"مواعيد الجلسات":"Session dates")+' '+srcChip("dates")+'</h4><table class="tbl">'+
@@ -4224,8 +4250,13 @@ function genAll(){
   const todo=BATCHES.filter(batchNeeded);
   const av=!!S.autoVerify;
   if(typeof stampProject==="function") stampProject();
-  todo.forEach(b=>{ Q.push(batchJob(b)); if(av) Q.push(verifyJob(b)) });
-  strays.forEach(s=>{ Q.push(batchJob({ids:[s.id], ar:L(s), en:s.en, solo:true})) });
+  /* The owner's per-run ceiling: parts over the cap stay empty for the next run instead of
+     spending a day's quota in one go. */
+  let runParts=0;
+  const runRoom=(n)=>{ if(runParts+n>GEN_CFG.run_max_parts) return false; runParts+=n; return true };
+  const skipped=[];
+  todo.forEach(b=>{ if(runRoom(b.ids.length)){ Q.push(batchJob(b)); if(av) Q.push(verifyJob(b)) } else skipped.push(b) });
+  strays.forEach(s=>{ if(runRoom(1)) Q.push(batchJob({ids:[s.id], ar:L(s), en:s.en, solo:true})) });
   /* the English format has no five student sections: its five lettered findings answer the five
      guiding questions instead, so nothing individual is queued for that subject */
   if(indivActive()){
@@ -4233,10 +4264,16 @@ function genAll(){
     const need=[]; S.individual.forEach((m,i)=>{ if(!m.text) need.push(i) });
     /* one student per request: two 600-word researches in one reply run past the token cap and come
        back truncated, which then looks like a short research and gets rebuilt for no reason */
-    for(let k=0;k<need.length;k+=1) Q.push(individualJob(need.slice(k,k+1)));
+    for(let k=0;k<need.length;k+=1){ if(!runRoom(1)) break; Q.push(individualJob(need.slice(k,k+1))) }
   }
   if(!S.pres) Q.push(presJob());
   if(!Q.jobs.length){ toast(LANG==="ar"?"كل الأقسام موجودة بالفعل":"Every section already exists"); return }
+  if(skipped.length){
+    /* said out loud, not silently dropped: the student sees why the run stopped short */
+    toast(LANG==="ar"
+      ? ("التشغيلة وصلت لحد "+GEN_CFG.run_max_parts+" جزء — فاضل "+skipped.length+" مجموعة هتتعمل في التشغيلة الجاية. اضغط «ولّد المشروع» تاني بعد ما دي تخلص.")
+      : ("This run reached the "+GEN_CFG.run_max_parts+"-part limit — "+skipped.length+" more will run next time. Press Generate again when this finishes."),9000);
+  }
   const mins=Math.max(1,Math.round(Q.etaMs()/60000));
   toast((LANG==="ar"?"بدأنا: "+Q.jobs.length+" طلب على مسارين مع بعض، حوالي "+mins+" دقيقة. كل قسم يظهر أول ما يخلص."
                 :"Started: "+Q.jobs.length+" requests on two lanes at once, about "+mins+" minute(s). Each section appears as soon as it is ready."),7000);
@@ -5910,10 +5947,10 @@ function exportGuard(){
     const sheets=(typeof printPageCount==="function")? printPageCount() : buildPages().length;
     const words=(typeof printedWords==="function")? printedWords() : reportWords();
     /* only the floor blocks: a paper that came out longer than the window is still the student's own work and must stay exportable, so it is warned about with its real numbers and let through */
-    if(!isEnglishProject() && (sheets>17 || words>5000)){ toast((ar? "تنبيه: الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المدى المتوقع بين ١٥ و١٧ ورقة وبين ٣٠٠٠ و٥٠٠٠ كلمة. التصدير ماشي زي ما هو." : "Note: the printed file is "+sheets+" sheets and "+words+" words; the expected range is 15-17 sheets and 3,000-5,000 words. The export goes ahead."),11000) }
-    if(!isEnglishProject() && (sheets<15 || words<3000)){
-      toast((ar? "الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المطلوب بين ١٥ و١٧ ورقة وبين ٣٠٠٠ و٥٠٠٠ كلمة. ظبّط الطول قبل التصدير."
-              : "The printed file is "+sheets+" sheets and "+words+" words; the range is 15-17 sheets and 3,000-5,000 words. Adjust the length before exporting."),9000);
+    if(!isEnglishProject() && (sheets>GEN_CFG.sheets_max || words>GEN_CFG.words_max)){ toast((ar? "تنبيه: الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المدى المتوقع بين "+GEN_CFG.sheets_min+" و"+GEN_CFG.sheets_max+" ورقة وبين "+GEN_CFG.words_min+" و"+GEN_CFG.words_max+" كلمة. التصدير ماشي زي ما هو." : "Note: the printed file is "+sheets+" sheets and "+words+" words; the expected range is "+GEN_CFG.sheets_min+"-"+GEN_CFG.sheets_max+" sheets and "+GEN_CFG.words_min+"-"+GEN_CFG.words_max+" words. The export goes ahead."),11000) }
+    if(!isEnglishProject() && (sheets<GEN_CFG.sheets_min || words<GEN_CFG.words_min)){
+      toast((ar? "الملف المطبوع "+sheets+" ورقة و"+words+" كلمة — المطلوب بين "+GEN_CFG.sheets_min+" و"+GEN_CFG.sheets_max+" ورقة وبين "+GEN_CFG.words_min+" و"+GEN_CFG.words_max+" كلمة. ظبّط الطول قبل التصدير."
+              : "The printed file is "+sheets+" sheets and "+words+" words; the range is "+GEN_CFG.sheets_min+"-"+GEN_CFG.sheets_max+" sheets and "+GEN_CFG.words_min+"-"+GEN_CFG.words_max+" words. Adjust the length before exporting."),9000);
       return false;
     }
   }catch(e){}
@@ -6123,7 +6160,7 @@ function renderAudit(){
       {ar:"سلامة الاستنتاجات واستنادها إلى الأدلة ومراعاتها لحدود البحث",en:"Conclusions sound and evidence-based, limits stated",ok:secReady(isEnglishProject()?"en_e":"discussion")},
       {ar:"دقة التوصيات وارتباطها بالنتائج وإمكانية الاستفادة منها",en:"Accurate, usable recommendations tied to the results",ok:null}]},
     {ar:"المنتج النهائي",en:"Final product",w:20,items:[
-      {ar:"وضوح التقرير أو المنتج النهائي وتنظيمه والتزامه بالمدة والمواصفات",en:"Clear, organised report meeting the length and spec",ok:(filled===needed&&(isEnglishProject()? (words>=1200&&words<=3200) : (words>=3000&&words<=5000)))},
+      {ar:"وضوح التقرير أو المنتج النهائي وتنظيمه والتزامه بالمدة والمواصفات",en:"Clear, organised report meeting the length and spec",ok:(filled===needed&&(isEnglishProject()? (words>=1200&&words<=3200) : (words>=GEN_CFG.words_min&&words<=GEN_CFG.words_max)))},
       {ar:"سلامة الكتابة الأكاديمية ودقة التعبير والالتزام بلائحة الانضباط وقواعد السلامة واستخدام الذكاء الاصطناعي في الحدود المصرح بها",en:"Academic writing, discipline rules, safety, permitted AI use",ok:null}]},
     {ar:"العرض والتأمل",en:"Presentation and reflection",w:20,items:[
       {ar:"وضوح العرض البصري وتنظيمه وقوة العرض الشفوي وتنظيم العرض وملائمة الوسائط",en:"Clear, well-organised visual and oral presentation",ok:!!S.pres},

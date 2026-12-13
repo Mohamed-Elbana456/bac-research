@@ -15,9 +15,13 @@ header button{background:transparent;color:#fff;border:1px solid #ffffff44;borde
 main{max-width:1100px;margin:0 auto;padding:22px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
 label{display:block;margin:10px 0 4px;font-weight:600;font-size:13px}
-input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff}
+input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff}
 .btn{background:var(--navy);color:#fff;border:0;border-radius:10px;padding:11px 18px;font:inherit;cursor:pointer;margin-top:14px}
 .btn.gold{background:var(--gold)}
+.btn.sm{padding:6px 11px;font-size:13px;margin:0;border-radius:8px}
+.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn.danger{background:var(--bad)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
 .muted{color:var(--muted);font-size:13px}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -36,7 +40,22 @@ tr.row:hover{background:#faf8f2}
 .stat{background:#faf8f2;border:1px solid var(--line);border-radius:11px;padding:12px}
 .stat b{display:block;font-size:22px}
 .err{color:var(--bad);font-size:13px;margin-top:8px}
+.okline{color:var(--ok);font-size:13px;margin-top:8px}
 [hidden]{display:none!important}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.confirm{background:#fdecec;border:1px solid #e5b4b4;border-radius:10px;padding:10px;margin-top:8px}
+.confirm input{margin:6px 0}
+.setrow{display:grid;grid-template-columns:1fr 130px;gap:10px;align-items:end}
+@media (max-width:640px){ .setrow{grid-template-columns:1fr} }
+.cur{font-size:12px;color:var(--muted)}
+.sec{border-top:1px solid var(--line);padding:12px 0}
+.sec:first-child{border-top:0}
+.sec h4{margin:0 0 6px;font-size:14px}
+.sec p{margin:0;white-space:pre-wrap;font-size:13.5px;line-height:1.9}
+.pwbox{background:#f3f7f4;border:1px solid #bfd8c8;border-radius:10px;padding:12px;margin-top:10px}
+.pwbox code{font-size:17px;letter-spacing:.5px;direction:ltr;display:inline-block;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+#toast{position:fixed;inset-inline:12px;bottom:14px;background:var(--navy);color:#fff;padding:12px 16px;border-radius:11px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+#toast.on{opacity:1}
 </style>
 </head>
 <body>
@@ -50,15 +69,18 @@ tr.row:hover{background:#faf8f2}
 <main>
   <p id="booting" class="muted" style="padding:18px 0">جارٍ التحميل…</p>
   <noscript><p class="err">الصفحة محتاجة JavaScript. شغّله في المتصفح وافتحها تاني.</p></noscript>
-  <section id="loginView" class="card">
-    <h2 style="margin:0 0 6px;font-size:17px">دخول المالك</h2>
-    <p class="muted">بنفس حساب المنصة (إيميل المالك وكلمة المرور).</p>
-    <label for="email">الإيميل</label>
-    <input id="email" type="email" autocomplete="username" dir="ltr">
-    <label for="password">كلمة المرور</label>
-    <input id="password" type="password" autocomplete="current-password" dir="ltr">
-    <button id="loginBtn" class="btn">دخول</button>
-    <div id="loginErr" class="err" hidden></div>
+
+  <section id="loginView" hidden>
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:17px">دخول المالك</h2>
+      <p class="muted">بنفس حساب المنصة (إيميل المالك وكلمة المرور).</p>
+      <label for="email">الإيميل</label>
+      <input id="email" type="email" autocomplete="username" dir="ltr">
+      <label for="password">كلمة المرور</label>
+      <input id="password" type="password" autocomplete="current-password" dir="ltr">
+      <button id="loginBtn" class="btn">دخول</button>
+      <div id="loginErr" class="err" hidden></div>
+    </div>
   </section>
 
   <section id="overviewView" hidden>
@@ -66,17 +88,45 @@ tr.row:hover{background:#faf8f2}
       <div class="grid" id="stats"></div>
       <p class="muted" id="generatedAt"></p>
     </div>
+
     <div class="card">
       <h2 style="margin:0 0 10px;font-size:16px">الطلاب</h2>
       <div class="tw"><table>
         <thead><tr>
           <th>الطالب</th><th>مشاريع</th><th>الأقسام</th><th>النسبة</th><th>كلمات</th>
-          <th>آخر نشاط</th><th>تصديرات</th><th>اليوم</th><th>الحالة</th>
+          <th>آخر نشاط</th><th>اليوم</th><th>السقف</th><th>الحالة</th><th>تحكم</th>
         </tr></thead>
         <tbody id="studentRows"></tbody>
       </table></div>
       <p class="muted" id="emptyStudents" hidden>مفيش طلاب مسجلين لسه.</p>
     </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">الإعدادات</h2>
+      <p class="muted" style="margin:0 0 12px">بتتحفظ في قاعدة البيانات، والمولّد بيقراها في كل تشغيلة — التغيير بيسري على التشغيلة الجاية من غير إعادة نشر.</p>
+      <div id="settingsForm"></div>
+      <button id="saveSettings" class="btn gold">حفظ الإعدادات</button>
+      <div id="settingsMsg" class="okline" hidden></div>
+      <div id="settingsErr" class="err" hidden></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">تصدير البيانات</h2>
+      <p class="muted" style="margin:0 0 12px">ملف JSON فيه الطلاب والمشاريع والاستخدام والتصديرات والأخطاء وسجل عمليات المالك.</p>
+      <button id="exportBtn" class="btn">نزّل نسخة كاملة</button>
+      <button id="exportAssetsBtn" class="btn ghost">مع صور المشاريع</button>
+      <div id="exportMsg" class="okline" hidden></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:16px">سجل عمليات المالك</h2>
+      <div class="tw"><table>
+        <thead><tr><th>الوقت</th><th>العملية</th><th>الهدف</th><th>قبل</th><th>بعد</th></tr></thead>
+        <tbody id="actionRows"></tbody>
+      </table></div>
+      <p class="muted" id="emptyActions" hidden>لسه مفيش عمليات.</p>
+    </div>
+
     <div class="card">
       <h2 style="margin:0 0 6px;font-size:16px">أخطاء الخادم</h2>
       <p class="muted" id="errorsSummary" style="margin:0 0 10px">—</p>
@@ -90,30 +140,43 @@ tr.row:hover{background:#faf8f2}
   </section>
 
   <section id="studentView" hidden>
-    <button id="back" class="btn" style="margin:0 0 14px">رجوع</button>
+    <button id="back" class="btn ghost" style="margin:0 0 14px">رجوع</button>
     <div class="card" id="studentHead"></div>
+    <div class="card" id="studentControls"></div>
     <div class="card" id="studentProjects"></div>
     <div class="card" id="studentUsage"></div>
   </section>
+
+  <section id="projectView" hidden>
+    <button id="back2" class="btn ghost" style="margin:0 0 14px">رجوع للطالب</button>
+    <div class="card" id="projectHead"></div>
+    <div class="card" id="projectBody"></div>
+  </section>
 </main>
+<div id="toast"></div>
 <script>
 (function(){
   var B = location.pathname.replace(/\/admin\/?$/, "");
   var token = localStorage.getItem("munjez.admin.token") || "";
+  var SETTINGS = {};
+  var CURRENT_STUDENT = null;
   var $ = function(s){ return document.querySelector(s) };
   function api(path, opts){
     opts = opts || {};
     opts.headers = Object.assign({"Content-Type":"application/json"}, opts.headers || {}, token ? {"Authorization":"Bearer " + token} : {});
     return fetch(B + path, opts).then(function(r){
-      return r.json().then(function(j){ if(!r.ok) throw Object.assign(new Error(j.error || r.status), {status:r.status, body:j}); return j });
+      return r.json().then(function(j){ if(!r.ok) throw Object.assign(new Error(j.error || ("HTTP " + r.status)), {status:r.status, body:j}); return j });
     });
   }
+  function post(path, body){ return api(path, {method:"POST", body: JSON.stringify(body || {})}) }
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c] }) }
   function when(iso){ if(!iso) return "—"; var d = new Date(iso); if(isNaN(d)) return iso; return d.toLocaleString("ar-EG", {dateStyle:"short", timeStyle:"short"}) }
+  function toast(msg){ var t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove("on") }, 4000) }
+  function words(t){ return String(t || "").trim() ? String(t).trim().split(/\s+/).length : 0 }
 
   function show(which){
-    var boot=document.getElementById("booting"); if(boot) boot.hidden=true;
-    ["loginView","overviewView","studentView"].forEach(function(id){ $("#" + id).hidden = (id !== which) });
+    var boot = document.getElementById("booting"); if(boot) boot.hidden = true;
+    ["loginView","overviewView","studentView","projectView"].forEach(function(id){ $("#" + id).hidden = (id !== which) });
     $("#refresh").hidden = which === "loginView";
     $("#signout").hidden = which === "loginView";
   }
@@ -129,6 +192,7 @@ tr.row:hover{background:#faf8f2}
     }).catch(function(e){ $("#loginErr").textContent = e.message; $("#loginErr").hidden = false });
   }
 
+  /* ---------------------------------------------------------------- overview */
   function loadOverview(){
     api("/api/admin/overview").then(function(j){
       show("overviewView");
@@ -138,12 +202,12 @@ tr.row:hover{background:#faf8f2}
       $("#stats").innerHTML = [
         ["طلاب", totals.students], ["مشاريع", totals.projects],
         ["أقسام مكتملة", totals.done + (totals.total ? " / " + totals.total : "")],
-        ["استدعاءات النهاردة", totals.today], ["سقف الطالب/يوم", j.cap || "—"]
+        ["استدعاءات النهاردة", totals.today], ["السقف الافتراضي/يوم", j.cap || "—"]
       ].map(function(pair){ return '<div class="stat"><b>' + esc(pair[1]) + '</b><span class="muted">' + esc(pair[0]) + '</span></div>' }).join("");
       $("#generatedAt").textContent = "اليوم (UTC): " + (j.today || "") + " — آخر تحديث " + new Date().toLocaleTimeString("ar-EG");
       $("#studentRows").innerHTML = students.map(function(s){
-        var cls = s.stuck ? "bad" : (s.percent >= 100 ? "ok" : "warn");
-        var label = s.stuck ? "متوقف" : (s.percent >= 100 ? "خلص" : (s.projects ? "شغال" : "لسه بدري"));
+        var cls = s.status === "blocked" ? "bad" : (s.stuck ? "bad" : (s.percent >= 100 ? "ok" : "warn"));
+        var label = s.status === "blocked" ? "محظور" : (s.stuck ? "متوقف" : (s.percent >= 100 ? "خلص" : (s.projects ? "شغال" : "لسه بدري")));
         return '<tr class="row" data-id="' + esc(s.id) + '">' +
           '<td dir="ltr" style="text-align:left">' + esc(s.email) + '</td>' +
           '<td>' + s.projects + '</td>' +
@@ -151,21 +215,91 @@ tr.row:hover{background:#faf8f2}
           '<td><div class="bar"><i style="width:' + Math.min(100, s.percent) + '%"></i></div><span class="muted">' + s.percent + '%</span></td>' +
           '<td>' + s.words + '</td>' +
           '<td class="muted">' + when(s.last_activity) + '</td>' +
-          '<td>' + s.exports + '</td>' +
           '<td>' + s.calls_today + '</td>' +
+          '<td>' + (s.cap || "افتراضي") + '</td>' +
           '<td><span class="pill ' + cls + '">' + label + '</span></td>' +
+          '<td><div class="acts">' +
+            '<button class="btn sm ghost" data-act="open" data-id="' + esc(s.id) + '">فتح</button>' +
+            '<button class="btn sm ' + (s.status === "blocked" ? "gold" : "ghost") + '" data-act="status" data-id="' + esc(s.id) + '" data-status="' + (s.status === "blocked" ? "active" : "blocked") + '">' + (s.status === "blocked" ? "فك الحظر" : "حظر") + '</button>' +
+          '</div></td>' +
         '</tr>';
       }).join("");
       $("#emptyStudents").hidden = students.length > 0;
-      loadErrors();
+      loadSettings(); loadActions(); loadErrors();
     }).catch(function(e){
       if(e.status === 401 || e.status === 403){ token = ""; localStorage.removeItem("munjez.admin.token"); show("loginView") }
       else { $("#loginErr").textContent = e.message; $("#loginErr").hidden = false }
     });
   }
 
-  /* Errors the server stored. A repeat, or an error on a route that stops a run, is shown
-     first and in red: an error feed that reads like a log gets skipped. */
+  /* ---------------------------------------------------------------- settings */
+  var FIELDS = [
+    ["signups_open", "التسجيل مفتوح لطلاب جداد", "switch"],
+    ["daily_cap_default", "السقف الافتراضي للاستدعاءات/يوم (0 = قيمة البيئة)", "number"],
+    ["words_min", "أقل عدد كلمات مسموح", "number"],
+    ["words_max", "أكبر عدد كلمات مسموح", "number"],
+    ["words_target", "الهدف اللي التوليد بيصوبه", "number"],
+    ["sheets_min", "أقل عدد ورقات مطبوعة", "number"],
+    ["sheets_max", "أكبر عدد ورقات مطبوعة", "number"],
+    ["section_words", "طول القسم الواحد (كلمة)", "number"],
+    ["run_max_parts", "أقصى أجزاء في التشغيلة الواحدة", "number"]
+  ];
+  function loadSettings(){
+    api("/api/admin/settings").then(function(j){
+      SETTINGS = j.settings || {};
+      $("#settingsForm").innerHTML = FIELDS.map(function(f){
+        var key = f[0], label = f[1], kind = f[2], cur = SETTINGS[key];
+        var limits = (j.limits || {})[key] || [];
+        if(kind === "switch"){
+          return '<div style="margin:12px 0"><label style="display:flex;gap:10px;align-items:center;font-size:14px">' +
+            '<input id="set_' + key + '" type="checkbox" style="width:20px;height:20px" ' + (cur ? "checked" : "") + '>' +
+            '<span>' + esc(label) + '</span></label>' +
+            '<span class="cur">الحالي: ' + (cur ? "مفتوح" : "مقفول") + '</span></div>';
+        }
+        return '<div style="margin:12px 0"><label for="set_' + key + '">' + esc(label) + '</label>' +
+          '<div class="setrow"><input id="set_' + key + '" type="number" value="' + esc(cur) + '"' +
+            (limits.length ? ' min="' + limits[0] + '" max="' + limits[1] + '"' : '') + '>' +
+          '<span class="cur">الحالي: ' + esc(cur) + (limits.length ? " — من " + limits[0] + " لـ " + limits[1] : "") + '</span></div></div>';
+      }).join("");
+    }).catch(function(){});
+  }
+  function saveSettings(){
+    var patch = {};
+    FIELDS.forEach(function(f){
+      var el = document.getElementById("set_" + f[0]);
+      if(!el) return;
+      if(f[2] === "switch") patch[f[0]] = !!el.checked;
+      else patch[f[0]] = Number(el.value);
+    });
+    $("#settingsMsg").hidden = true; $("#settingsErr").hidden = true;
+    post("/api/admin/settings", {patch: patch}).then(function(j){
+      SETTINGS = j.settings || {};
+      var changed = (j.changes || []).map(function(c){ return c[0] + ": " + c[1] + " → " + c[2] }).join(" · ");
+      $("#settingsMsg").textContent = j.changes && j.changes.length ? ("اتحفظ: " + changed) : "مفيش تغيير — القيم زي ما هي.";
+      $("#settingsMsg").hidden = false;
+      loadSettings(); loadActions();
+    }).catch(function(e){
+      $("#settingsErr").textContent = (e.body && e.body.errors && e.body.errors.length) ? e.body.errors.join(" · ") : e.message;
+      $("#settingsErr").hidden = false;
+    });
+  }
+
+  /* ---------------------------------------------------------------- audit log */
+  function loadActions(){
+    api("/api/admin/actions?limit=60").then(function(j){
+      var rows = j.actions || [];
+      $("#actionRows").innerHTML = rows.map(function(a){
+        return '<tr><td class="muted">' + esc(when(a.created_at)) + '</td>' +
+          '<td dir="ltr">' + esc(a.action) + '</td>' +
+          '<td dir="ltr" class="muted">' + esc(a.target) + '</td>' +
+          '<td dir="ltr" class="muted">' + esc(String(a.before_value || "—").slice(0, 40)) + '</td>' +
+          '<td dir="ltr">' + esc(String(a.after_value || "—").slice(0, 60)) + '</td></tr>';
+      }).join("");
+      $("#emptyActions").hidden = rows.length > 0;
+    }).catch(function(){});
+  }
+
+  /* ---------------------------------------------------------------- errors */
   function loadErrors(){
     api("/api/admin/errors").then(function(j){
       var flagged = j.flagged || [], recent = j.recent || [];
@@ -188,16 +322,61 @@ tr.row:hover{background:#faf8f2}
     }).catch(function(){});
   }
 
+  /* ---------------------------------------------------------------- export */
+  function exportAll(withAssets){
+    var url = B + "/api/admin/export" + (withAssets ? "?assets=1" : "");
+    $("#exportMsg").hidden = true;
+    fetch(url, {headers: token ? {"Authorization": "Bearer " + token} : {}}).then(function(r){
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      var name = "munjez-export.json";
+      var cd = r.headers.get("Content-Disposition") || "";
+      var m = cd.match(/filename="([^"]+)"/);
+      if(m) name = m[1];
+      return r.blob().then(function(blob){
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href) }, 4000);
+        $("#exportMsg").textContent = "اتنزّل: " + name + " (" + Math.round(blob.size / 1024) + " كيلوبايت)";
+        $("#exportMsg").hidden = false;
+        loadActions();
+      });
+    }).catch(function(e){
+      $("#exportMsg").textContent = "التصدير فشل: " + e.message;
+      $("#exportMsg").hidden = false;
+    });
+  }
+
+  /* ---------------------------------------------------------------- student */
   function loadStudent(id){
+    CURRENT_STUDENT = id;
     api("/api/admin/students/" + encodeURIComponent(id)).then(function(j){
       show("studentView");
-      var s = j.student;
+      var s = j.student, blocked = (s.status || "active") !== "active";
       $("#studentHead").innerHTML = '<h2 style="margin:0 0 6px;font-size:17px" dir="ltr">' + esc(s.email) + '</h2>' +
-        '<p class="muted">اتسجل ' + when(s.created_at) + ' — آخر دخول ' + when(s.last_login_at) + '</p>';
-      $("#studentProjects").innerHTML = '<h3 style="margin:0 0 10px;font-size:15px">المشاريع والأقسام</h3>' +
+        '<p class="muted">اتسجل ' + when(s.created_at) + ' — آخر دخول ' + when(s.last_login_at) +
+        ' — <span class="pill ' + (blocked ? "bad" : "ok") + '">' + (blocked ? "محظور" : "شغال") + '</span>' +
+        ' — السقف: ' + esc(j.cap) + (s.daily_cap ? " (خاص بيه)" : " (الافتراضي)") + '</p>';
+
+      $("#studentControls").innerHTML = '<h3 style="margin:0 0 10px;font-size:15px">التحكم</h3>' +
+        '<div class="acts">' +
+          '<button class="btn sm ' + (blocked ? "gold" : "ghost") + '" id="btnStatus">' + (blocked ? "فك الحظر" : "حظر الطالب") + '</button>' +
+          '<button class="btn sm ghost" id="btnPw">تغيير كلمة المرور</button>' +
+          '<button class="btn sm ghost" id="btnCap">سقف الاستدعاءات</button>' +
+          '<button class="btn sm danger" id="btnDel">حذف الطالب</button>' +
+        '</div>' +
+        '<div id="ctlPanel"></div>';
+
+      $("#studentProjects").innerHTML = '<h3 style="margin:0 0 10px;font-size:15px">المشاريع</h3>' +
         (j.sections.length ? j.sections.map(function(p){
-          return '<div style="margin-bottom:14px"><b>' + esc(p.name || "بدون اسم") + '</b> ' +
+          return '<div style="margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:10px">' +
+            '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+            '<b>' + esc(p.name || "بدون اسم") + '</b>' +
             '<span class="muted">' + p.progress.sections_done + '/' + p.progress.sections_total + ' قسم — ' + p.progress.words + ' كلمة</span>' +
+            '<button class="btn sm ghost" data-proj="' + esc(p.project_id) + '">افتح واقرا</button>' +
+            '<button class="btn sm danger" data-projdel="' + esc(p.project_id) + '">احذف</button>' +
+            '</div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
             p.sections.map(function(sec){
               var cls = sec.state === "ready" ? "ok" : (sec.state === "run" ? "warn" : "");
@@ -205,29 +384,172 @@ tr.row:hover{background:#faf8f2}
             }).join("") + '</div></div>';
         }).join("") : '<p class="muted">مفيش مشاريع.</p>') +
         '<h3 style="margin:16px 0 8px;font-size:15px">التصديرات</h3>' +
-        (j.exports.length ? '<table><tbody>' + j.exports.map(function(x){
+        (j.exports.length ? '<div class="tw"><table><tbody>' + j.exports.map(function(x){
           return '<tr><td>' + esc(x.kind) + '</td><td class="muted">' + when(x.created_at) + '</td></tr>'
-        }).join("") + '</tbody></table>' : '<p class="muted">لسه مفيش تصدير.</p>');
+        }).join("") + '</tbody></table></div>' : '<p class="muted">لسه مفيش تصدير.</p>');
+
       var byDay = {};
       (j.usage || []).forEach(function(u){ byDay[u.day] = (byDay[u.day] || 0) + u.calls });
       $("#studentUsage").innerHTML = '<h3 style="margin:0 0 10px;font-size:15px">الاستخدام</h3>' +
-        (Object.keys(byDay).length ? '<table><thead><tr><th>اليوم</th><th>استدعاءات</th></tr></thead><tbody>' +
+        (Object.keys(byDay).length ? '<div class="tw"><table><thead><tr><th>اليوم</th><th>استدعاءات</th></tr></thead><tbody>' +
           Object.keys(byDay).sort().reverse().map(function(d){ return '<tr><td>' + esc(d) + '</td><td>' + byDay[d] + '</td></tr>' }).join("") +
-          '</tbody></table>' : '<p class="muted">لسه مفيش استخدام.</p>');
-    }).catch(function(e){ alert(e.message) });
+          '</tbody></table></div>' : '<p class="muted">لسه مفيش استخدام.</p>');
+
+      wireStudentControls(s, j);
+    }).catch(function(e){ toast("مش قادر أفتح الطالب: " + e.message) });
   }
 
+  function wireStudentControls(s, detail){
+    var blocked = (s.status || "active") !== "active";
+    $("#btnStatus").onclick = function(){
+      var next = blocked ? "active" : "blocked";
+      post("/api/admin/students/" + encodeURIComponent(s.id) + "/status", {status: next}).then(function(){
+        toast(next === "blocked" ? "الطالب اتحظر" : "الحظر اتفك");
+        loadStudent(s.id); loadActions();
+      }).catch(function(e){ toast(e.message) });
+    };
+    $("#btnPw").onclick = function(){
+      var p = $("#ctlPanel");
+      p.innerHTML = '<div class="confirm"><b>تغيير كلمة مرور ' + esc(s.email) + '</b>' +
+        '<p class="muted" style="margin:4px 0">سيب الخانة فاضية وأنا هعمل واحدة جديدة وأوريهالك مرة واحدة. أي جلسة مفتوحة للطالب هتتقفل.</p>' +
+        '<input id="pwInput" dir="ltr" placeholder="كلمة مرور جديدة (اختياري)" autocomplete="new-password">' +
+        '<div class="acts" style="margin-top:8px"><button class="btn sm danger" id="pwGo">تأكيد التغيير</button>' +
+        '<button class="btn sm ghost" id="pwCancel">إلغاء</button></div><div id="pwOut"></div></div>';
+      $("#pwCancel").onclick = function(){ p.innerHTML = "" };
+      $("#pwGo").onclick = function(){
+        $("#pwGo").disabled = true;
+        post("/api/admin/students/" + encodeURIComponent(s.id) + "/password", {password: $("#pwInput").value}).then(function(j){
+          $("#pwOut").innerHTML = '<div class="pwbox"><p class="muted" style="margin:0 0 6px">كلمة المرور الجديدة — هتظهر مرة واحدة بس:</p>' +
+            '<code id="pwVal">' + esc(j.password) + '</code>' +
+            '<div class="acts" style="margin-top:8px"><button class="btn sm ghost" id="pwCopy">انسخ</button></div>' +
+            '<p class="muted" style="margin:6px 0 0">الجلسات القديمة اتقفلت.</p></div>';
+          $("#pwCopy").onclick = function(){
+            navigator.clipboard && navigator.clipboard.writeText(j.password).then(function(){ toast("اتنسخت") }, function(){ toast("انسخها بإيدك من فوق") });
+          };
+          loadActions();
+        }).catch(function(e){ toast(e.message); $("#pwGo").disabled = false });
+      };
+    };
+    $("#btnCap").onclick = function(){
+      var p = $("#ctlPanel");
+      p.innerHTML = '<div class="confirm" style="background:#faf8f2;border-color:var(--line)"><b>سقف الاستدعاءات اليومي</b>' +
+        '<p class="muted" style="margin:4px 0">الحالي: ' + esc(detail.cap) + (s.daily_cap ? " (خاص)" : " (الافتراضي)") + '</p>' +
+        '<input id="capInput" type="number" min="1" max="5000" value="' + esc(detail.cap) + '">' +
+        '<div class="acts" style="margin-top:8px"><button class="btn sm" id="capGo">حفظ</button>' +
+        '<button class="btn sm ghost" id="capDefault">رجّعه للافتراضي</button>' +
+        '<button class="btn sm ghost" id="capCancel">إلغاء</button></div></div>';
+      $("#capCancel").onclick = function(){ p.innerHTML = "" };
+      $("#capGo").onclick = function(){
+        post("/api/admin/students/" + encodeURIComponent(s.id) + "/cap", {cap: Number($("#capInput").value)}).then(function(){
+          toast("السقف اتحدّث"); loadStudent(s.id); loadActions();
+        }).catch(function(e){ toast(e.message) });
+      };
+      $("#capDefault").onclick = function(){
+        post("/api/admin/students/" + encodeURIComponent(s.id) + "/cap", {cap: "default"}).then(function(){
+          toast("رجع للافتراضي"); loadStudent(s.id); loadActions();
+        }).catch(function(e){ toast(e.message) });
+      };
+    };
+    $("#btnDel").onclick = function(){
+      var p = $("#ctlPanel");
+      p.innerHTML = '<div class="confirm"><b>حذف ' + esc(s.email) + ' نهائيًا</b>' +
+        '<p class="muted" style="margin:4px 0">هيتحذف الحساب وكل مشاريعه وصوره وسجل استخدامه. مفيش رجوع. ' +
+        'اكتب إيميل الطالب للتأكيد:</p>' +
+        '<input id="delInput" dir="ltr" placeholder="' + esc(s.email) + '">' +
+        '<div class="acts" style="margin-top:8px"><button class="btn sm danger" id="delGo" disabled>احذف نهائي</button>' +
+        '<button class="btn sm ghost" id="delCancel">إلغاء</button></div></div>';
+      $("#delInput").oninput = function(){
+        $("#delGo").disabled = this.value.trim().toLowerCase() !== String(s.email).toLowerCase();
+      };
+      $("#delCancel").onclick = function(){ p.innerHTML = "" };
+      $("#delGo").onclick = function(){
+        $("#delGo").disabled = true;
+        post("/api/admin/students/" + encodeURIComponent(s.id) + "/delete", {confirm_email: $("#delInput").value}).then(function(){
+          toast("الطالب اتحذف"); loadOverview();
+        }).catch(function(e){ toast(e.message); $("#delGo").disabled = false });
+      };
+    };
+  }
+
+  /* ---------------------------------------------------------------- project */
+  function loadProject(pid, studentId){
+    api("/api/admin/projects/" + encodeURIComponent(pid)).then(function(j){
+      show("projectView");
+      var p = j.project, st = j.state || {}, ar = true;
+      var w = 0;
+      var secHtml = Object.keys(st.sections || {}).map(function(key){
+        var sec = st.sections[key] || {};
+        var text = String(sec.text || "");
+        w += words(text);
+        return '<div class="sec"><h4>' + esc(key) + ' <span class="muted">' + (sec.state || (text ? "ready" : "فاضي")) + ' — ' + words(text) + ' كلمة</span></h4>' +
+          (text ? '<p>' + esc(text) + '</p>' : '<p class="muted">فاضي.</p>') + '</div>';
+      }).join("");
+      var indivHtml = (st.individual || []).map(function(m, i){
+        var text = String((m || {}).text || "");
+        w += words(text);
+        return '<div class="sec"><h4>بحث فردي ' + (i + 1) + ' <span class="muted">' + esc((m || {}).name || "") + ' — ' + words(text) + ' كلمة</span></h4>' +
+          (text ? '<p>' + esc(text) + '</p>' : '<p class="muted">فاضي.</p>') + '</div>';
+      }).join("");
+      $("#projectHead").innerHTML = '<h2 style="margin:0 0 6px;font-size:17px">' + esc(p.name || p.topic || "مشروع") + '</h2>' +
+        '<p class="muted" dir="auto">الطالب: <span dir="ltr">' + esc((j.student || {}).email || "") + '</span> — المادة: ' + esc(p.subject || "—") +
+        ' — الموضوع: ' + esc(p.topic || "—") + '</p>' +
+        '<p class="muted">' + (p.progress ? (p.progress.sections_done + "/" + p.progress.sections_total + " قسم — " + p.progress.words + " كلمة") : "") +
+        ' — نسخة ' + esc(p.version) + ' — آخر تحديث ' + when(p.updated_at) + (p.deleted ? ' — <span class="pill bad">محذوف</span>' : '') + '</p>' +
+        '<div class="acts"><button class="btn sm ghost" id="projJson">نزّل JSON المشروع</button></div>';
+      $("#projectBody").innerHTML = '<h3 style="margin:0 0 10px;font-size:15px">محتوى المشروع</h3>' +
+        '<p class="muted">' + esc(st.subject || "") + ' — ' + esc(st.topic || "") + ' — ' + esc(st.level || "") + '</p>' +
+        (secHtml || '<p class="muted">مفيش أقسام محفوظة.</p>') + indivHtml +
+        (st.plan ? '<div class="sec"><h4>خطة العرض</h4><p>' + esc(st.plan) + '</p></div>' : "") +
+        (st.pres ? '<div class="sec"><h4>دليل العرض</h4><p>' + esc(st.pres) + '</p></div>' : "");
+      $("#projJson").onclick = function(){
+        var blob = new Blob([JSON.stringify(j, null, 2)], {type:"application/json"});
+        var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "project-" + pid + ".json";
+        document.body.appendChild(a); a.click(); a.remove();
+      };
+      $("#back2").onclick = function(){ if(studentId) loadStudent(studentId); else loadOverview() };
+    }).catch(function(e){ toast("مش قادر أفتح المشروع: " + e.message) });
+  }
+
+  /* ---------------------------------------------------------------- wiring */
   $("#loginBtn").onclick = login;
   $("#password").addEventListener("keydown", function(e){ if(e.key === "Enter") login() });
   $("#refresh").onclick = function(){ loadOverview() };
   $("#signout").onclick = function(){ token = ""; localStorage.removeItem("munjez.admin.token"); show("loginView") };
   $("#back").onclick = function(){ loadOverview() };
+  $("#saveSettings").onclick = saveSettings;
+  $("#exportBtn").onclick = function(){ exportAll(false) };
+  $("#exportAssetsBtn").onclick = function(){ exportAll(true) };
+
   document.addEventListener("click", function(e){
+    var t = e.target.closest("button");
+    if(t && t.dataset.act === "open"){ e.stopPropagation(); return loadStudent(t.dataset.id) }
+    if(t && t.dataset.act === "status"){
+      e.stopPropagation();
+      var id = t.dataset.id, next = t.dataset.status;
+      post("/api/admin/students/" + encodeURIComponent(id) + "/status", {status: next}).then(function(){
+        toast(next === "blocked" ? "الطالب اتحظر" : "الحظر اتفك"); loadOverview();
+      }).catch(function(err){ toast(err.message) });
+      return;
+    }
+    if(t && t.dataset.proj){ e.stopPropagation(); return loadProject(t.dataset.proj, CURRENT_STUDENT) }
+    if(t && t.dataset.projdel){
+      e.stopPropagation();
+      var pid = t.dataset.projdel;
+      if(t.dataset.confirm !== "1"){
+        t.dataset.confirm = "1"; t.textContent = "متأكد؟ اضغط تاني";
+        setTimeout(function(){ if(t.isConnected){ t.dataset.confirm = ""; t.textContent = "احذف" } }, 6000);
+        return;
+      }
+      post("/api/admin/projects/" + encodeURIComponent(pid) + "/delete", {confirm: true}).then(function(){
+        toast("المشروع اتحذف"); loadStudent(CURRENT_STUDENT); loadActions();
+      }).catch(function(err){ toast(err.message) });
+      return;
+    }
     var row = e.target.closest("tr.row");
     if(row && row.dataset.id) loadStudent(row.dataset.id);
   });
 
-  if(token){ $("#who").textContent = ""; loadOverview() } else { show("loginView") }
+  if(token){ loadOverview() } else { show("loginView") }
 })();
 </script>
 </body>

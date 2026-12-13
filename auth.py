@@ -49,3 +49,13 @@ def normalise_email(email):
     if not isinstance(email, str):
         return ""
     return email.strip().lower()
+
+
+def new_password(length=12):
+    """A readable temporary password for an owner-run reset.
+
+    No 0/O/1/l/I, so it can be read out over the phone without a second guess.
+    """
+    import secrets
+    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "".join(secrets.choice(alphabet) for _ in range(length))
