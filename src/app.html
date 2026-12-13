@@ -3324,7 +3324,7 @@ function renderMembers(){
     return '<div style="margin-bottom:10px">'+
       '<div class="row" style="align-items:center">'+
       '<span style="width:22px;height:22px;border-radius:6px;background:#f3efe4;display:grid;place-items:center;font-size:11.5px;font-weight:800">'+(i+1)+'</span>'+
-      '<input class="inp" style="flex:1;min-width:130px" data-mname="'+i+'" placeholder="'+(LANG==="ar"?"اسم الطالب (اختياري)":"Student name (optional)")+'" value="'+esc(m.name)+'">'+
+      '<input class="inp" style="flex:1;min-width:130px" data-mname="'+i+'" placeholder="'+(LANG==="ar"?"اكتب اسم الطالب":"Type the student's name")+'" value="'+esc(m.name)+'">'+
       '<select class="inp" style="flex:1.4;min-width:180px" data-mrole="'+i+'">'+opt+'</select>'+
       (S.members.length>4?'<button class="btn tiny danger" data-mdel="'+i+'">✕</button>':'')+'</div>'+
       (ang
@@ -4740,7 +4740,7 @@ function docBlocks(){
   blocks.push({t:"tbl",rows:[[ar?"البيان":"Field",ar?"القيمة":"Value"]].concat(coverRows)});
   blocks.push({t:"h1",text:ar?"توزيع الأدوار":"Roles"});
   blocks.push({t:"tbl",rows:[["#",ar?"الطالب":"Student",ar?"الدور":"Role"]].concat(
-    S.members.map((m,i)=>[String(i+1),S.blankNames?"":(m.name||"—"),ar?m.role:m.roleEn]))});
+    S.members.map((m,i)=>[String(i+1),S.blankNames?"":((m.name||"").trim()||(ar?("[اسم الطالب "+(i+1)+"]"):("[student name "+(i+1)+"]"))),ar?m.role:m.roleEn]))});
   blocks.push({t:"h1",text:ar?"خطة العمل على الجلسات الست":"Work plan over the six sessions"});
   blocks.push({t:"tbl",rows:[[ar?"التاريخ":"Date",ar?"المهمة":"Task"]].concat(KB.sessions.map(s=>[fmtDate(s.d),L(s)]))});
   const push=(txt)=>{
@@ -5588,7 +5588,7 @@ function buildPages(){
   const ar=paperAr();
   const subj=subjectLabel();
   const members=S.members.map(m=>m.name||(ar?"طالب":"Student"));
-  const roles=S.members.map((m,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(S.blankNames?"":(m.name||"—"))+'</td><td>'+esc(ar?m.role:m.roleEn)+'</td></tr>').join("");
+  const roles=S.members.map((m,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(S.blankNames?"":((m.name||"").trim()||(ar?("[اسم الطالب "+(i+1)+"]"):("[student name "+(i+1)+"]"))))+'</td><td>'+esc(ar?m.role:m.roleEn)+'</td></tr>').join("");
   const sessions=KB.sessions.map(s=>'<tr><td style="white-space:nowrap">'+esc(fmtDate(s.d))+'</td><td>'+esc(L(s))+'</td></tr>').join("");
   const citeMap={}, order=[];
 
@@ -5851,6 +5851,15 @@ function exportGuard(){
     }
   }catch(e){}
 
+  /* The team table is the one part nobody generates: it prints what the student typed. A paper
+     that carries no names at all is not a finished paper, so it does not export until they are
+     there, unless the student ticked "leave the names blank" to write them by hand. */
+  const nameless=(S.members||[]).filter(m=>!String((m||{}).name||"").trim()).length;
+  if(!S.blankNames && nameless){
+    toast((ar? "اكتب أسماء الفريق الأول: "+nameless+" من "+S.members.length+" أسماء فاضية. التصدير بيقف لحد ما تكتبهم، أو علّم «أسماء فاضية للكتابة بالإيد»."
+             : "Write the team names first: "+nameless+" of "+S.members.length+" are empty. The export waits until you do, or tick \u201cleave names blank\u201d to fill them in by hand."),10000);
+    return false;
+  }
   const miss=emptyRequiredSections();
   const missInd=emptyIndividualSections();
   /* A student section that failed must not lock the whole paper: the rest is exportable and the
