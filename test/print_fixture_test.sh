@@ -41,4 +41,4 @@ window.addEventListener("load",function(){setTimeout(function(){
 for k,v in fx.items():
     open(os.path.join(out,'probe_%s.html'%k),'w').write(app.replace('</body>','<script>window.__FIX__=%s;</script>'%json.dumps(v,ensure_ascii=False)+probe+'\n</body>'))
 PY
-for k in A B C D; do printf "%s: " $k; google-chrome --headless=new --disable-gpu --no-sandbox --virtual-time-budget=9000 --dump-dom "file://$OUT/probe_$k.html" 2>/dev/null | grep -o 'PROBEJSON{.*}' | sed 's/PROBEJSON//'; echo; done
+for k in $(python3 -c "import json;print(\" \".join(json.load(open(\"fixtures/print_fixtures.json\")).keys()))"); do printf "%s: " $k; google-chrome --headless=new --disable-gpu --no-sandbox --virtual-time-budget=9000 --dump-dom "file://$OUT/probe_$k.html" 2>/dev/null | grep -o 'PROBEJSON{.*}' | sed 's/PROBEJSON//'; echo; done

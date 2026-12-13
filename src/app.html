@@ -3733,7 +3733,17 @@ function mdToHtml(txt){
       const rows=[];
       let j=i;
       while(j<lines.length && isRow(lines[j].trim())){ const r=lines[j].trim(); if(!isSep(r)) rows.push(cells(r)); j++ }
-      if(rows.length){ close(); out+=tableFrom(rows) }
+      /* A pipe block is only a table when it has a header and at least one row with values in it.
+         A single row, a single cell, or a header with nothing under it is prose that happened to
+         carry pipes: it prints as a sentence, and a block with no values prints nothing at all. */
+      const body=rows.slice(1).filter(function(r){ return r.some(function(c){ return String(c||"").trim()!=="" }) });
+      const wide=rows.length && rows[0].length>=2;
+      if(wide && body.length){ close(); out+=tableFrom([rows[0]].concat(body)) }
+      else if(rows.length){
+        const sentence=rows.map(function(r){ return r.filter(function(c){ return String(c||"").trim()!=="" }).join(", ") })
+                           .filter(function(s){ return s.trim()!=="" }).join(" ");
+        if(sentence.trim()){ close(); out+="<p>"+inline(sentence)+"</p>" }
+      }
       i=j-1; continue;
     }
     if(isSep(l)){ continue }
@@ -6156,9 +6166,10 @@ function buildPages(){
        points at a table the document does not print */
     const eps=buildEnPages();
     try{
-      if(!/<table/.test(eps.map(function(p){ return p&&p.html||"" }).join(""))){
-        eps.forEach(function(p){ if(p&&p.html) p.html=stripTableRefs(p.html) });
-      }
+      /* the paper is checked against the two comparison tables themselves: when neither is printed,
+         no sentence may name a table, whatever else on the page happens to be a table */
+      const hasTables=(function(){ try{ return enTableHasData("commute")||enTableHasData("phone") }catch(e){ return false } })();
+      if(!hasTables){ eps.forEach(function(p){ if(p&&p.html) p.html=stripTableRefs(p.html) }) }
     }catch(e){}
     return eps;
   }
