@@ -1908,13 +1908,32 @@ async function openProject(id){
    a paper can look finished on screen while none of it is on the server. After the
    second failure it says so, and it keeps retrying with a growing pause. */
 let pushFails = 0;
+/* A student who starts from "يلا نبدأ" never goes through the new-project button, so there was no
+   server project to save into and the whole paper lived in this browser only. Every path that has
+   real work now gets a project on the account the first time it saves. */
+function hasRealWork(){
+  if(String(S.subject||"").trim() || String(S.topic||"").trim()) return true;
+  return Object.keys(S.sections||{}).some(function(k){ return String(((S.sections[k]||{}).text)||"").trim() });
+}
+function projectName(){
+  var t=String(S.topic||"").trim(), sub=String(S.subject||"").trim();
+  if(t) return t.slice(0,120);
+  if(sub) return (LANG==="ar"?"مشروع ":"Project ")+sub;
+  return LANG==="ar"?"مشروع جديد":"New project";
+}
 function pushProject(force){
-  if(!API.token() || !SESSION.projectId) return;
+  if(!API.token()) return;
+  if(!SESSION.projectId && !hasRealWork()) return;
   clearTimeout(pushTimer);
   const run=async function(){
     if(pushBusy){ pushAgain=true; return }
     pushBusy=true;
     try{
+      if(!SESSION.projectId){
+        const made=await API.create(projectName());
+        SESSION.projectId=made.project.id; SESSION.version=made.project.version||1;
+        try{ localStorage.setItem("munjez.lastProject", SESSION.projectId) }catch(e){}
+      }
       const payload=JSON.parse(JSON.stringify(S));
       const r=await API.save(SESSION.projectId, payload, SESSION.version||1);
       SESSION.version=r.version;
