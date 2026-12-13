@@ -1370,14 +1370,14 @@ Object.assign(T,{
   fBlankNames:{ar:"سيب أسماء الطلاب فاضية — هتتكتب بالإيد على النسخة المطبوعة",en:"Leave student names blank — write them by hand on the printed copy"},
   projS:{ar:"احفظ شغلك في ملف، وافتحه على أي جهاز",en:"Save your work to a file and open it on any device"},
   startT:{ar:"مشروعك البحثي هنعمله مع بعض",en:"Let's build your research project"},
-  startP:{ar:"من «مش عارف أبدأ منين» لتقرير كامل وعرض جاهز للتسليم. مش محتاج تسجيل، ومجاني بالكامل.",en:"From “I don't know where to start” to a full report and a ready presentation. No sign-up, completely free."},
+  startP:{ar:"من «مش عارف أبدأ منين» لتقرير كامل وعرض جاهز للتسليم. الحساب مجاني، وشغلك بيتحفظ على حسابك تقدر تكمّله من أي جهاز.",en:"From “I don't know where to start” to a full report and a ready presentation. The account is free, and your work is saved to it so you can carry on from any device."},
   start1:{ar:"اختار مادتك من ست مواد",en:"Pick your subject from six"},
   start2:{ar:"اختار موضوع من أسئلة الوزارة",en:"Pick a topic from the ministry questions"},
   start3:{ar:"نطلّع التقرير والعرض وتنزّلهم PDF أو Word",en:"We build the report and the presentation, you download them as PDF or Word"},
   startBtn:{ar:"يلا نبدأ",en:"Let's start"},
   startOpen:{ar:"عندي مشروع محفوظ — افتحه",en:"I have a saved project — open it"},
   startRefs:{ar:"قواعد الوزارة والتقييم",en:"Ministry rules and assessment"},
-  startNote:{ar:"شغلك بيتحفظ أوتوماتيك على جهازك، وتقدر تنزّله ملف في أي وقت.",en:"Your work saves automatically on this device, and you can download it as a file any time."},
+  startNote:{ar:"شغلك بيتحفظ أول بأول على حسابك، وتقدر تنزّله ملف في أي وقت.",en:"Your work is saved to your account as you go, and you can download it as a file any time."},
   pickT:{ar:"اختار مادتك",en:"Pick your subject"},
   pickS:{ar:"كل مادة ليها مشروعها وقايمة أسئلتها. دوس على المادة اللي هتعمل فيها المشروع.",en:"Each subject has its own project and question list. Tap the subject you are doing the project in."},
   otherT:{ar:"مادتك مش في الستة؟ اكتب اسمها هنا",en:"Your subject is not one of the six? Type it here"},
@@ -1788,6 +1788,14 @@ async function authBoot(){
     SESSION.email = me.student.email; SESSION.owner = !!me.owner; SESSION.ready = true;
     gate.hidden=true;
     const who = document.getElementById("projWho"); if(who) who.textContent = me.student.email;
+    /* a reload used to land on the marketing hero even though the student was signed in and had a
+       project open a second earlier: reopen the project the account last had, and only fall back to
+       the project list (never to the landing page) when there is nothing to reopen */
+    try{
+      const last = localStorage.getItem("munjez.lastProject");
+      if(last){ await openProject(last); return true }
+    }catch(_){}
+    if(!S.started){ try{ await showProjects() }catch(_){} }
     return true;
   }catch(e){
     if(e.status===401 || e.status===403){
@@ -2904,8 +2912,11 @@ function sysPrompt(){
     "٤) ممنوع كتابة أي رابط إنترنت (URL) وممنوع أي مرجع أو قوس مصدر.",
     "٥) ممنوع كتابة قسم مراجع أصلاً.",
     "٦) لا تكتب عن نفسك ولا تذكر أنك ذكاء اصطناعي، ولا تكرر عنوان القسم داخل النص.",
+    "٦أ) اكتب محتوى القسم نفسه، مش كلام عن المشروع: ممنوع «يهدف هذا المشروع إلى»، و«سيتم إجراء»، و«سنتناول في هذا القسم»، و«كما ذكرنا»، وأي جملة تحكي ما سيفعله الفريق بدل ما تشرح المادة العلمية. كل قسم لازم يضيف معلومة جديدة مش موجودة في قسم قبله.",
     "٧) لو المعلومة غير مؤكدة، احذفها بدل أن تقدمها كحقيقة.",
-    "٨) اكتب بلا تشكيل (بدون حركات)، وبلا أي مسافة داخل الكلمة، وبلا أرقام مراجع أو أقواس مصادر."
+    "٨) اكتب بلا تشكيل (بدون حركات)، وبلا أي مسافة داخل الكلمة، وبلا أرقام مراجع أو أقواس مصادر.",
+    "٩) لو مفيش جدول بيانات من الطالب: قسم النتائج والمناقشة والخاتمة تتكتب كإطار عمل — إيه اللي هيقاس، وإزاي هيتحلل، وفراغات [بيانات ميدانية] في مكانها — وممنوع تماما أي صيغة تقول إن النتائج اترصدت أو ظهرت أو إن الملاحظات أشارت، وممنوع وصف جدول أو رسم بياني كإنه مملوء بأرقام.",
+    "١٠) في قسم خطوات التنفيذ اكتب الإجراء نفسه بصيغة الوصف (تُثبَّت المقاومة على الحامل، ويُقاس التيار بالأميتر)، مش سلسلة «سيتم» و«ستتم»."
   ].join("\n");
   const rules=[
     "You are an Egyptian curriculum and research-methods expert writing school research projects for the Egyptian Baccalaureate (grade 11).",
@@ -2917,8 +2928,11 @@ function sysPrompt(){
     "4) Never write a URL, a source code or a citation bracket.",
     "5) Never write a references section.",
     "6) Never refer to yourself as an AI, and never repeat the section title inside the body.",
+    "6a) Write the section's content, not talk about the project: never open with “This project aims to”, “We will carry out”, “In this section we will discuss”, or any sentence that describes what the team will do instead of explaining the subject. Every section must add information that no earlier section already gave.",
     "7) If a claim is uncertain, drop it rather than state it.",
-    "8) Do not use Arabic diacritics, never put a space inside a word, and never write citation numbers or source brackets."
+    "8) Do not use Arabic diacritics, never put a space inside a word, and never write citation numbers or source brackets.",
+    "9) When the student has no data table, the results, discussion and conclusion are written as a scaffold: what will be measured, how it will be analysed, and the [field data] gaps in place. Never write that results were observed, recorded or showed anything, and never describe a table or chart as if it were filled with numbers.",
+    "10) In the procedure section write the procedure itself in descriptive form (the resistor is mounted, the current is read on the ammeter), not a chain of “will be” sentences."
   ];
   if(isEnglishProject()) rules.push(enFormatRules());
   return rules.join("\n");
@@ -3453,7 +3467,7 @@ function subjectCardsHtml(){
       :(ar?"أسئلة وثيقة طلاب الجمهورية":"Students-community document"));
     return '<button class="subjcard'+(on?' on':'')+'" data-subj="'+esc(s.ar)+'">'+
       '<span class="sn">'+esc(ar?s.ar:s.en)+'</span>'+
-      '<span class="sc">'+items.length+(ar?" مشروع":" projects")+'</span>'+
+      '<span class="sc">'+items.length+(ar?(" "+(items.length>=11?"مشروعًا":(items.length>=3?"مشاريع":"مشروع"))):" projects")+'</span>'+
       '<span class="ss">'+esc(kind)+'</span></button>';
   }).join("");
 }
@@ -3519,8 +3533,8 @@ function renderTopics(){
     _note = ar ? "<b>قايمة الأسئلة الرسمية لمادة "+esc(subj)+" لسه مش في الأداة.</b> الوزارة بتسلّمها للمدارس في حقيبة المشروعات. اطلبها من معلمك، أو الصقها فوق."
                : "<b>The official question list for "+esc(subj)+" is not in the tool yet.</b> Ask your teacher, paste the list, or use the suggestions below.";
   } else if(_isMin){
-    _note = ar ? "<b>دي الأسئلة الرسمية لمادة "+esc(subj)+"، منقولة زي ما هي بالكلمة.</b> اختار واحد، والأداة هتاخد الموضوع والسؤال الرئيسي بنفس النص."
-               : "<b>These are the official ministry questions for "+esc(subj)+", copied word for word.</b> Pick one and the tool takes the topic and main question as written.";
+    _note = ar ? "<b>دي الأسئلة الرسمية لمادة "+esc(subj)+"، منقولة زي ما هي بالكلمة، بما فيها أي خطأ مطبعي في الورقة الأصلية — سايبينه زي ما هو ومش بنصلّحه من عندنا.</b> اختار واحد، والأداة هتاخد الموضوع والسؤال الرئيسي بنفس النص."
+               : "<b>These are the official ministry questions for "+esc(subj)+", copied word for word, including any typo in the original sheet — it is left as printed rather than corrected by the tool.</b> Pick one and the tool takes the topic and main question as written.";
   } else if(provOf(S.subject)==="official"){
     _note = ar ? "<b>دي مش أسئلة الوزارة.</b> دي مشروعات الوثيقة الرسمية لمادة "+esc(subj)+"، وبناخد منها الموضوع والسؤال بنفس النص."
                : "<b>These are not ministry questions.</b> They come from the official projects document for "+esc(subj)+"; the topic and question are taken from it as written.";
@@ -3690,6 +3704,9 @@ function renderSections(){
       '<div class="sec" data-sec="'+s.id+'">'+head+body+'</div>';
   }).join("") + refsCard() + individualHtml();
   (S.individual||[]).forEach(m=>{ all++; if(m.text&&m.text.trim()) done++ });
+  /* the panel used to add up the shared sections only, so it disagreed with the progress strip
+     and the audit box on the same screen; all three now report the printed length */
+  if(typeof printedWords==="function") total=printedWords();
   const perMember=Math.round((S.members.length||5)*500);
   $("#wcTotal").textContent = isEnglishProject()
     ? (ar? "الصيغة الرسمية: مقدمة + نتائج (أ–هـ) + توصيات + خاتمة، وبعدها الملاحظة والتذييل"
@@ -4087,8 +4104,8 @@ function individualJob(idxs){
       +(ang?(ar?"\n   سؤاله الفرعي (زاويته من وثيقة المادة): "+ang:"\n   his sub-question (angle from the subject sheet): "+ang):"");
   }).join("\n");
   const ask=(ar
-    ? ctxBlock()+"\n\n"+heads+"\n\nلكل طالب زاوية واحدة من زوايا البحث الخمس، وهو المسؤول عنها. مفيش قائمة مصادر مسموح بها في المهمة دي، فاكتب من المادة اللي فوق مباشرة، ومترفضش الكتابة ومتطلبش مصادر. اكتب بحث كل طالب (٢٢٠ كلمة، حوالي نصف صفحة) يجيب فيه على سؤال زاويته بالتحديد، بضمير المتكلم، ويشرح: إيه اللي عمله في الجزء ده، وإيه اللي جمعه أو حلله، وإيه اللي توصّل إليه، وإزاي هيعرضه في المناقشة. ممنوع تكرار كلام زميله أو الخروج عن زاويته، وممنوع أرقام أو نتائج مخترعة؛ أي بيانات يكتبها كفراغ [بيانات ميدانية: …].\n"+who
-    : ctxBlock()+"\n\n"+heads+"\n\nEach student owns one of the five research angles. There is no allowed-sources list in this task: write straight from the material above, and never refuse the task or ask for sources. Write each student's research (220 words, about half a page) answering that student's own sub-question, in the first person: what they did, what they collected or analysed, what they concluded, and how they will present it in the discussion. No repeating a teammate's text and no leaving their own angle. No invented numbers or results; any data becomes a [field data: …] gap.\n"+who);
+    ? ctxBlock()+"\n\n"+heads+"\n\nلكل طالب زاوية واحدة من زوايا البحث الخمس، وهو المسؤول عنها. مفيش قائمة مصادر مسموح بها في المهمة دي، فاكتب من المادة اللي فوق مباشرة، ومترفضش الكتابة ومتطلبش مصادر. اكتب بحث كل طالب (٢٢٠ كلمة، حوالي نصف صفحة) كبحث مصغّر يجيب على سؤال زاويته بالتحديد، بضمير المتكلم، ومحتواه مادة علمية مش حكاية إجراءات:\n• عرّف المفهوم أو الكميات اللي في زاويته تعريفا دقيقا، بالرموز والوحدات زي ما هي في مادة الوزارة.\n• اشرح القانون أو الآلية اللي بتحكم العلاقة اللي بيسأل عنها، وخطوات الاستنتاج أو الحساب.\n• ادّي مثال حسابي توضيحي واحد، بأرقام المثال من عندك وواضح إنها مثال (مش نتيجة تجربة ولا قياس).\n• اربط النتيجة بالسؤال الرئيسي للمشروع في جملة أو جملتين.\n• جملة واحدة في آخر البحث عن دوره في الفريق.\nممنوع تماما: حكاية العملية الإدارية (ناقشت مع الفريق، صغت السؤال، راجعت، سأعرض، كانت مهمتي)، وممنوع تكرار نص زميله أو الخروج عن زاويته، وممنوع أرقام أو نتائج مخترعة؛ أي بيانات يكتبها كفراغ [بيانات ميدانية: …].\n"+who
+    : ctxBlock()+"\n\n"+heads+"\n\nEach student owns one of the five research angles. There is no allowed-sources list in this task: write straight from the material above, and never refuse the task or ask for sources. Write each student's research (220 words, about half a page) as a small piece of research answering that student's own sub-question, in the first person, and make it carry content rather than a story of the process:\n• define the concept or quantities of that angle precisely, with the symbols and units used on the subject sheet;\n• explain the law or mechanism behind the relationship the question asks about, and the steps of the reasoning or calculation;\n• give one worked example with numbers you choose clearly as an example (not an experiment result or a measurement);\n• tie the result back to the project's main question in a sentence or two;\n• one closing sentence on their part in the team.\nForbidden: narrating the admin of the work (I discussed with the team, I drafted the question, I reviewed, I will present, my role was), repeating a teammate's text, leaving their own angle, or any invented figure, result or study. No repeating a teammate's text and no leaving their own angle. No invented numbers or results; any data becomes a [field data: …] gap.\n"+who);
   /* headings are numbered, so they are matched by number — never by fuzzy text similarity */
   const parseByNumber=(txt)=>{
     const out={};
@@ -4904,7 +4921,6 @@ function docBlocks(){
   blocks.push({t:"title",text:S.topic||(ar?"مشروع بحثي":"Research project")});
   blocks.push({t:"meta",text:(ar?"المادة: ":"Subject: ")+subjectLabel()});
   const startISO=S.startDate||new Date().toISOString().slice(0,10);
-  const _tw=reportWords(), _bw=wordBudget();
   const coverRows=[
     [ar?"اسم المدرسة":"School", S.school||""],
     [ar?"الإدارة التعليمية":"Education administration", S.admin||""],
@@ -6202,7 +6218,9 @@ function secReady(id){ const st=S.sections[id]; return !!(st&&String(st.text||""
 function renderAudit(){
   const box=$("#auditBox"); if(!box) return;
   const ar=LANG==="ar";
-  const words=Object.values(S.sections).reduce((a,b)=>a+wc(b.text||""),0)+(indivActive()?S.individual.reduce((a,b)=>a+wc(b.text||""),0):0);
+  /* one definition of "the length of this paper" for every place a student sees it: the same
+     number the export guard measures (sections + student parts + the printed annexes) */
+  const words=(typeof printedWords==="function")? printedWords() : Object.values(S.sections).reduce((a,b)=>a+wc(b.text||""),0);
   const filled=SECTIONS.filter(s=>!s.auto&&S.sections[s.id]&&S.sections[s.id].text).length;
   const needed=SECTIONS.filter(s=>!s.auto).length;
   const named=S.members.filter(m=>m.name.trim()).length;
@@ -6481,7 +6499,13 @@ function bind(){
   };
   const bNext1=$("#btnNext1"); if(bNext1) bNext1.onclick=()=>{ save(); go(2) };
   const bStart=$("#btnStart"); if(bStart) bStart.onclick=()=>{ S.started=true; save(); go(1) };
-  const bStartOpen=$("#btnStartOpen"); if(bStartOpen) bStartOpen.onclick=()=>{ const b=$("#btnOpenFile"); if(b) b.click() };
+  const bStartOpen=$("#btnStartOpen"); if(bStartOpen) bStartOpen.onclick=()=>{
+    /* a saved project now lives on the account: show the account's projects, and only fall back to
+       a file when nobody is signed in and the student wants to open an exported file instead */
+    if(API.token()){ showProjects(); return }
+    try{ document.getElementById("authGate").hidden=false }catch(e){}
+    toast(LANG==="ar"?"ادخل بحسابك عشان تلاقي مشاريعك المحفوظة، أو افتح ملف صدّرته قبل كده من تاب «ملف المشروع».":"Sign in to see your saved projects, or open a file you exported earlier from the Project file tab.",8000);
+  };
   const bStartRefs=$("#btnStartRefs"); if(bStartRefs) bStartRefs.onclick=openRefs;
   const bRefs=$("#btnRefs"); if(bRefs) bRefs.onclick=openRefs;
   const bRefsBack=$("#btnRefsBack"); if(bRefsBack) bRefsBack.onclick=()=>go(S.step||1);
