@@ -1550,9 +1550,14 @@ function sharedBudget(){
    against the whole-file target, so the sections ran past the reservation and a complete run
    printed nineteen sheets. Every place that extends a section now uses the same share. */
 function sectionShare(id){
-  const sum=SECTIONS.reduce(function(a,x){return a+(x.target||250)},0)||1;
+  /* only the sections that are actually written share the budget: cover, contents and references
+     print without a word target, and counting them in the denominator handed the twelve written
+     sections three shares that nothing could ever fill */
+  const written=SECTIONS.filter(function(x){ return !x.auto && x.target });
+  const sum=written.reduce(function(a,x){return a+x.target},0)||1;
   const sec=SECTIONS.find(function(x){return x.id===id});
-  return Math.round(((sec&&sec.target)||250)*sharedBudget()/sum);
+  if(!sec||!sec.target) return 0;
+  return Math.round(sec.target*sharedBudget()/sum);
 }
 function sectionCap(id){ return Math.round(sectionShare(id)*1.35) }
 /* A student section that runs far past its own target is what pushes the whole printed file past
@@ -2855,10 +2860,9 @@ function ctxBlock(){
 }
 function sectionPrompt(ids, extra){
   const ar = paperAr();
-  const sumTargets=SECTIONS.reduce(function(a,x){return a+(x.target||250)},0)||1;
   const list = ids.map(id=>{
     const s = SECTIONS.find(x=>x.id===id);
-    return "### "+L(s)+"  ("+Math.round((s.target||250)*sharedBudget()/sumTargets)+" "+(ar?"كلمة تقريباً":"words approx")+")";
+    return "### "+L(s)+"  ("+(sectionShare(id)||250)+" "+(ar?"كلمة تقريباً":"words approx")+")";
   }).join("\n");
   return ctxBlock()+"\n\n"+sourceBlock()+"\n\n"+
     (ar
@@ -3790,8 +3794,7 @@ function stripLeadTitle(t,id){
   return t;
 }
 function batchJob(b){
-  const _sumT=SECTIONS.reduce(function(a,x){return a+(x.target||250)},0)||1;
-  const minWords=Math.round(b.ids.reduce((a,id)=>{const sec=SECTIONS.find(s=>s.id===id);return a+(sec?(sec.target||250):250)*sharedBudget()/_sumT},0)*0.65);
+  const minWords=Math.round(b.ids.reduce((a,id)=>a+(sectionShare(id)||250),0)*0.65);
   const job={
     ids:b.ids.slice(),
     minWords:minWords,
