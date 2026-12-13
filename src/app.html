@@ -4899,7 +4899,13 @@ function genAll(){
      from this project's own, and stamping first made every stale section look finished. */
   /* the plan and the deck carry no stamp of their own, so a plan written for an old topic would
      survive a project change: drop both here, before the work list is built */
-  if(typeof projectStale==="function" && projectStale()){ S.plan=""; S.pres=""; S.presBuilt=false }
+  if(typeof projectStale==="function" && projectStale()){
+    S.plan=""; S.pres=""; S.presBuilt=false;
+    /* the individual researches are written for one paper: a project that changed subject or topic
+       kept the old ones, so an Arabic paper could print the English researches written a minute
+       earlier, and the run never re-asked for them because they looked written. */
+    (S.individual||[]).forEach(function(m,i){ S.individual[i]=Object.assign({}, m, {text:"", state:"empty", rebuilt:false}) });
+  }
   S.__repairing=false;
   /* no data table means no result to report: those three sections are written here, not by the model */
   const noData = !dataReady() && !isEnglishProject();
