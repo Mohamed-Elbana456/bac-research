@@ -6565,11 +6565,14 @@ function exportGuard(){
   /* The team table is the one part nobody generates: it prints what the student typed. A paper
      that carries no names at all is not a finished paper, so it does not export until they are
      there, unless the student ticked "leave the names blank" to write them by hand. */
+  /* An empty identification field never stops the export: the paper prints a ruled line where the
+     name goes, and the student is told which fields will print blank. The export used to refuse
+     until the names were typed or a checkbox was ticked, which is a wall at the export button for
+     every brand-new student. */
   const nameless=(S.members||[]).filter(m=>!String((m||{}).name||"").trim()).length;
-  if(!S.blankNames && nameless){
-    toast((ar? "اكتب أسماء الفريق الأول: "+nameless+" من "+S.members.length+" أسماء فاضية. التصدير بيقف لحد ما تكتبهم، أو علّم «أسماء فاضية للكتابة بالإيد»."
-             : "Write the team names first: "+nameless+" of "+S.members.length+" are empty. The export waits until you do, or tick \u201cleave names blank\u201d to fill them in by hand."),10000);
-    return false;
+  if(nameless){
+    toast((ar? (nameless+" من "+S.members.length+" أسماء الطلاب هتطلع خط فاضي تتكتب بإيدك في الورقة. المستند بيطلع عادي.")
+             : (nameless+" of "+S.members.length+" student names will print as a blank line you fill in by hand. The document exports normally.")),9000);
   }
   const miss=emptyRequiredSections();
   const missInd=emptyIndividualSections();
