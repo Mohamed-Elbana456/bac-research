@@ -1771,7 +1771,7 @@ window.BACKEND_GENERATE = window.BACKEND_GENERATE !== false;
 const GEN_CFG = {words_min:3500, words_max:5000, words_target:4200, sheets_min:15, sheets_max:17,
                  section_words:220, run_max_parts:60, signups_mode:"open", daily_cap:200, loaded:false};
 function loadGenConfig(){
-  return API.req("/api/settings", {timeout:20000}).then(function(j){
+  return API.req("/api/settings", {timeout:20000, tries:6}).then(function(j){
     if(!j) return GEN_CFG;
     Object.keys(GEN_CFG).forEach(function(k){ if(j[k]!==undefined && j[k]!==null) GEN_CFG[k]=j[k] });
     GEN_CFG.loaded=true;
@@ -1793,12 +1793,37 @@ function loadGenConfig(){
    loader here would hit the temporal dead zone and take the rest of the chunk with it */
 setTimeout(loadGenConfig, 0);
 
+/* one short line while the host starts the app again, so a few seconds of waiting does not look
+   like a broken page */
+function bootHint(){
+  try{ toast(LANG==="ar" ? "السيرفر بينشّط، لحظة…" : "Starting the server, one moment…", 5000) }catch(_){}
+}
+
 const API = {
   base(){ return String(window.API_BASE||"").replace(/\/+$/,"") },
   token(){ try{ return localStorage.getItem("munjez.token")||"" }catch(e){ return "" } },
   setToken(t){ try{ if(t) localStorage.setItem("munjez.token",t); else localStorage.removeItem("munjez.token") }catch(e){} },
+  /* The host stops an idle app after ten minutes and starts it again on the next request. While it
+     starts, every request comes back 502, so a student who had only been away for a while was told
+     "we cannot confirm your account" and shown a login form. A read that is safe to repeat is
+     retried across that start; anything that writes, and every model call, is still sent once. */
   async req(path, opts){
     opts = opts || {};
+    const tries = Math.max(1, opts.tries || 1);
+    let last = null;
+    for(let n=1; n<=tries; n++){
+      try{ return await this._once(path, opts) }
+      catch(e){
+        last = e;
+        const cold = !e || !e.status || e.status>=500;
+        if(!cold || n===tries) throw e;
+        if(n===1) bootHint();
+        await new Promise(function(r){ setTimeout(r, opts.retryDelay || 1200) });
+      }
+    }
+    throw last;
+  },
+  async _once(path, opts){
     const ctrl = new AbortController();
     const to = setTimeout(()=>ctrl.abort(), opts.timeout || 200000);
     try{
@@ -1813,12 +1838,12 @@ const API = {
       return j;
     } finally { clearTimeout(to) }
   },
-  me(){ return this.req("/api/me") },
-  login(email,password){ return this.req("/api/login",{method:"POST",body:{email:email,password:password}}) },
+  me(){ return this.req("/api/me",{tries:10}) },
+  login(email,password){ return this.req("/api/login",{method:"POST",tries:6,body:{email:email,password:password}}) },
   signup(email,password,code){ return this.req("/api/signup",{method:"POST",body:{email:email,password:password,code:code||""}}) },
-  projects(){ return this.req("/api/projects") },
+  projects(){ return this.req("/api/projects",{tries:10}) },
   create(name){ return this.req("/api/projects",{method:"POST",body:{name:name}}) },
-  open(id){ return this.req("/api/projects/"+encodeURIComponent(id)) },
+  open(id){ return this.req("/api/projects/"+encodeURIComponent(id),{tries:10}) },
   save(id,state,version){ return this.req("/api/projects/"+encodeURIComponent(id),{method:"PUT",body:{state:state,version:version}}) },
   del(id){ return this.req("/api/projects/"+encodeURIComponent(id),{method:"DELETE"}) },
   generate(messages,maxTokens,meta){
