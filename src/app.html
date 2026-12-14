@@ -6423,7 +6423,8 @@ const EN_TABLE_PROSE={
 function enTableHtml(which){
   if(!enIsSchoolDayTopic()) return "";
   const head=EN_TABLE_HEADERS[which]||[];
-  if(!enTableHasData(which)) return '<p>'+esc(EN_TABLE_PROSE[which]||"")+'</p>';
+  /* The assignment sheet asks for this table, so it prints as a table with the member rows and
+     empty answer cells the student fills in by hand. A prose paragraph is not the table. */
   const cell=v=>{ const s=String(v==null?"":v).trim(); return s? esc(s) : "" };
   return '<div class="avoid"><table class="tbl enTbl"><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+
     enTableRows(which).map(r=>'<tr>'+r.map(c=>'<td>'+cell(c)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
@@ -6627,7 +6628,7 @@ function buildPages(){
     try{
       /* the paper is checked against the two comparison tables themselves: when neither is printed,
          no sentence may name a table, whatever else on the page happens to be a table */
-      const hasTables=(function(){ try{ return enTableHasData("commute")||enTableHasData("phone") }catch(e){ return false } })();
+      const hasTables=(function(){ try{ return enIsSchoolDayTopic() }catch(e){ return true } })();
       if(!hasTables){ eps.forEach(function(p){ if(p&&p.html) p.html=stripTableRefs(p.html) }) }
     }catch(e){}
     return eps;
