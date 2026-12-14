@@ -187,7 +187,18 @@ tr.row:hover{background:#faf8f2}
 <div id="toast"></div>
 <script>
 (function(){
-  var B = location.pathname.replace(/\/admin\/?$/, "");
+  /* The panel is meant to live on its own address, not under the app's project path. When it is
+     served somewhere else it is told where the API is, either by the page that hosts it
+     (window.ADMIN_API_BASE) or by ?api= in its own URL; served from the app it still works out the
+     base from its own path, exactly as before. */
+  var B = (function(){
+    try{
+      if(window.ADMIN_API_BASE) return String(window.ADMIN_API_BASE).replace(/\/+$/, "");
+      var m = /[?&]api=([^&]+)/.exec(location.search || "");
+      if(m) return decodeURIComponent(m[1]).replace(/\/+$/, "");
+    }catch(e){}
+    return location.pathname.replace(/\/admin\/?$/, "");
+  })();
   var token = localStorage.getItem("munjez.admin.token") || "";
   var SETTINGS = {};
   var CURRENT_STUDENT = null;
