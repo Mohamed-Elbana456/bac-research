@@ -1498,9 +1498,61 @@ const EN_TABLE_HEADERS={
   commute:["Student","Way of Travel","Usual Trip Time","What Changes the Time"],
   phone:["Type of Phone Use","Usual Time Each Day","How Often Students Check","Common Activities","Effect on the School Day"]
 };
+/* one row per member of the group that is actually being written, labelled the same way the
+   individual sections are labelled: a six-row sample table in a five-member paper was wrong twice
+   over, in its count and in its labels */
+function enGroupSize(){ const n=(S&&Array.isArray(S.members))? S.members.length : 0; return n>0? n : 5 }
+/* A sentence written twice is a defect in the paper, so an exact repeat inside one section is
+   dropped and the first one stays. Only whole sentences are compared: a repeated clause inside a
+   sentence is left alone. */
+function dedupeSentences(t){
+  const parts=String(t||"").split(/(?<=[.!?])\s+/);
+  const seen=Object.create(null), out=[];
+  parts.forEach(function(p){
+    const k=p.replace(/\s+/g," ").trim().toLowerCase();
+    if(k.length>=30 && seen[k]) return;
+    seen[k]=1; out.push(p);
+  });
+  return out.join(" ");
+}
+/* The group is the group: a paper about five members must not name Student F or count seven
+   students. The check is on what the model wrote, and a section that fails it is asked for once
+   more with the count spelled out. */
+function enMemberFault(t){
+  const n=enGroupSize(), s=String(t||"");
+  const bad=(m)=>{ const v=m; return v>n };
+  let mm;
+  const letters=s.match(/\bStudent\s+([A-Z])\b/g)||[];
+  for(let i=0;i<letters.length;i++){ const ch=letters[i].slice(-1); if(bad(ch.charCodeAt(0)-64)) return true }
+  const nums=s.match(/\bStudent\s+(\d{1,2})\b/g)||[];
+  for(let i=0;i<nums.length;i++){ const k=+(nums[i].match(/\d+/)||[0])[0]; if(bad(k)) return true }
+  const WORDS={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+  const claims=s.match(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\s+(?:of\s+(?:his|her|my|the)\s+)?(students|classmates|members|participants)\b/gi)||[];
+  for(let i=0;i<claims.length;i++){
+    mm=claims[i].match(/^[A-Za-z]+|^\d+/); if(!mm) continue;
+    const k=WORDS[mm[0].toLowerCase()]||(+mm[0]||0);
+    if(k && k!==n) return true;
+  }
+  return false;
+}
+function enMemberFixNote(){
+  const n=enGroupSize();
+  return "CORRECTION: this group has exactly "+n+" members, Student 1 to Student "+n+". Rewrite the section without naming any student outside them (no Student "+
+    String.fromCharCode(65+n)+" or later) and without stating any other number of students: write “"+n+" students” where a count is needed.";
+}
+function enCleanSection(txt){
+  let t=String(txt||"");
+  if(typeof isEnglishProject==="function" && isEnglishProject()) t=dedupeSentences(t);
+  return t;
+}
+function enTableMemberRows(){
+  const n=enGroupSize(), rows=[];
+  for(let i=0;i<n;i++) rows.push(["Student "+(i+1),"","",""]);
+  return rows;
+}
 function enTablesBlank(){
   return {
-    commute:{rows:["Student A","Student B","Student C","Student D","Student E","Student F"].map(l=>[l,"","",""])},
+    commute:{rows:enTableMemberRows()},
     phone:{rows:[["Study / School Use","","","",""],["Leisure / Scrolling","","","",""]]}
   };
 }
@@ -4469,7 +4521,7 @@ function enBatchesNow(){
     {id:"e1", ids:["en_intro"],
      en:"The introduction: open this topic in the student's own words — "+tpc+" — and end at the main research question: "+mq+". Name the topic's own guiding questions ("+enTopicAngles().join("; ")+") and the four parts that follow. Every sentence is about this topic; no content from any other topic appears."+len("en_intro")},
     {id:"e2", ids:["en_find"],
-     en:"The Findings opener: a full paragraph saying what the student examined for this topic ("+tpc+"), who he asked or what he compared, and what the findings show as a whole rather than as an ideal. Do not answer a guiding question here."+len("en_find")},
+     en:"The Findings opener: a full paragraph saying what the student examined for this topic ("+tpc+"), which of his own group members he asked or what he compared, and what the findings show as a whole rather than as an ideal. Do not answer a guiding question here."+len("en_find")},
     {id:"e2b", ids:["en_a"], en:"Subsection A answers this question about the topic: "+ang(0)+". Write it as complete prose in the present simple, about "+tpc+"."+len("en_a")},
     {id:"e3", ids:["en_b"], en:"Subsection B answers this question about the topic: "+ang(1)+". Write only B."+len("en_b")},
     {id:"e3b", ids:["en_c"], en:"Subsection C answers this question about the topic: "+ang(2)+". Write only C."+len("en_c")},
@@ -4480,6 +4532,13 @@ function enBatchesNow(){
     {id:"e5b", ids:["en_concl"], en:"The conclusion: two paragraphs that wrap up the main takeaway and answer the main question ("+mq+") for this topic plainly."+len("en_concl")}
   ];
   if(tbl) briefs[3].en+=" One closing sentence reads Table 1, and subsection D closes by reading Table 2.";
+  /* the group is the group: every findings brief carries its real size, so a five-member paper
+     cannot come back talking about Student G or seven students */
+  const gN=enGroupSize();
+  const grpNote=" The group has exactly "+gN+" members, Student 1 to Student "+gN+": never name a student outside them and never state a different number of students.";
+  briefs.forEach(function(x){ if(/^e[234]/.test(x.id)) x.en+=grpNote });
+  const conclBrief=briefs.filter(function(x){ return x.id==="e5b" })[0];
+  if(conclBrief) conclBrief.en+=" Do not repeat a sentence that already appears earlier in the paper: if a point has been made, make it in different words or leave it out.";
   briefs.forEach(b=>{ b.ar=b.en });
   return briefs;
 }
@@ -4538,11 +4597,11 @@ function batchJob(b){
         if((typeof isCorePart==="function") && isCorePart(id) && parts[id] && wc(parts[id])<partFloor()){
           S.sections[id]={text:"",state:"err"}; got=true; return;
         }
-        if(parts[id]){ S.sections[id]={text:capText(parts[id].trim(),sectionCap(id)),state:"ready"}; got=true }
+        if(parts[id]){ S.sections[id]={text:capText(enCleanSection(parts[id].trim()),sectionCap(id)),state:"ready"}; got=true }
         else if(parts.__raw && b.ids.length===1){
           const raw=stripLeadTitle(parts.__raw,id).trim();
           if((typeof isCorePart==="function") && isCorePart(id) && wc(raw)<partFloor()){ S.sections[id]={text:"",state:"err"} }
-          else { S.sections[id]={text:raw,state:"ready"} }
+          else { S.sections[id]={text:enCleanSection(raw),state:"ready"} }
           got=true;
         }
       });
@@ -4556,6 +4615,18 @@ function batchJob(b){
           miss.forEach(id=>{ const nb=batchJob({ids:[id], ar:b.ar, en:b.en}); nb.__resplit=true; nb.__fromBatch=true; Q.push(nb) });
         }
       }catch(e){ console.warn("resplit",e) }
+      /* an English section that names a student outside the group, or a count that is not the
+         group's, is asked for once more with the number spelled out */
+      try{
+        if(isEnglishProject() && !job.__memfix){
+          b.ids.forEach(function(id){
+            const st=S.sections[id];
+            if(!st || !String(st.text||"").trim() || !enMemberFault(st.text)) return;
+            const nb=batchJob({ids:[id], ar:b.ar, en:(b.en||"")+" "+enMemberFixNote()});
+            nb.__memfix=true; nb.__fromBatch=true; Q.push(nb);
+          });
+        }
+      }catch(e){ console.warn("memberfix",e) }
       if(!got){ const first=b.ids.find(id=>!(S.sections[id]&&S.sections[id].text))||b.ids[0];
         const raw=clean(stripLeadTitle(text,first));
         /* the same rule on the raw-reply fallback: a short reply must not become a core part */
@@ -5585,7 +5656,12 @@ function download(bytes, filename, mime){
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
 const X=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-const stripCodes=s=>String(s||"").replace(/\[\s*S\d{1,2}\s*\]/g,"");
+const stripCodes=s=>String(s||"").replace(/\[\s*S\d{1,2}\s*\]/g,"")
+  /* The model writes a document name as *English Projects for Year Two* and the paper printed the
+     asterisks. Emphasis is markup, not content: keep the words, drop the markers. */
+  .replace(/\*{1,3}([^*\n]{1,160})\*{1,3}/g,"$1")
+  .replace(/(^|\s)_{1,2}([^_\n]{1,160})_{1,2}(?=\s|[.,;:!?)]|$)/g,"$1$2")
+  .replace(/\*{2,}/g,"");
 function b64Bytes(b64){ const bin=atob(String(b64||"")); const u=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u }
 
@@ -5611,18 +5687,26 @@ function enDocBlocks(){
     if(!has && !which) return;
     blocks.push({t:"h2",text:label(id)});
     if(has) push(proofread(sanitizeModel(enTidyNumbered(st.text))));
-    /* a table with no values in it is not a table: 26 em dashes stood in for data the student had
-       not entered, which is a placeholder glyph inside the research text. The same points are
-       written as prose instead, with no invented numbers. */
+    /* The assignment sheet asks for these two tables, so they print as tables even before the
+       student has written his classmates' answers in: the member rows with empty answer cells are
+       exactly what he fills in by hand. Nothing is invented, and a prose paragraph is not a
+       substitute for the table the sheet asks for. */
     if(which){
-      if(enTableHasData(which)) blocks.push({t:"tbl",rows:[EN_TABLE_HEADERS[which]].concat(
+      blocks.push({t:"tbl",rows:[EN_TABLE_HEADERS[which]].concat(
         enTableRows(which).map(r=>r.map(c=>String(c==null?"":c).trim())))});
-      else push(EN_TABLE_PROSE[which]);
     }
   };
   part("en_intro"); part("en_find");
   sub("en_a"); sub("en_b","commute"); sub("en_c"); sub("en_d","phone"); sub("en_e");
   part("en_recs"); part("en_concl");
+  /* each member's own research prints here, exactly as it does in an Arabic paper: the English
+     format's four numbered parts are the shared part, and the individual work sits after them */
+  if(indivActive()) S.individual.forEach(function(m){
+    if(!String((m&&m.text)||"").trim()) return;
+    blocks.push({t:"h1",text:"Individual research — "+(m.name||"Student")});
+    if(m.role) blocks.push({t:"meta",text:m.role});
+    push(proofread(sanitizeModel(m.text)));
+  });
   blocks.push({t:"p",text:"Note: "+enNoteText()});
   enFooterRows().forEach(function(r){ blocks.push({t:"ftr",text:r[0]+": "+(r[1]||"________________")}) });
   return blocks;
