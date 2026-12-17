@@ -362,15 +362,22 @@ def handle_reset_request(handler):
     if rate_limited("reset-req:" + _client_ip(handler), 6, 3600):
         return rate_response(handler, 300)
     body = read_json(handler)
+    if not isinstance(body, dict):
+        body = {}
     email = auth.normalise_email(as_text(body.get("email")))
-    if EMAIL_RE.match(email):
-        row = DB.one("SELECT id, email FROM students WHERE email = ?", (email,))
-        if row:
-            open_row = DB.one("SELECT id FROM password_resets WHERE email = ? AND status = 'pending'", (email,))
-            if not open_row:
-                DB.exec("INSERT INTO password_resets (id, email, status, created_at, ip) "
-                        "VALUES (?, ?, 'pending', ?, ?)",
-                        ("r" + os.urandom(10).hex(), row["email"], auth.iso(), _client_ip(handler)))
+    # Only the shape of the input is refused. Whether an address has an account is never
+    # revealed: a valid address that is not registered gets exactly the same answer as a
+    # registered one, so the route cannot be used to find out who is on the tool.
+    if not EMAIL_RE.match(email):
+        return json_response(handler, 400, {"error": "اكتب إيميل صحيح علشان نبعت الطلب.",
+                                            "code": "bad_email"})
+    row = DB.one("SELECT id, email FROM students WHERE email = ?", (email,))
+    if row:
+        open_row = DB.one("SELECT id FROM password_resets WHERE email = ? AND status = 'pending'", (email,))
+        if not open_row:
+            DB.exec("INSERT INTO password_resets (id, email, status, created_at, ip) "
+                    "VALUES (?, ?, 'pending', ?, ?)",
+                    ("r" + os.urandom(10).hex(), row["email"], auth.iso(), _client_ip(handler)))
     return json_response(handler, 200, {"ok": True})
 
 

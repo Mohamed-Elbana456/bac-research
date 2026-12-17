@@ -2020,7 +2020,8 @@ async function resetAsk(){
     await API.req("/api/password-reset/request",{method:"POST",tries:6,body:{email:email}});
     resetSay("وصل الطلب. المشرف هيديك كود، اكتبه تحت مع كلمة المرور الجديدة.", true);
   }catch(e){
-    resetSay("مش قادر أبعت الطلب دلوقتي — جرّب تاني بعد لحظة.");
+    const b=(e&&e.body)||{};
+    resetSay(b.error || "مش قادر أبعت الطلب دلوقتي — جرّب تاني بعد لحظة.");
   }finally{ if(btn) btn.disabled=false }
 }
 async function resetGo(){
