@@ -348,6 +348,72 @@ def handle_login(handler):
                                  "owner": row["email"].lower() == CONFIG.owner_email})
 
 
+RESET_CODE_TTL = 72 * 3600          # an owner-issued code is good for three days
+
+
+def handle_reset_request(handler):
+    """A student who forgot the password asks from the app.
+
+    Nothing is emailed any more: the request lands in the owner panel and the
+    owner hands back a one-time code, so no mail token can expire under it. The
+    answer is identical whether or not the address has an account, so the route
+    cannot be used to find out who is registered.
+    """
+    if rate_limited("reset-req:" + _client_ip(handler), 6, 3600):
+        return rate_response(handler, 300)
+    body = read_json(handler)
+    email = auth.normalise_email(as_text(body.get("email")))
+    if EMAIL_RE.match(email):
+        row = DB.one("SELECT id, email FROM students WHERE email = ?", (email,))
+        if row:
+            open_row = DB.one("SELECT id FROM password_resets WHERE email = ? AND status = 'pending'", (email,))
+            if not open_row:
+                DB.exec("INSERT INTO password_resets (id, email, status, created_at, ip) "
+                        "VALUES (?, ?, 'pending', ?, ?)",
+                        ("r" + os.urandom(10).hex(), row["email"], auth.iso(), _client_ip(handler)))
+    return json_response(handler, 200, {"ok": True})
+
+
+def handle_reset_complete(handler):
+    """The student types the code the owner gave him and a new password."""
+    if rate_limited("reset-use:" + _client_ip(handler), 20, 900):
+        return rate_response(handler, 300)
+    body = read_json(handler)
+    email = auth.normalise_email(as_text(body.get("email")))
+    code = as_text(body.get("code")).strip().upper().replace(" ", "")
+    password = as_text(body.get("password"))
+    if len(password) < 8 or len(password) > 200:
+        return json_response(handler, 400, {"error": "كلمة المرور لازم 8 حروف على الأقل",
+                                            "code": "weak_password"})
+    row = DB.one("SELECT id, email, code_hash, code_at FROM password_resets "
+                 "WHERE email = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1", (email,))
+    if not row:
+        return json_response(handler, 400, {"error": "مفيش طلب استعادة مفتوح للإيميل ده. اطلب من التطبيق الأول.",
+                                            "code": "no_request"})
+    if not row.get("code_hash"):
+        return json_response(handler, 400, {"error": "المشرف لسه ما أصدرش كود للطلب ده.",
+                                            "code": "no_code"})
+    if row["code_hash"] != auth.reset_code_hash(code):
+        return json_response(handler, 400, {"error": "الكود غلط. راجع الكود اللي المشرف قاله لك.",
+                                            "code": "bad_code"})
+    issued = row.get("code_at") or ""
+    try:
+        age = time.time() - time.mktime(time.strptime(issued, "%Y-%m-%dT%H:%M:%SZ"))
+    except Exception:
+        age = 0
+    if age > RESET_CODE_TTL:
+        return json_response(handler, 400, {"error": "الكود قديم. اطلب كود جديد من المشرف.",
+                                            "code": "expired_code"})
+    student = DB.one("SELECT id FROM students WHERE email = ?", (email,))
+    if not student:
+        return json_response(handler, 400, {"error": "no account", "code": "no_account"})
+    admin_views.reset_password(DB, student["id"], auth.hash_password(password))
+    DB.exec("UPDATE password_resets SET status = 'used', used_at = ? WHERE id = ?", (auth.iso(), row["id"]))
+    admin_views.log_action(DB, email, "student:password-reset", email, "one-time code", "new password set",
+                           _client_ip(handler))
+    return json_response(handler, 200, {"ok": True, "email": email})
+
+
 def handle_logout(handler):
     session = session_of(handler)
     if session:
@@ -693,6 +759,8 @@ def _admin_get(handler, parts, query):
         if not detail:
             return json_response(handler, 404, {"error": "no such project"})
         return json_response(handler, 200, detail)
+    if parts == ["reset-requests"]:
+        return json_response(handler, 200, {"requests": admin_views.list_reset_requests(DB)})
     if parts == ["errors"]:
         return json_response(handler, 200, errlog.summary(DB, limit=50))
     if parts == ["usage"]:
@@ -715,6 +783,21 @@ def _admin_post(handler, parts, actor, ip, body=None):
             admin_views.log_action(DB, actor, "setting:" + key, key, before, after, ip)
         return json_response(handler, 200 if not errors else 400, {
             "settings": settings_mod.all_values(DB), "changes": [list(c) for c in changes], "errors": errors})
+
+    if len(parts) == 3 and parts[0] == "reset-requests":
+        request_id, action = parts[1], parts[2]
+        if action == "code":
+            issued = admin_views.issue_reset_code(DB, request_id)
+            if not issued:
+                return json_response(handler, 404, {"error": "no such open request"})
+            admin_views.log_action(DB, actor, "reset:code", issued["email"], "", "one-time code issued", ip)
+            return json_response(handler, 200, {"ok": True, "code": issued["code"], "email": issued["email"],
+                                                "valid_hours": RESET_CODE_TTL // 3600})
+        if action == "dismiss":
+            if not admin_views.dismiss_reset_request(DB, request_id):
+                return json_response(handler, 404, {"error": "no such open request"})
+            admin_views.log_action(DB, actor, "reset:dismiss", request_id, "", "dismissed", ip)
+            return json_response(handler, 200, {"ok": True})
 
     if len(parts) == 3 and parts[0] == "students":
         student_id, action = parts[1], parts[2]
@@ -874,6 +957,10 @@ class Handler(BaseHTTPRequestHandler):
                 return handle_signup(self)
             if parts == ["login"] and method == "POST":
                 return handle_login(self)
+            if parts == ["password-reset", "request"] and method == "POST":
+                return handle_reset_request(self)
+            if parts == ["password-reset", "complete"] and method == "POST":
+                return handle_reset_complete(self)
             if parts == ["logout"] and method == "POST":
                 return handle_logout(self)
             if parts == ["me"] and method == "GET":

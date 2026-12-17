@@ -114,6 +114,16 @@ tr.row:hover{background:#faf8f2}
       <p class="muted" id="emptyStudents" hidden>مفيش طلاب مسجلين لسه.</p>
     </div>
 
+    <div class="card" id="resetCard">
+      <h2 style="margin:0 0 6px;font-size:16px">طلبات استعادة كلمة المرور</h2>
+      <p class="muted" style="margin:0 0 12px">الطالب اللي نسي كلمة المرور بيطلبها من التطبيق. اضغط «إصدار كود» وقول له الكود: بيدخله في التطبيق مع كلمة مرور جديدة، والكود بيتحرق بعد أول استخدام.</p>
+      <div class="tw"><table>
+        <thead><tr><th>الإيميل</th><th>وقت الطلب</th><th>الكود</th><th></th></tr></thead>
+        <tbody id="resetRows"></tbody>
+      </table></div>
+      <p class="muted" id="resetEmpty" hidden>مفيش طلبات استعادة مفتوحة.</p>
+    </div>
+
     <div class="card">
       <h2 style="margin:0 0 6px;font-size:16px">الإعدادات</h2>
       <p class="muted" style="margin:0 0 12px">بتتحفظ في قاعدة البيانات، والمولّد بيقراها في كل تشغيلة — التغيير بيسري على التشغيلة الجاية من غير إعادة نشر.</p>
@@ -256,8 +266,43 @@ tr.row:hover{background:#faf8f2}
     }).catch(function(e){ $("#loginErr").textContent = e.message; $("#loginErr").hidden = false });
   }
 
+  /* ---------------------------------------------------------- reset requests */
+  function loadResets(){
+    api("/api/admin/reset-requests").then(function(j){
+      var rows=(j.requests||[]), body=$("#resetRows");
+      $("#resetEmpty").hidden = rows.length>0;
+      body.innerHTML = rows.map(function(r){
+        return '<tr><td class="ltr">'+esc(r.email)+'</td><td>'+when(r.created_at)+'</td>'+
+          '<td class="ltr" id="code-'+esc(r.id)+'">'+(r.code_issued_at? '<span class="muted">صادر — اضغط لإصدار غيره</span>' : '—')+'</td>'+
+          '<td><button class="btn sm gold" data-code="'+esc(r.id)+'">إصدار كود</button> '+
+          '<button class="btn sm ghost" data-dismiss="'+esc(r.id)+'">تجاهل</button></td></tr>';
+      }).join("");
+    }).catch(function(){});
+  }
+  document.addEventListener("click", function(e){
+    var c=e.target.closest("[data-code]");
+    if(c){
+      c.disabled=true;
+      post("/api/admin/reset-requests/"+encodeURIComponent(c.getAttribute("data-code"))+"/code", {}).then(function(j){
+        var cell=$("#code-"+c.getAttribute("data-code"));
+        if(cell) cell.innerHTML='<b style="font-size:16px;letter-spacing:2px">'+esc(j.code)+'</b> <span class="muted">صالح '+j.valid_hours+' ساعة</span>';
+        toast("الكود: "+j.code+" — قوله للطالب");
+        c.disabled=false;
+      }).catch(function(err){ toast(err.message); c.disabled=false });
+      return;
+    }
+    var d=e.target.closest("[data-dismiss]");
+    if(d){
+      post("/api/admin/reset-requests/"+encodeURIComponent(d.getAttribute("data-dismiss"))+"/dismiss", {}).then(function(){
+        toast("الطلب اتشال"); loadResets(); loadActions();
+      }).catch(function(err){ toast(err.message) });
+      return;
+    }
+  });
+
   /* ---------------------------------------------------------------- overview */
   function loadOverview(){
+    try{ loadResets() }catch(e){}
     api("/api/admin/overview").then(function(j){
       show("overviewView");
       var students = j.students || [];

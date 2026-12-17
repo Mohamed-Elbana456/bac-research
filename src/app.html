@@ -664,6 +664,17 @@ html.dark .modal .mbox{background:#161c21;border-color:#242d34}
     </div>
     <button id="authGo">دخول</button>
     <button id="authSwap" class="ghost">معنديش حساب — أعمل واحد</button>
+    <button id="authForgot" class="ghost" style="font-size:13px">نسيت كلمة المرور؟</button>
+    <div id="authReset" hidden style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+      <p class="authnote" id="resetStep1Note">اكتب إيميلك وابعت الطلب، والمشرف هيديك كود. مفيش إيميل بيتبعت، فمفيش حاجة مستنية تفعيل.</p>
+      <button id="resetAsk" class="ghost">ابعت طلب استعادة</button>
+      <label for="resetCode">الكود من المشرف</label>
+      <input id="resetCode" type="text" autocomplete="off" dir="ltr" placeholder="ABC123">
+      <label for="resetPass">كلمة المرور الجديدة</label>
+      <input id="resetPass" type="password" autocomplete="new-password" dir="ltr" placeholder="8 أحرف على الأقل">
+      <button id="resetGo">غيّر كلمة المرور</button>
+      <div id="resetMsg" class="autherr" hidden></div>
+    </div>
     <div id="authErr" class="autherr" hidden></div>
     <p class="authnote">شغلك بيتحفظ على حسابك، فتقدر تكمّل من أي جهاز.</p>
   </div>
@@ -1990,6 +2001,46 @@ function authMode(signup){
   syncSignupMode();
 }
 
+/* A forgotten password is fixed without email: the request lands in the owner panel and the
+   owner hands back a one-time code, which the student types here with a new password. */
+function resetPanel(show){
+  const box=document.getElementById("authReset"); if(!box) return;
+  box.hidden=!show;
+  if(show){ try{ const e=document.getElementById("authEmail"); const r=document.getElementById("resetCode"); if(e&&r) r.dataset.email=(e.value||"").trim() }catch(_){} }
+}
+function resetSay(msg, ok){
+  const m=document.getElementById("resetMsg"); if(!m) return;
+  m.textContent=msg; m.hidden=false; m.style.color= ok? "var(--ok,#1c7c54)" : "";
+}
+async function resetAsk(){
+  const email=((document.getElementById("authEmail")||{}).value||"").trim();
+  if(!email){ resetSay("اكتب إيميلك الأول في خانة الإيميل فوق."); return }
+  const btn=document.getElementById("resetAsk"); if(btn) btn.disabled=true;
+  try{
+    await API.req("/api/password-reset/request",{method:"POST",tries:6,body:{email:email}});
+    resetSay("وصل الطلب. المشرف هيديك كود، اكتبه تحت مع كلمة المرور الجديدة.", true);
+  }catch(e){
+    resetSay("مش قادر أبعت الطلب دلوقتي — جرّب تاني بعد لحظة.");
+  }finally{ if(btn) btn.disabled=false }
+}
+async function resetGo(){
+  const email=((document.getElementById("authEmail")||{}).value||"").trim();
+  const code=((document.getElementById("resetCode")||{}).value||"").trim();
+  const pass=((document.getElementById("resetPass")||{}).value||"");
+  if(!email || !code){ resetSay("اكتب الإيميل والكود اللي المشرف قاله لك."); return }
+  if(pass.length<8){ resetSay("كلمة المرور الجديدة لازم 8 أحرف على الأقل."); return }
+  const btn=document.getElementById("resetGo"); if(btn) btn.disabled=true;
+  try{
+    await API.req("/api/password-reset/complete",{method:"POST",body:{email:email,code:code,password:pass}});
+    resetSay("اتغيرت كلمة المرور. ادخل بيها دلوقتي.", true);
+    const pf=document.getElementById("authPass"); if(pf) pf.value=pass;
+    try{ document.getElementById("resetCode").value=""; document.getElementById("resetPass").value="" }catch(_){}
+  }catch(e){
+    const b=e&&e.body||{};
+    resetSay(b.error || "الكود مش مظبوط — راجع اللي المشرف قاله لك.");
+  }finally{ if(btn) btn.disabled=false }
+}
+
 async function authSubmit(){
   const email=(document.getElementById("authEmail").value||"").trim();
   const pass=(document.getElementById("authPass").value||"");
@@ -2181,7 +2232,11 @@ document.addEventListener("DOMContentLoaded", function(){
      made the new-project handler call an element and throw "go is not a function" */
   const goBtn=document.getElementById("authGo"), swap=document.getElementById("authSwap");
   if(goBtn) goBtn.onclick=authSubmit;
-  if(swap) swap.onclick=function(){ authMode(!window.__authSignup) };
+  if(swap) swap.onclick=function(){ authMode(!window.__authSignup); resetPanel(false) };
+  const fgt=document.getElementById("authForgot"), rAsk=document.getElementById("resetAsk"), rGo=document.getElementById("resetGo");
+  if(fgt) fgt.onclick=function(){ const box=document.getElementById("authReset"); resetPanel(!!(box&&box.hidden)) };
+  if(rAsk) rAsk.onclick=resetAsk;
+  if(rGo) rGo.onclick=resetGo;
   const pass=document.getElementById("authPass");
   if(pass) pass.addEventListener("keydown", function(ev){ if(ev.key==="Enter") authSubmit() });
   const nw=document.getElementById("projNew");

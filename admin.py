@@ -314,3 +314,31 @@ def use_invite(db, code):
         return None
     db.exec("UPDATE invite_codes SET uses = uses + 1 WHERE code = ?", (row["code"],))
     return get_invite(db, row["code"])
+
+# ---- password reset requests ---------------------------------------------
+def list_reset_requests(db, limit=50):
+    """Open requests only: a used or dismissed one is history, not work."""
+    rows = _rows(db, "SELECT id, email, status, created_at, code_at FROM password_resets "
+                     "WHERE status = 'pending' ORDER BY created_at DESC LIMIT ?", (max(1, min(limit, 200)),))
+    return [{"id": r["id"], "email": r["email"], "created_at": r["created_at"],
+             "code_issued_at": r.get("code_at")} for r in rows]
+
+
+def issue_reset_code(db, request_id):
+    row = db.one("SELECT id, email FROM password_resets WHERE id = ? AND status = 'pending'", (request_id,))
+    if not row:
+        return None
+    import auth
+    code = auth.new_reset_code()
+    db.exec("UPDATE password_resets SET code_hash = ?, code_at = ? WHERE id = ?",
+            (auth.reset_code_hash(code), auth.iso(), request_id))
+    return {"id": request_id, "email": row["email"], "code": code}
+
+
+def dismiss_reset_request(db, request_id):
+    row = db.one("SELECT id FROM password_resets WHERE id = ? AND status = 'pending'", (request_id,))
+    if not row:
+        return False
+    import auth
+    db.exec("UPDATE password_resets SET status = 'dismissed', used_at = ? WHERE id = ?", (auth.iso(), request_id))
+    return True

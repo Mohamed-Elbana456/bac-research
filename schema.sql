@@ -124,3 +124,15 @@ CREATE TABLE IF NOT EXISTS invite_codes (
   note TEXT
 );
 CREATE INDEX IF NOT EXISTS invite_codes_created ON invite_codes(created_at);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL,
+  code_hash TEXT,
+  code_at TEXT,
+  used_at TEXT,
+  ip TEXT
+);
+CREATE INDEX IF NOT EXISTS password_resets_email ON password_resets(email, status);

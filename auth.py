@@ -63,3 +63,19 @@ def new_password(length=12):
     import secrets
     alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     return "".join(secrets.choice(alphabet) for _ in range(length))
+
+# ---- password reset codes -------------------------------------------------
+# The reset no longer depends on an email token that expires: the student asks
+# from the app, the request lands in the owner panel, and the owner hands back a
+# short one-time code. The code is stored only as a hash, and it burns on use.
+RESET_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def new_reset_code(length=6):
+    import os
+    raw = os.urandom(length)
+    return "".join(RESET_ALPHABET[b % len(RESET_ALPHABET)] for b in raw)
+
+
+def reset_code_hash(code):
+    return hashlib.sha256(("munjez-reset|" + str(code or "").strip().upper()).encode("utf-8")).hexdigest()
