@@ -55,7 +55,7 @@ def _post(url, body, headers, timeout=TIMEOUT):
         raise ProviderError(0, "%s: %s" % (type(err).__name__, err))
 
 
-def call_openai_compatible(provider, key, model, messages, max_tokens, account=""):
+def call_openai_compatible(provider, key, model, messages, max_tokens, account="", timeout=TIMEOUT):
     body = {
         "model": model,
         "messages": messages,
@@ -68,7 +68,7 @@ def call_openai_compatible(provider, key, model, messages, max_tokens, account="
         # OpenRouter wants an attribution header; without it some free models 403.
         headers["HTTP-Referer"] = "https://marfa.onrender.com"
         headers["X-Title"] = "Munjez"
-    data = _post(provider_url(provider, account), body, headers)
+    data = _post(provider_url(provider, account), body, headers, timeout=timeout)
     choices = data.get("choices") or []
     text = ""
     if choices:
@@ -81,7 +81,7 @@ def call_openai_compatible(provider, key, model, messages, max_tokens, account="
     return text, tokens
 
 
-def call_gemini(provider, key, model, messages, max_tokens):
+def call_gemini(provider, key, model, messages, max_tokens, timeout=TIMEOUT):
     system_parts = [m["content"] for m in messages if m.get("role") == "system"]
     contents = []
     for message in messages:
@@ -97,7 +97,7 @@ def call_gemini(provider, key, model, messages, max_tokens):
         body["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
     url = ("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s"
            % (model, key))
-    data = _post(url, body, {})
+    data = _post(url, body, {}, timeout=timeout)
     text = ""
     candidates = data.get("candidates") or []
     if candidates:
@@ -148,8 +148,8 @@ PROVIDERS = {
 }
 
 
-def call(provider, key, model, messages, max_tokens, account=""):
+def call(provider, key, model, messages, max_tokens, account="", timeout=TIMEOUT):
     style = PROVIDERS.get(provider, {}).get("style", "openai")
     if style == "gemini":
-        return call_gemini(provider, key, model, messages, max_tokens)
-    return call_openai_compatible(provider, key, model, messages, max_tokens, account)
+        return call_gemini(provider, key, model, messages, max_tokens, timeout=timeout)
+    return call_openai_compatible(provider, key, model, messages, max_tokens, account, timeout=timeout)

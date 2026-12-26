@@ -711,6 +711,64 @@ def handle_admin_status(handler):
     })
 
 
+def keytest_report(timeout=12):
+    """Ask every key in the pool one tiny question and say which ones answered.
+
+    The pool snapshot only counts keys, so a key that quietly lost its quota
+    looked exactly like a healthy one. This pings each key on its own, in
+    parallel, with a short timeout, and reports the provider's own answer. It
+    does not touch the pool's rate bookkeeping: the call goes straight to the
+    provider, so a test never marks a good key as spent.
+    """
+    import providers as provider_api
+
+    keys = list(POOL.keys)
+    results = []
+    lock = threading.Lock()
+
+    def probe(key):
+        models = CONFIG.models.get(key.provider) or [""]
+        entry = {"name": key.name, "provider": key.provider, "label": key.label,
+                 "model": models[0], "ok": False, "status": None, "ms": None, "error": "",
+                 "day_calls": key.day_calls, "fails": key.fails,
+                 "dead_for_s": max(0, int((key.dead_until or 0) - time.time()))}
+        started = time.time()
+        try:
+            text, _tokens = provider_api.call(
+                key.provider, key.secret, models[0],
+                [{"role": "user", "content": "Reply with the single word: OK"}], 5,
+                account=CONFIG.cloudflare_account, timeout=timeout)
+            entry["ok"] = bool((text or "").strip())
+            entry["status"] = 200
+            if not entry["ok"]:
+                entry["error"] = "empty answer"
+        except provider_api.ProviderError as err:
+            entry["status"] = err.status
+            entry["error"] = (err.message or "")[:200]
+        except Exception as err:  # noqa: BLE001
+            entry["error"] = "%s: %s" % (type(err).__name__, str(err)[:160])
+        entry["ms"] = int((time.time() - started) * 1000)
+        with lock:
+            results.append(entry)
+
+    threads = []
+    for key in keys:
+        thread = threading.Thread(target=probe, args=(key,), daemon=True)
+        thread.start()
+        threads.append(thread)
+    deadline = time.time() + timeout + 10
+    for thread in threads:
+        thread.join(max(0.1, deadline - time.time()))
+    with lock:
+        results.sort(key=lambda item: item["name"])
+        return {"tested_at": auth.iso(), "results": list(results), "pool": POOL.snapshot()}
+
+
+def handle_keytest(handler):
+    """Owner only (reached through _admin_get, which already checked)."""
+    json_response(handler, 200, keytest_report())
+
+
 def handle_admin(handler, parts, query, method="GET"):
     """Owner only, both directions.
 
@@ -741,6 +799,8 @@ def _admin_get(handler, parts, query):
         })
     if parts == ["status"]:
         return handle_admin_status(handler)
+    if parts == ["keytest"]:
+        return handle_keytest(handler)
     if parts == ["whoami"]:
         return handle_whoami(handler)
     if parts == ["invites"]:
