@@ -189,9 +189,11 @@ textarea.inp{resize:vertical;min-height:74px;line-height:1.6}
 .top-in .tbtn,.top-in .btn{white-space:nowrap;flex:0 0 auto}
 @media (max-width:400px){
   .top-in{gap:6px}
-  .brand b{font-size:14px;max-width:34vw}
+  /* a 360px phone cannot hold the taller 44px buttons and the wordmark on one line: keep the mark,
+     drop the word, so the bar stays a single row instead of eating 108px of a small screen */
+  .brand b{display:none}
   .brand span{display:none}
-  .top-in .tbtn{padding:11px 7px;font-size:11.5px;min-height:44px}
+  .top-in .tbtn{padding:11px 5px;font-size:11.5px;min-height:44px}
   .toast{bottom:96px;font-size:12.5px;max-width:94vw}
 }
 
@@ -391,8 +393,11 @@ sup.cite{font-size:.6em;vertical-align:super;color:var(--teal);font-weight:700;p
 @media (max-width:560px){
   .brand span{display:none}
   .brand b{font-size:15px}
-  .tbtn{padding:11px 8px;font-size:12px;line-height:1.2;min-height:44px}
-  .top-in{gap:6px}
+  .tbtn{padding:11px 5px;font-size:11.5px;line-height:1.2;min-height:44px}
+  /* the taller buttons must still fit one row on a 360px phone: the bar gives back its side padding,
+     the flexible spacer and a little of the gap */
+  .top-in{padding:8px 8px;gap:4px}
+  .top-sp{display:none}
   .startwrap{margin:2vh auto;padding:24px 18px}
   #start h1{font-size:20px}
   .btn.big{font-size:15px;padding:12px 18px}
@@ -706,7 +711,7 @@ html.dark .modal .mbox{background:#161c21;border-color:#242d34}
     <div class="dots" id="statusDots" title="حالة المسودة والاتصال">
       <span class="dot" id="dotSave"></span><span class="dot" id="dotNet"></span><span class="dot" id="dotAi"></span>
     </div>
-    <button class="tbtn" id="btnProjects" title="مشاريعي على حسابك">مشاريعي</button>
+    <button class="tbtn" id="btnProjects" data-i18n="projectsBtn" title="مشاريعي على حسابك">مشاريعي</button>
     <button class="tbtn" id="btnRefs" data-i18n="refsBtn">قواعد الوزارة</button>
     <button class="tbtn" id="btnHelp" data-i18n="help">؟ كيف تستخدمها</button>
     <button class="tbtn" id="themeBtn" title="الوضع الليلي / النهاري">ليلي</button>
@@ -1266,7 +1271,7 @@ function auditText(txt){
 const T = {
   brand:{ar:"مُنجِز",en:"Munjez"},
   brandSub:{ar:"مساعد المشروعات البحثية — البكالوريا المصرية",en:"Research-project assistant — Egyptian Baccalaureate"},
-  help:{ar:"؟ كيف تستخدمها",en:"? How it works"},
+  help:{ar:"؟ كيف تستخدمها",en:"Help"},
   step1:{ar:"الإعداد",en:"Setup"}, step2:{ar:"الموضوع والخطة",en:"Topic and plan"},
   step3:{ar:"التقرير",en:"Report"}, step4:{ar:"العرض والمناقشة",en:"Presentation"},
   step5:{ar:"التسليم",en:"Submission"},
@@ -1421,7 +1426,8 @@ Object.assign(T,{
   mqFold:{ar:"عندك ورقة أسئلة من الوزارة؟ الصقها هنا (اختياري)",en:"Got a question sheet from the ministry? Paste it here (optional)"},
   refsT:{ar:"قواعد الوزارة والتقييم",en:"Ministry rules and assessment"},
   refsS:{ar:"ده المرجع اللي الأداة ماشية عليه، ومصدر كل رقم مكتوب جنبه. مش لازم تقراه عشان تستخدم الأداة.",en:"This is the reference the tool follows, with a source next to every figure. You do not need it to use the tool."},
-  refsBtn:{ar:"قواعد الوزارة",en:"Ministry rules"},
+  refsBtn:{ar:"قواعد الوزارة",en:"Rules"},
+  projectsBtn:{ar:"مشاريعي",en:"Projects"},
   backFlow:{ar:"رجوع للخطوات",en:"Back to the steps"},
   back:{ar:"رجوع",en:"Back"},
   advT:{ar:"حاجات إضافية (اختيارية)",en:"Extra details (optional)"}
