@@ -711,7 +711,7 @@ def handle_admin_status(handler):
     })
 
 
-def keytest_report(timeout=12):
+def keytest_report(timeout=10):
     """Ask every key in the pool one tiny question and say which ones answered.
 
     The pool snapshot only counts keys, so a key that quietly lost its quota
@@ -730,23 +730,37 @@ def keytest_report(timeout=12):
         models = CONFIG.models.get(key.provider) or [""]
         entry = {"name": key.name, "provider": key.provider, "label": key.label,
                  "model": models[0], "ok": False, "status": None, "ms": None, "error": "",
+                 "attempts": [],
                  "day_calls": key.day_calls, "fails": key.fails,
                  "dead_for_s": max(0, int((key.dead_until or 0) - time.time()))}
         started = time.time()
-        try:
-            text, _tokens = provider_api.call(
-                key.provider, key.secret, models[0],
-                [{"role": "user", "content": "Reply with the single word: OK"}], 5,
-                account=CONFIG.cloudflare_account, timeout=timeout)
-            entry["ok"] = bool((text or "").strip())
-            entry["status"] = 200
-            if not entry["ok"]:
+        # a provider can keep the key and retire the model id, which is what
+        # happened to OpenRouter's free deepseek slug: try the whole list, not
+        # just the first one, so the report says which model still answers
+        for model in models[:3]:
+            try:
+                text, _tokens = provider_api.call(
+                    key.provider, key.secret, model,
+                    [{"role": "user", "content": "Reply with the single word: OK"}], 5,
+                    account=CONFIG.cloudflare_account, timeout=timeout)
+                answered = bool((text or "").strip())
+                entry["attempts"].append({"model": model, "ok": answered, "status": 200})
+                entry["status"] = 200
+                if answered:
+                    entry["ok"] = True
+                    entry["model"] = model
+                    entry["error"] = ""
+                    break
                 entry["error"] = "empty answer"
-        except provider_api.ProviderError as err:
-            entry["status"] = err.status
-            entry["error"] = (err.message or "")[:200]
-        except Exception as err:  # noqa: BLE001
-            entry["error"] = "%s: %s" % (type(err).__name__, str(err)[:160])
+            except provider_api.ProviderError as err:
+                entry["attempts"].append({"model": model, "ok": False, "status": err.status,
+                                          "error": (err.message or "")[:160]})
+                entry["status"] = err.status
+                entry["error"] = (err.message or "")[:200]
+            except Exception as err:  # noqa: BLE001
+                entry["attempts"].append({"model": model, "ok": False, "status": None,
+                                          "error": "%s: %s" % (type(err).__name__, str(err)[:120])})
+                entry["error"] = "%s: %s" % (type(err).__name__, str(err)[:160])
         entry["ms"] = int((time.time() - started) * 1000)
         with lock:
             results.append(entry)
@@ -756,7 +770,7 @@ def keytest_report(timeout=12):
         thread = threading.Thread(target=probe, args=(key,), daemon=True)
         thread.start()
         threads.append(thread)
-    deadline = time.time() + timeout + 10
+    deadline = time.time() + timeout * 3 + 5
     for thread in threads:
         thread.join(max(0.1, deadline - time.time()))
     with lock:

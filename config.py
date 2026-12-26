@@ -50,7 +50,10 @@ class Config:
             # the 3.x flash line is the one that works.
             "gemini": "gemini-3.5-flash-lite,gemini-3-flash",
             "groq": "qwen/qwen3.8-27b,allam-2-7b",
-            "openrouter": "deepseek/deepseek-chat-v3.1:free,meta-llama/llama-3.3-70b-instruct:free",
+            # the old free slugs (deepseek-chat-v3.1:free, llama-3.3-70b-instruct:free) were
+            # retired by OpenRouter: the key stayed valid and every call came back 404,
+            # so the pool parked a healthy key. These are free today.
+            "openrouter": "z-ai/glm-5.3:free,google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free",
             "cohere": "command-a-03-2025,command-r-plus-08-2024",
             "cloudflare": "@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/qwen/qwen2.5-coder-32b-instruct",
             "cerebras": "llama-3.3-70b,llama3.1-8b",
